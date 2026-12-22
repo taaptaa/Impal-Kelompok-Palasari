@@ -1,9 +1,13 @@
 .sl-campus {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(300px, 340px);
+  grid-template-areas: 'map panel' 'detail panel';
   align-items: start;
   gap: 16px;
 }
+.sl-campus-map { grid-area: map; }
+.sl-campus-panel { grid-area: panel; max-height: min(760px, calc(100dvh - 110px)); overflow-y: auto; overscroll-behavior: contain; }
+.sl-campus-venue-detail { grid-area: detail; }
 .sl-campus-map, .sl-campus-panel {
   min-width: 0;
   overflow: hidden;
@@ -49,6 +53,7 @@
 .sl-campus-attribution a { display: inline-flex; align-items: center; text-decoration: underline; }
 .sl-campus-panel-toggle { display: none; }
 .sl-campus-panel-content { display: grid; gap: 12px; padding: 16px; }
+.sl-campus-venue-list { display: grid; gap: 8px; min-width: 0; }
 .sl-campus-panel-content label { display: block; font-weight: 700; font-size: 14px; }
 .sl-campus-venue { display: flex; gap: 9px; align-items: flex-start; padding: 11px; text-align: left; border: 1px solid var(--inventory-line); border-radius: 9px; }
 .sl-campus-venue[aria-pressed='true'] { border-color: #d396a0; background: #fff2f4; }
@@ -56,7 +61,7 @@
 .sl-campus-venue strong, .sl-campus-venue small { display: block; }
 .sl-campus-venue strong { font-size: 15px; line-height: 1.3; }
 .sl-campus-venue small { margin-top: 4px; color: var(--inventory-muted); font-size: 12px; }
-.sl-campus-venue-detail { display: grid; gap: 6px; }
+.sl-campus-venue-detail { display: grid; align-content: start; gap: 10px; min-width: 0; padding: clamp(18px, 2.5vw, 28px); border: 1px solid var(--inventory-line); border-radius: 14px; background: #fff; }
 .sl-campus-venue-detail h3 { font-weight: 750; font-size: 15px; }
 .sl-campus-venue-detail p, .sl-campus-empty { color: var(--inventory-muted); font-size: 14px; }
 .sl-campus-venue-links { display: flex; flex-wrap: wrap; gap: 2px 12px; }
@@ -65,14 +70,16 @@
 .sl-campus-room-detail { padding: 10px; border-radius: 8px; background: var(--inventory-bg); }
 .sl-campus-room-detail h4 { font-weight: 700; }
 @media (max-width: 760px) {
-  .sl-campus { grid-template-columns: minmax(0,1fr); gap: 10px; }
-  .sl-campus-panel { order: -1; }
+  .sl-campus { grid-template-columns: minmax(0,1fr); grid-template-areas: 'panel' 'map' 'detail'; gap: 10px; }
+  .sl-campus-panel { max-height: none; }
+  .sl-campus-venue-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sl-map-scene, .sl-map-message { height: clamp(280px, 72vw, 390px); }
   .sl-campus-panel-toggle { display: flex; width: 100%; justify-content: space-between; padding: 8px 16px; text-align: left; }
   .sl-campus-panel-toggle[aria-expanded='true'] svg { transform: rotate(180deg); }
   .sl-campus-panel-content { padding-top: 6px; }
   .sl-campus-panel-collapsed { display: none; }
 }
+@media (max-width: 520px) { .sl-campus-venue-list { grid-template-columns: minmax(0, 1fr); } }
 .sl-campus-schedule { margin-top: 6px; color: var(--inventory-red); text-decoration: underline; font-size: 14px; }
 .sl-campus-map-switch { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px 0; }
 .sl-campus-open-maps { display: inline-flex; align-items: center; gap: 6px; padding-inline: 12px; border: 1px solid #d396a0; border-radius: 8px; background: #fff2f4; color: var(--inventory-red); font-size: 13px; font-weight: 700; }

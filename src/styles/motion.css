@@ -35,12 +35,12 @@
 }
 
 @keyframes sl-dialog-in {
-  from { opacity: 0; scale: .985; translate: 0 8px; }
-  to { opacity: 1; scale: 1; translate: 0 0; }
+  from { opacity: 0; scale: .985; }
+  to { opacity: 1; scale: 1; }
 }
 @keyframes sl-dialog-out {
-  from { opacity: 1; scale: 1; translate: 0 0; }
-  to { opacity: 0; scale: .99; translate: 0 5px; }
+  from { opacity: 1; scale: 1; }
+  to { opacity: 0; scale: .99; }
 }
 @keyframes sl-cart-feedback {
   0% { scale: .9; }

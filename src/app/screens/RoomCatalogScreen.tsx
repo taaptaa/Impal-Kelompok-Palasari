@@ -139,6 +139,7 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
               <label htmlFor="room-capacity">Kapasitas minimum</label>
               <input id="room-capacity" type="number" min="0" className="sl-catalog-kind" value={minimum} onChange={event => setMinimum(event.target.value)} />
             </div>}
+            <div className="sl-campus-venue-list">
             {visibleBuildings.map(({ venue }) => <button key={venue.id} type="button" className="sl-campus-venue"
               data-venue-option={venue.id} aria-pressed={selected?.id === venue.id} onClick={() => changeCamera(venue.id)}>
               <Building2 size={22} aria-hidden="true" />
@@ -147,6 +148,10 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
                 {mode === 'public' && <small>{['sport','studentcenter','tennis'].includes(venue.id) ? 'Jadwal dan izin melalui TERRAS' : venue.id === 'btp' ? 'Paket tertentu mulai Rp2.700.000/hari' : 'Tarif dikonfirmasi pengelola'}</small>}</span>
             </button>)}
             {visibleBuildings.length === 0 && <p role="status" className="sl-campus-empty">Tidak ada gedung atau ruangan yang cocok.</p>}
+            </div>
+            <a className="sl-campus-official-map" href={campusMap} target="_blank" rel="noreferrer">Denah resmi kampus <ArrowUpRight size={16} aria-hidden="true" /></a>
+          </div>
+        </aside>
             {selectedResult && <div className="sl-campus-venue-detail" data-venue-detail={selectedResult.venue.id}>
                 <div className="sl-campus-venue-links">
                   <a href={selectedResult.venue.information} target="_blank" rel="noreferrer">
@@ -202,9 +207,6 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
                   </Dialog>
                 </div>}
             </div>}
-            <a className="sl-campus-official-map" href={campusMap} target="_blank" rel="noreferrer">Denah resmi kampus <ArrowUpRight size={16} aria-hidden="true" /></a>
-          </div>
-        </aside>
       </section>
     </div>
   </div>;
