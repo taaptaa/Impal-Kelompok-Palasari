@@ -1,5 +1,5 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowUpRight, Building2, ChevronDown, ChevronLeft, ChevronRight, LocateFixed, MapPin, Search } from 'lucide-react';
+import { ArrowUpRight, Building2, ChevronLeft, ChevronRight, LocateFixed, MapPin, Search } from 'lucide-react';
 import { getRoomRentalDemo, type CatalogRoom } from '../api';
 import { campusMap, campusVenues, tuch, type RoomRequestMode, type VenueId } from '../data/campus-venues';
 import type { CampusCameraCommand } from '../components/CampusMap3D';
@@ -45,9 +45,9 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
   }, []);
   const [query, setQuery] = useState('');
   const [minimum, setMinimum] = useState('');
-  const [expanded, setExpanded] = useState(true);
   const [roomId, setRoomId] = useState<number | null>(null);
   const [mode, setMode] = useState<RoomRequestMode>('public');
+  const [mobileView, setMobileView] = useState<'list' | 'map'>('list');
   const [cameraCommand, setCameraCommand] = useState<CampusCameraCommand>({ venue: null, revision: 0 });
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const selected = campusVenues.find(venue => venue.id === cameraCommand.venue);
@@ -65,7 +65,6 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
   });
   const visibleBuildings = results.filter(result => result.visible && result.venue.modes.includes(mode));
   const activeVenueIndex = Math.max(0, visibleBuildings.findIndex(result => result.venue.id === selected?.id));
-  const activeBuilding = visibleBuildings[activeVenueIndex];
   const selectedResult = visibleBuildings.find(result => result.venue.id === selected?.id);
   const selectedRoom = selectedResult?.matches.find(room => room.id_ruangan === roomId);
   const facilities = selectedRoom?.fasilitas ?? activeRooms.find(room => room.id_ruangan === selected?.requestRoomId)?.fasilitas;
@@ -80,7 +79,6 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
     const next = campusVenues.find(entry => entry.id === venue);
     if (next) {
       setMode(next.modes.includes(nextMode) ? nextMode : next.modes[0]);
-      setExpanded(true);
     }
     if (clearFilters) {
       setQuery('');
@@ -94,13 +92,22 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
     changeCamera(visibleBuildings[nextIndex].venue.id);
   }
 
+  function selectFromMap(id: VenueId) {
+    changeCamera(id, true);
+    setMobileView('list');
+  }
+
   return <div className="sl-catalog-page sl-rooms-page">
     <header className="sl-shell sl-page-title">
       <h1>Katalog Ruangan</h1>
       <p>Cari ruang untuk sewa umum atau ajukan peminjaman untuk kegiatan mahasiswa.</p>
     </header>
     <div className="sl-shell sl-catalog-content">
-      <section className="sl-campus" aria-labelledby="campus-title">
+      <section className="sl-campus" aria-labelledby="campus-title" data-mobile-view={mobileView}>
+        <div className="sl-campus-mobile-switch" role="group" aria-label="Tampilan katalog ruangan">
+          <button type="button" aria-pressed={mobileView === 'list'} onClick={() => setMobileView('list')}>Daftar</button>
+          <button type="button" aria-pressed={mobileView === 'map'} onClick={() => setMobileView('map')}>Peta</button>
+        </div>
         <div className="sl-campus-map">
           <header className="sl-campus-map-header">
             <h2 id="campus-title">Peta Kampus 3D</h2>
@@ -110,7 +117,7 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
           </header>
           <MapBoundary>
             <Suspense fallback={<p className="sl-map-message" role="status">Memuat peta kampus…</p>}>
-              <CampusMap3D cameraCommand={cameraCommand} onSelect={id => changeCamera(id, true)} onCampusOverview={() => changeCamera(null, true)} />
+              <CampusMap3D cameraCommand={cameraCommand} onSelect={selectFromMap} onCampusOverview={() => changeCamera(null, true)} />
             </Suspense>
           </MapBoundary>
           <div className="sl-campus-map-switch">
@@ -127,11 +134,8 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
             <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>
           </div>
         </div>
-        <aside className="sl-campus-panel">
-          <button type="button" className="sl-campus-panel-toggle" aria-expanded={expanded} aria-controls="campus-panel-content" onClick={() => setExpanded(!expanded)}>
-            Gedung dan ruangan <ChevronDown size={18} aria-hidden="true" />
-          </button>
-          <div id="campus-panel-content" className={'sl-campus-panel-content' + (expanded ? '' : ' sl-campus-panel-collapsed')}>
+        <aside className="sl-campus-panel" aria-label="Pilihan dan informasi gedung">
+          <div id="campus-panel-content" className="sl-campus-panel-content">
             <div className="sl-room-modes" role="group" aria-label="Jenis penggunaan ruangan">
               <button type="button" aria-pressed={mode === 'public'} onClick={() => changeCamera(
                 selected?.modes.includes('public') ? selected.id : 'tuch', true, undefined, 'public')}>Sewa Umum</button>
@@ -148,13 +152,13 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
               <label htmlFor="room-capacity">Kapasitas minimum</label>
               <input id="room-capacity" type="number" min="0" className="sl-catalog-kind" value={minimum} onChange={event => setMinimum(event.target.value)} />
             </div>}
-            {activeBuilding && <div className="sl-campus-venue-toolbar">
-              <span id="campus-venue-position" aria-live="polite">Gedung {activeVenueIndex + 1} dari {visibleBuildings.length}</span>
+            <div className="sl-campus-venue-toolbar">
+              <span id="campus-venue-position" aria-live="polite">{visibleBuildings.length} gedung · pilihan {visibleBuildings.length ? activeVenueIndex + 1 : 0}</span>
               <div className="sl-campus-venue-controls">
                 <button type="button" aria-label="Gedung sebelumnya" aria-describedby="campus-venue-position" disabled={visibleBuildings.length < 2} onClick={() => stepVenue(-1)}><ChevronLeft size={19} aria-hidden="true" /></button>
                 <button type="button" aria-label="Gedung berikutnya" aria-describedby="campus-venue-position" disabled={visibleBuildings.length < 2} onClick={() => stepVenue(1)}><ChevronRight size={19} aria-hidden="true" /></button>
               </div>
-            </div>}
+            </div>
             <div className="sl-campus-venue-list" onTouchStart={event => { swipeStart.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }}
               onTouchEnd={event => {
                 if (!swipeStart.current) return;
@@ -166,23 +170,24 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
                   stepVenue(deltaX < 0 ? 1 : -1);
                 }
               }} onTouchCancel={() => { swipeStart.current = null; }}>
-            {activeBuilding && <button key={activeBuilding.venue.id} type="button" className="sl-campus-venue"
-              data-venue-option={activeBuilding.venue.id} aria-pressed={selected?.id === activeBuilding.venue.id} onClick={() => changeCamera(activeBuilding.venue.id)}>
+            {visibleBuildings.map(({ venue }) => <button key={venue.id} type="button" className="sl-campus-venue"
+              data-venue-option={venue.id} aria-pressed={selected?.id === venue.id} onClick={() => changeCamera(venue.id)}>
               <Building2 size={22} aria-hidden="true" />
-              <span><strong>{activeBuilding.venue.name} ({activeBuilding.venue.abbreviation})</strong>
-                <small>{activeBuilding.venue.building}</small>
-                {mode === 'public' && <small>{['sport','studentcenter','tennis'].includes(activeBuilding.venue.id) ? 'Jadwal dan izin melalui TERRAS' : activeBuilding.venue.id === 'btp' ? 'Paket tertentu mulai Rp2.700.000/hari' : 'Tarif dikonfirmasi pengelola'}</small>}</span>
-            </button>}
+              <span><strong>{venue.name} ({venue.abbreviation})</strong>
+                <small>{venue.building}</small>
+                {mode === 'public' && <small>{['sport','studentcenter','tennis'].includes(venue.id) ? 'Jadwal dan izin melalui TERRAS' : venue.id === 'btp' ? 'Paket tertentu mulai Rp2.700.000/hari' : 'Tarif dikonfirmasi pengelola'}</small>}</span>
+            </button>)}
             {visibleBuildings.length === 0 && <p role="status" className="sl-campus-empty">Tidak ada gedung atau ruangan yang cocok.</p>}
             </div>
+            {!selectedResult && <p className="sl-campus-select-hint">Pilih gedung dari daftar atau pin pada peta untuk melihat fasilitas dan cara pengajuan.</p>}
             {selectedResult && <div className="sl-campus-venue-detail" data-venue-detail={selectedResult.venue.id}>
                 <div className="sl-campus-venue-links">
                   <a href={selectedResult.venue.information} target="_blank" rel="noreferrer">
                     Informasi resmi {selectedResult.venue.abbreviation} <ArrowUpRight size={16} aria-hidden="true" />
                   </a>
                 </div>
-                {mappedTerrasRooms.length > 0 && <div className="rounded-xl border border-slate-200 bg-slate-50 p-3"><h3 className="font-semibold">Fasilitas di {selectedResult.venue.abbreviation} menurut TERRAS</h3><ul className="mt-2 space-y-1 text-sm">{mappedTerrasRooms.map(room => <li key={room.id} className="flex justify-between gap-2"><span>{room.name}</span><span className="shrink-0 text-slate-500">{room.capacity.toLocaleString('id-ID')} orang</span></li>)}</ul><p className="mt-2 text-xs text-slate-500">Daftar referensi; izin penggunaan dan jadwal perlu dikonfirmasi.</p></div>}
-                {referenceOnly ? <><h3>{selectedResult.venue.name}</h3><p>Fasilitas di atas adalah referensi dari TERRAS. Periksa jadwal dan tata cara peminjaman di sana; pengajuan fasilitas olahraga belum diproses melalui formulir SmartLend.</p><a className="sl-campus-demo-button inline-flex items-center" href="https://logas.id/booking/guest" target="_blank" rel="noopener noreferrer">Lihat jadwal di TERRAS</a></> : mode === 'student' ? <>
+                {mappedTerrasRooms.length > 0 && <div className="sl-campus-facilities"><h3>Fasilitas di {selectedResult.venue.abbreviation} menurut TERRAS</h3><ul className="mt-2 space-y-1 text-sm">{mappedTerrasRooms.map(room => <li key={room.id} className="flex justify-between gap-2"><span>{room.name}</span><span className="shrink-0 text-slate-500">{room.capacity.toLocaleString('id-ID')} orang</span></li>)}</ul><p className="mt-2 text-xs text-slate-500">Daftar referensi; izin penggunaan dan jadwal perlu dikonfirmasi.</p></div>}
+                {referenceOnly ? <><h3>{selectedResult.venue.name}</h3><p>Fasilitas di atas adalah referensi dari TERRAS. Periksa jadwal dan tata cara peminjaman di sana; pengajuan fasilitas olahraga belum diproses melalui formulir SmartLend.</p></> : mode === 'student' ? <>
                   <h3>Peminjaman untuk mahasiswa</h3>
                   <p>Ajukan kegiatan kampus tanpa pembayaran. Siapkan KTM dan proposal kegiatan jika ada.</p>
                   {selectedResult.venue.id === 'tult' && <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm"><strong>Kelas TULT yang dapat diajukan</strong><ol className="mt-2 list-inside list-decimal space-y-1"><li>TULT-06-07 · Lantai 6 · 40 orang</li><li>TULT-06-09 · Lantai 6 · 40 orang</li><li>TULT-06-10 · Lantai 6 · 40 orang</li></ol><p className="mt-2 text-xs text-slate-600">Data prototipe; ketersediaan terhadap jadwal kuliah dikonfirmasi pengelola.</p></div>}
@@ -190,7 +195,6 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
                   <h3>Tarif sewa umum BTP</h3>
                   <p><strong>Rp2.700.000 / hari</strong> · Paket Smart Meeting Room Sound &amp; Display.</p>
                   <p>Tarif paket tercantum di situs BTP. Konfirmasi ketersediaan dan tarif akhir kepada pengelola.</p>
-                  <a className="sl-campus-demo-button inline-flex items-center" href={selectedResult.venue.information} target="_blank" rel="noopener noreferrer">Lihat pilihan sewa di BTP</a>
                 </> : <>
                   <h3>Ruangan untuk umum</h3>
                   <p><strong>Tarif sewa:</strong> Dikonfirmasi pengelola setelah permohonan ditinjau. Jumlah dan petunjuk pembayaran disampaikan melalui kontak yang Anda isi.</p>
@@ -210,10 +214,6 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
                   <ul className="sl-campus-room-list">{facilities.map(facility =>
                     <li key={facility.id_barang}>{facility.nama_barang} · {facility.jumlah} {facility.satuan}</li>)}</ul>
                 </>}
-                {selectedResult.venue.id !== 'btp' && !referenceOnly &&
-                  <RoomRentalDemo key={selectedResult.venue.id + ':' + mode} venue={selectedResult.venue.id} label={selectedResult.venue.abbreviation}
-                    mode={mode} available={intake && intake.enabled && (mode === 'student' ? intake.studentDocuments
-                      : selectedResult.venue.id === 'tuch' || intake.sharedVenues)} />}
                 {selectedRoom && <div className="sl-campus-room-detail">
                   <h4>{selectedRoom.nama_ruangan}</h4>
                   <p>{selectedRoom.lokasi} · Kapasitas {selectedRoom.kapasitas} orang</p>
@@ -229,6 +229,13 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
                     </DialogContent>
                   </Dialog>
                 </div>}
+            </div>}
+            {selectedResult && <div className="sl-campus-panel-action">
+              {referenceOnly ? <a className="sl-campus-demo-button" href="https://logas.id/booking/guest" target="_blank" rel="noopener noreferrer">Lihat jadwal di TERRAS</a>
+                : selectedResult.venue.id === 'btp' ? <a className="sl-campus-demo-button" href={selectedResult.venue.information} target="_blank" rel="noopener noreferrer">Lihat pilihan sewa di BTP</a>
+                : <RoomRentalDemo key={selectedResult.venue.id + ':' + mode} venue={selectedResult.venue.id} label={selectedResult.venue.abbreviation}
+                    mode={mode} available={intake && intake.enabled && (mode === 'student' ? intake.studentDocuments
+                      : selectedResult.venue.id === 'tuch' || intake.sharedVenues)} />}
             </div>}
             <a className="sl-campus-official-map" href={campusMap} target="_blank" rel="noreferrer">Denah resmi kampus <ArrowUpRight size={16} aria-hidden="true" /></a>
           </div>
