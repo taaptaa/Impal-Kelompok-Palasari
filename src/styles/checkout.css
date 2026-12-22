@@ -84,7 +84,9 @@
   .sl-checkout-grid { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.25fr); }
   .sl-checkout-jump { display: none; }
 }
-@media (min-width: 1280px) { .sl-catalog-grid { max-width: 1260px; } }
+@media (min-width: 1200px) {
+  .sl-catalog-grid { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); width: 100%; max-width: none; }
+}
 @media (min-width: 768px) { .sl-catalog-search { grid-template-columns: minmax(0, 1fr) 200px; align-items: end; } }
 @media (max-width: 359px) { .sl-home-stats { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) {
