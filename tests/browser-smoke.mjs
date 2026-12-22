@@ -1,3 +1,4 @@
+import { openStudentSession } from './helpers/browser-harness.mjs';
 // Uji opsional: jalankan setelah build. Membutuhkan Chrome lokal, tidak memakai data produksi.
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
@@ -50,26 +51,27 @@ try {
     for(let i=0;i<100;i++){if(await check()) return;await delay(100);}
     throw Error(`Timeout browser: ${label}`);
   };
-  const click=async text=>evaluate(`(() => { const button=[...document.querySelectorAll('button')].find(b=>b.textContent.includes(${JSON.stringify(text)}) || b.getAttribute('aria-label')===${JSON.stringify(text)}); if(!button) throw Error('Button not found'); button.click(); return true; })()`);
+  const click=async text=>evaluate(`(() => {
+    const label=${JSON.stringify(text)};
+    const buttons=[...document.querySelectorAll('button')];
+    const button=buttons.find(b=>b.getAttribute('aria-label')===label || b.textContent.trim()===label)
+      ?? buttons.find(b=>b.textContent.includes(label));
+    if(!button) throw Error('Button not found: '+label);
+    button.click();
+    return true;
+  })()`);
   const fill=async (selector,value)=>evaluate(`(() => { const input=document.querySelector(${JSON.stringify(selector)}); if(!input) throw Error('Input not found'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(value)}); input.dispatchEvent(new Event('input',{bubbles:true})); return true; })()`);
   const navigate=async screen=>evaluate(`(() => { const button=[...document.querySelectorAll('[data-nav="${screen}"]')].find(b=>b.getClientRects().length); if(!button) throw Error('Navigation missing'); button.click(); })()`);
-  await until(async()=>String(await evaluate('document.body.innerText')).includes('Masuk Sebagai'),'pemilihan role anonim');
+  await until(async()=>await evaluate("!!document.querySelector('#catalog-search')"),'katalog publik');
   assert.equal(await evaluate("fetch('/api/admin').then(r=>r.status)"),401);
-  await click('Lihat Katalog & Keranjang');
   await navigate('rooms');
-  await until(async()=>await evaluate("!!document.querySelector('[data-room=\"601\"]')"),'room database');
-  assert.ok(await evaluate("document.querySelector('[data-room=\"601\"]').innerText.includes('Ruangan sintetis browser')"));
-  assert.ok(await evaluate("document.querySelector('[data-room=\"601\"]').innerText.includes('25 orang')"));
-  assert.ok(await evaluate("document.querySelector('[data-room=\"601\"]').innerText.includes('Perawatan')"));
+  await until(async()=>await evaluate("!!document.querySelector('.sl-map-pin')"),'peta TUCH');
+  assert.match(await evaluate("document.querySelector('.sl-campus-venue').innerText"), /Gedung Benggala/);
+  assert.doesNotMatch(await evaluate("document.querySelector('#main-content').innerText"), /Ruangan sintetis browser/);
   await fill('#room-search','tidak-ada-hasil');
-  await until(async()=>String(await evaluate('document.body.innerText')).includes('Tidak ada ruangan yang cocok'),'room search no results');
+  await until(async()=>!!(await evaluate("document.querySelector('.sl-campus-empty')?.textContent")),'pencarian gedung kosong');
   assert.equal(await evaluate("!!document.querySelector('#home-search')"),false);
-  await click('Masuk');
-  await click('Mahasiswa');
-  await fill('input[type=email]','mahasiswa@smartlend.test');
-  await click('Lanjutkan');
-  await fill('input[type=password]',passwords.student);
-  await click('Masuk');
+  await openStudentSession(evaluate, passwords.student);
   await until(async()=>await evaluate("!!document.querySelector('#home-search')"),'Home mahasiswa setelah login');
   for (const name of ['Barang uji alfa','Barang uji beta']) assert.ok(await evaluate(`document.querySelector('#main-content').innerText.includes(${JSON.stringify(name)})`), 'Home menampilkan data API');
   await fill('#home-search','beta');
@@ -112,7 +114,8 @@ try {
   assert.equal(await evaluate("[...document.querySelectorAll('#main-content button')].some(button=>button.textContent.trim()==='Kembali')"),false,'Tombol Kembali redundan tidak ditampilkan untuk mahasiswa');
   await navigate('home');
   await click('Logout');
-  await until(async()=>String(await evaluate('document.body.innerText')).includes('Masuk Sebagai'),'student logout awal');
+  await until(async()=>await evaluate("!!document.querySelector('#catalog-search')"),'katalog publik');
+  await click('Masuk Pengelola');
   await click('Admin');
   await fill('input[type=email]','admin@smartlend.test');
   await click('Lanjutkan');
@@ -128,13 +131,11 @@ try {
   assert.equal(await evaluate("document.cookie.includes('sid=')"),false);
   await send('Page.reload');
   await until(async()=>String(await evaluate('document.body.innerText')).includes('Admin Dashboard'),'admin session restored');
-  await click('Lihat Katalog Database');
-  await until(async()=>String(await evaluate('document.body.innerText')).includes('Barang uji alfa'),'admin catalog');
-  await click('Kembali');
   await click('Logout');
-  await until(async()=>String(await evaluate('document.body.innerText')).includes('Masuk Sebagai'),'admin logout');
+  await until(async()=>await evaluate("!!document.querySelector('#catalog-search')"),'katalog publik');
   assert.equal(await evaluate("fetch('/api/admin').then(r=>r.status)"),401);
-  await click('Logistik');
+  await click('Masuk Pengelola');
+  await click('Petugas Gudang');
   await fill('input[type=email]','petugas@smartlend.test');
   await click('Lanjutkan');
   await fill('input[type=password]',passwords.warehouse);
@@ -143,12 +144,8 @@ try {
   assert.equal(await evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1'),true);
   assert.equal(await evaluate("fetch('/api/admin').then(r=>r.status)"),403);
   await click('Logout');
-  await until(async()=>String(await evaluate('document.body.innerText')).includes('Masuk Sebagai'),'warehouse logout');
-  await click('Mahasiswa');
-  await fill('input[type=email]','mahasiswa@smartlend.test');
-  await click('Lanjutkan');
-  await fill('input[type=password]',passwords.student);
-  await click('Masuk');
+  await until(async()=>await evaluate("!!document.querySelector('#catalog-search')"),'katalog publik');
+  await openStudentSession(evaluate, passwords.student);
   await until(async()=>await evaluate("!!document.querySelector('#home-search')"),'student Home');
   await navigate('profile');
   await until(async()=>String(await evaluate("document.querySelector('#main-content').innerText")).includes('mahasiswa@smartlend.test'),'student profile session');
@@ -157,17 +154,15 @@ try {
   assert.equal(await evaluate("document.body.innerText.includes('Rp 10.000')"),false);
   await click('Mengerti');
   await click('Keluar dari Akun');
-  await until(async()=>String(await evaluate('document.body.innerText')).includes('Masuk Sebagai'),'student profile logout');
+  await until(async()=>await evaluate("!!document.querySelector('#catalog-search')"),'katalog publik');
   assert.equal(await evaluate("fetch('/api/me').then(r=>r.status)"),401);
   db.prepare('DELETE FROM barang').run();
   await send('Page.reload');
-  await until(async()=>String(await evaluate('document.body.innerText')).includes('Masuk Sebagai'),'reload after empty inventory');
-  await click('Lihat Katalog & Keranjang');
+  await until(async()=>await evaluate("!!document.querySelector('#catalog-search')"),'katalog publik');
   await until(async()=>String(await evaluate('document.body.innerText')).includes('Belum Ada Data Barang'),'empty catalog');
   db.exec('DROP TABLE barang'); // hanya database :memory: disposable, memicu error API
   await send('Page.reload');
-  await until(async()=>String(await evaluate('document.body.innerText')).includes('Masuk Sebagai'),'reload after API failure');
-  await click('Lihat Katalog & Keranjang');
+  await until(async()=>await evaluate("!!document.querySelector('#catalog-search')"),'katalog publik');
   await until(async()=>String(await evaluate('document.body.innerText')).includes('Katalog gagal dimuat'),'catalog error');
   console.log(`PASS browser: Home/search, katalog barang/ruangan, empty/error, rencana, profil, mobile, login/logout tiga role, akses tidak sah. Screenshot: ${profile}`);
 } finally {

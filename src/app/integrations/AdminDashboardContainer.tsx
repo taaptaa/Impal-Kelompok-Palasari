@@ -1,22 +1,25 @@
 import { useEffect, useState } from 'react';
-import type { User } from '../types';
-import { getAdminLoans, getAdminLoanStats, getAdminLoan, getAdminReadiness, type AdminLoan, type DecisionReadiness, type SavedLoan } from '../api';
+import { getAdminLoans, getAdminLoanStats, getAdminLoan, getAdminReadiness, type DecisionReadiness, type SavedLoan } from '../api';
+import { ItemLoanDecision } from './ItemLoanDecision';
+import { RoomLoanDecision } from './RoomLoanDecision';
 import { ReadOnlyAdminDashboard } from '../screens/AdminDashboard';
 import type { AdminOverview, RemoteView } from '../components/loans/view-contracts';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../components/ui/dialog';
 import { campusTime, loanStatusLabels } from '../components/LoanSummary';
 import { toast } from 'sonner';
 import { LoanFormDetails } from '../components/LoanFormDetails';
+import { whatsappDecisionLink } from '../admin-whatsapp.mjs';
 
 const blockers:Record<string,string>={capacity_baseline_unverified:'Baseline stok layak pinjam belum diverifikasi.',facility_allocation_policy_unresolved:'Kebijakan alokasi fasilitas ruangan belum disepakati.',return_reconciliation_unverified:'Kondisi dan pengembalian belum direkonsiliasi.',allocation_completeness_unverified:'Kelengkapan alokasi belum terbukti.',legacy_time_zone_unverified:'Zona waktu transaksi legacy belum diverifikasi.',atomic_allocation_contract_missing:'Kontrak alokasi atomik belum diterapkan.',decision_audit_contract_missing:'Kontrak audit keputusan belum diterapkan.'};
-export function AdminDashboardContainer({user,onLogout,onBrowse}: {user:User;onLogout:()=>void;onBrowse:()=>void}) {
+export function AdminDashboardContainer() {
   const [status,setStatus]=useState('all'),[offset,setOffset]=useState(0),[retry,setRetry]=useState(0);
   const key=`${status}:${offset}:${retry}`;
   const [state,setState]=useState<{key:string;view:RemoteView<AdminOverview>}>({key:'',view:{state:'loading'}});
   const [gates,setGates]=useState<DecisionReadiness|null>(null);
   const [selected,setSelected]=useState<number|null>(null),[detailRetry,setDetailRetry]=useState(0);
   const detailKey=`${selected}:${detailRetry}`;
-  const [detail,setDetail]=useState<{key:string;view:RemoteView<AdminLoan>}>({key:'',view:{state:'loading'}});
+  const [detail,setDetail]=useState<{key:string;view:RemoteView<Awaited<ReturnType<typeof getAdminLoan>>>}>({key:'',view:{state:'loading'}});
+  const [saving,setSaving]=useState(false);
   useEffect(()=>{
     const controller=new AbortController();let active=true;
     const filter=status==='all'?{}:{status:status as SavedLoan['status']};
@@ -32,33 +35,82 @@ export function AdminDashboardContainer({user,onLogout,onBrowse}: {user:User;onL
     if(selected===null)return;
     const controller=new AbortController();let active=true;
     setDetail({key:detailKey,view:{state:'loading'}});
-    getAdminLoan(selected,controller.signal).then(data=>{if(active){setDetail({key:detailKey,view:{state:'ready',data:data.loan}});setGates(data.decisions);}}).catch(failure=>{if(active)setDetail({key:detailKey,view:{state:'error',message:failure instanceof Error?failure.message:'Detail gagal dimuat.'}});});
+    getAdminLoan(selected,controller.signal).then(data=>{if(active){setDetail({key:detailKey,view:{state:'ready',data}});setGates(data.decisions);}}).catch(failure=>{if(active)setDetail({key:detailKey,view:{state:'error',message:failure instanceof Error?failure.message:'Detail gagal dimuat.'}});});
     return()=>{active=false;controller.abort();};
   },[detailKey]);
   const detailView=detail.key===detailKey?detail.view:{state:'loading' as const};
+  const workflow=detailView.state==='ready'?detailView.data.itemWorkflow:null;
+  const roomWorkflow=detailView.state==='ready'?detailView.data.roomWorkflow:null;
+  const roomDocuments=detailView.state==='ready'?detailView.data.roomDocuments:undefined;
+  const loan=detailView.state==='ready'?detailView.data.loan:null;
+  const decided=loan?.status==='disetujui'||loan?.status==='ditolak';
+  const roomDecision=roomWorkflow?.decision;
+  const canNotify=loan&&decided&&(!loan.room||!!roomDecision);
+  const whatsappLink=canNotify&&whatsappDecisionLink({
+    phone:loan.details?.phone,
+    number:loan.number,
+    status:loan.status,
+    rejectionReason:roomDecision?.reason??workflow?.events.find(event=>event.action==='reject')?.reason,
+    room:loan.room&&roomWorkflow&&roomDecision ? {
+      name:loan.room.name,requestMode:roomWorkflow.requestMode,
+      period:`${campusTime(loan.startsAt)} – ${campusTime(loan.endsAt)}`,
+      tariff:roomDecision.tariff,paymentInstruction:roomDecision.paymentInstruction,
+    } : undefined,
+  });
+  const notification=canNotify&&(whatsappLink
+    ? <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <a href={whatsappLink} target="_blank" rel="noopener noreferrer"
+        className="inline-flex min-h-11 items-center rounded-lg border border-emerald-800 px-3 font-semibold text-emerald-900 hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2">
+        Buka WhatsApp
+      </a>
+      <span className="text-xs text-slate-600">Tinjau pesan, lalu tekan Kirim di WhatsApp.</span>
+    </div>
+    : <p className="text-xs text-slate-600">{loan.details?.phone
+      ? 'Nomor telepon belum sesuai format WhatsApp. Gunakan nomor seluler Indonesia atau awali nomor internasional dengan +.'
+      : 'Nomor telepon peminjam belum tercatat untuk WhatsApp.'}</p>);
+  const refreshDecision=()=>{setDetailRetry(value=>value+1);setRetry(value=>value+1);};
   return <>
-    <ReadOnlyAdminDashboard user={user} onLogout={onLogout} onBrowse={onBrowse} source={state.key===key?state.view:{state:'loading'}} filterStatus={status} onStatusChange={value=>{setStatus(value);setOffset(0);}} onPageChange={setOffset} onDetail={id=>{toast.dismiss();setSelected(id);}} onRetry={()=>setRetry(value=>value+1)} />
-    <section className="max-w-5xl mx-auto px-4 sm:px-8 pb-6 text-sm space-y-2" aria-label="Prasyarat keputusan Admin"><h2 className="font-bold">Approval dan penolakan: BLOCKED</h2><p>Belum ada aksi perubahan status. Stok total tidak berubah.</p>{gates&&<ul className="list-disc pl-5">{[...new Set([...gates.approval.blockers,...gates.rejection.blockers])].map(code=><li key={code}>{blockers[code]??code}</li>)}</ul>}</section>
-    <Dialog open={selected!==null} onOpenChange={open=>{if(!open)setSelected(null);}}><DialogContent className="bg-white rounded-2xl p-5 overflow-y-auto" style={{width:'min(760px, calc(100vw - 32px))',maxWidth:'none',maxHeight:'calc(100dvh - 32px)',overflowWrap:'anywhere'}} onOpenAutoFocus={event=>{event.preventDefault();document.querySelector<HTMLElement>('[data-admin-detail-title]')?.focus({preventScroll:true});}}>
-      <DialogHeader><DialogTitle tabIndex={-1} data-admin-detail-title>Detail Pengajuan Admin</DialogTitle><DialogDescription>Informasi dari database, hanya untuk Admin. Tidak ada perubahan status.</DialogDescription></DialogHeader>
+    <ReadOnlyAdminDashboard source={state.key===key?state.view:{state:'loading'}} filterStatus={status} onStatusChange={value=>{setStatus(value);setOffset(0);}} onPageChange={setOffset} onDetail={id=>{toast.dismiss();setSelected(id);}} onRetry={()=>setRetry(value=>value+1)} itemWorkflow={gates?.itemWorkflow||gates?.roomWorkflow} />
+    {!gates?.itemWorkflow&&!gates?.roomWorkflow&&<section className="sl-admin-shell sl-admin-readiness" aria-label="Prasyarat keputusan Admin">
+      <details>
+        <summary>Prasyarat persetujuan dan penolakan</summary>
+        {gates && <ul>{[...new Set([...gates.approval.blockers,...gates.rejection.blockers])].map(code=><li key={code}>{blockers[code]??code}</li>)}</ul>}
+      </details>
+    </section>}
+    <Dialog open={selected!==null} onOpenChange={open=>{if(!open&&!saving)setSelected(null);}}><DialogContent className="bg-white rounded-2xl p-5 overflow-y-auto" style={{width:'min(760px, calc(100vw - 32px))',maxWidth:'none',maxHeight:'calc(100dvh - 32px)',overflowWrap:'anywhere'}} onOpenAutoFocus={event=>{event.preventDefault();document.querySelector<HTMLElement>('[data-admin-detail-title]')?.focus({preventScroll:true});}}>
+      <DialogHeader><DialogTitle tabIndex={-1} data-admin-detail-title>Detail Pengajuan Admin</DialogTitle><DialogDescription>Tinjau data peminjam, jadwal, dan rincian pengajuan.</DialogDescription></DialogHeader>
       {detailView.state==='loading'&&<p role="status">Memuat detail...</p>}
       {detailView.state==='error'&&<div role="alert"><p>{detailView.message}</p><button type="button" onClick={()=>setDetailRetry(value=>value+1)} className="underline min-h-11">Coba Muat Detail Lagi</button></div>}
-      {detailView.state==='ready'&&<article data-admin-receipt={detailView.data.id} className="space-y-4 text-sm">
-        <h3 className="font-bold text-lg">{detailView.data.number}</h3><p>{loanStatusLabels[detailView.data.status]}</p>
-        <p>{detailView.data.borrower.name} · {detailView.data.borrower.email}</p><p>Diajukan: {campusTime(detailView.data.createdAt)}</p>
-        <p>{campusTime(detailView.data.startsAt)} → {campusTime(detailView.data.endsAt)}</p><p className="whitespace-pre-wrap">Keperluan: {detailView.data.reason}</p>
-        <ul className="divide-y">{detailView.data.items.map(item=><li key={item.itemId} className="py-3">{item.code} — {item.name}: {item.quantity} {item.unit}</li>)}</ul>
-        <p>{detailView.data.totalTypes} jenis barang · {detailView.data.totalUnits} unit barang</p>
-        {detailView.data.room&&<p>Ruangan: {detailView.data.room.name} · {detailView.data.room.participants} peserta</p>}
-        <p>Admin tercatat: {detailView.data.admin?.name??'Belum tercatat'}. Riwayat keputusan rinci belum tersedia; tidak mengarang waktu atau alasan keputusan.</p>
-        <LoanFormDetails details={detailView.data.details} />
+      {loan&&<article data-admin-receipt={loan.id} className="space-y-4 text-sm">
+        <h3 className="font-bold text-lg">{loan.number}</h3><p>{loanStatusLabels[loan.status]}</p>
+        <p>{loan.borrower.name} · {loan.borrower.email}</p><p>Diajukan: {campusTime(loan.createdAt)}</p>
+        <p>{campusTime(loan.startsAt)} → {campusTime(loan.endsAt)}</p><p className="whitespace-pre-wrap">Keperluan: {loan.reason}</p>
+        {loan.items.length > 0 && <>
+          <ul className="divide-y">{loan.items.map(item=><li key={item.itemId} className="py-3">{item.code} — {item.name}: {item.quantity} {item.unit}</li>)}</ul>
+          <p>{loan.totalTypes} jenis barang · {loan.totalUnits} unit barang</p>
+        </>}
+        {loan.room&&<p><strong>Ruangan</strong> {loan.room.name} · {loan.room.participants} peserta
+          {loan.room.requestMode && (loan.room.requestMode === 'student' ? ' · Pinjam Mahasiswa' : ' · Sewa Umum')}</p>}
+        <p>Admin tercatat: {loan.admin?.name??'Belum tercatat'}.</p>
+        <LoanFormDetails details={loan.details} room={!!loan.room && !loan.items.length} phoneAction={!loan.room&&notification} />
+        {!loan.room&&!loan.details&&notification}
       </article>}
-      <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm space-y-3">
+      {workflow&&loan&&<ItemLoanDecision key={loan.id} loan={loan} workflow={workflow} onSaving={setSaving} onChanged={refreshDecision} />}
+      {roomDocuments?.length && loan ? <section aria-label="Dokumen pengajuan ruangan" className="rounded-xl border border-slate-200 p-4 text-sm">
+        <h3 className="font-semibold">Dokumen Peminjaman Ruangan</h3>
+        <ul>{roomDocuments.map(file=><li key={file.kind}>
+          <a className="inline-flex min-h-11 items-center text-red-800 underline" download href={`/api/admin/loans/${loan.id}/documents/${file.kind}`}>
+            {file.kind==='identity'?'Unduh KTM':'Unduh proposal'} · {file.name}
+          </a>
+        </li>)}</ul>
+      </section> : null}
+      {roomWorkflow&&loan&&<RoomLoanDecision key={loan.id} loan={loan} workflow={roomWorkflow} notification={notification} onSaving={setSaving} onChanged={refreshDecision} />}
+      {!workflow&&!roomWorkflow&&loan&&<div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm space-y-3">
         <p>Ketersediaan: <strong>Belum Diverifikasi</strong>.</p>
         <p id="admin-detail-decisions-blocked">Approval dan rejection: <strong>BLOCKED</strong>. Baseline kapasitas dan audit keputusan belum siap. Tidak ada perubahan status atau stok.</p>
         <div className="flex flex-wrap gap-3"><button type="button" disabled aria-describedby="admin-detail-decisions-blocked" className="min-h-11 px-4 rounded-xl border border-slate-300 text-slate-600 cursor-not-allowed">Setujui</button><button type="button" disabled aria-describedby="admin-detail-decisions-blocked" className="min-h-11 px-4 rounded-xl border border-slate-300 text-slate-600 cursor-not-allowed">Tolak</button></div>
-      </div>
-      <button type="button" onClick={()=>setSelected(null)} className="border border-slate-300 rounded-xl px-4 min-h-11 font-semibold">Tutup Detail Admin</button>
+      </div>}
+      <button type="button" disabled={saving} onClick={()=>setSelected(null)} className="border border-slate-300 rounded-xl px-4 min-h-11 font-semibold">Tutup Detail Admin</button>
     </DialogContent></Dialog>
   </>;
 }

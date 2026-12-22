@@ -1,0 +1,31 @@
+@startuml
+title Sequence D - Cek status tanpa login (arsitektur usulan)
+actor Peminjam
+participant "Public Frontend" as FE
+participant "Tracking Verification [USULAN]" as Track
+participant "Backend/API [USULAN]" as API
+database "Database [USULAN]" as DB
+Peminjam -> FE : Referensi + kode akses rahasia acak
+FE -> Track : Verifikasi via body, tanpa kode di URL atau log
+Track -> Track : Rate limit dan kontrol penyalahgunaan
+opt masih dalam batas percobaan
+  Track -> DB : Cocokkan hash kode, expiry dan revocation
+end
+alt terlalu banyak percobaan / bukti tidak valid
+  Track -> DB : Audit percobaan tanpa secret
+  Track --> FE : Respons seragam; tanpa konfirmasi keberadaan
+  FE --> Peminjam : Akses tidak diberikan
+else bukti valid dan sesuai satu pengajuan
+  Track -> API : Kapabilitas sempit untuk satu pengajuan
+  API -> DB : Ambil progres, sisa dan waktu per komponen
+  DB --> API : Keputusan, barang, ruang, jadwal dan kondisi ringkas
+  API -> API : Hitung waktu dari jam server
+  API --> FE : Status minimal, waktu Asia/Jakarta
+  FE --> Peminjam : Tampilkan status
+end
+note over FE,Track
+  Kode rahasia acak disepakati R0.5.
+  Penerbitan, pemulihan dan retensi masih perlu SOP.
+  Referensi saja tidak cukup.
+end note
+@enduml

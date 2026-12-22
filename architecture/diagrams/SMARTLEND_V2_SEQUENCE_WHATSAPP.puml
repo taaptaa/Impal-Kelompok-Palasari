@@ -1,0 +1,33 @@
+@startuml
+title E — Antrean WhatsApp, Click-to-Chat dan konfirmasi terpisah
+actor Admin
+participant "Dashboard Admin" as UI
+participant "Backend API" as API
+database SQLite as DB
+participant "WhatsApp" as WA
+Admin -> UI : Buka Pusat Notifikasi
+UI -> API : Muat antrean sebagai Admin
+API -> DB : Keputusan, kesiapan, tenggat, sisa, snapshot dan riwayat
+API -> API : Hitung enam pemicu dari waktu server dan data commit
+API --> UI : Jenis, nomor, pratinjau dan status konfirmasi
+Admin -> UI : Pilih Buka WhatsApp
+UI -> API : Minta tautan untuk notifikasi
+API -> DB : Periksa otorisasi, kontak dan pemicu yang masih berlaku
+alt sah
+  API --> UI : wa.me dengan digit internasional dan teks terenkode
+  UI -> WA : Buka chat dan isi pesan
+  opt Admin memilih mengirim
+    Admin -> WA : Tinjau dan tekan Kirim secara manual
+    Admin -> UI : Klik Sudah Dikirim
+    UI -> API : Konfirmasi manual untuk notifikasi
+    API -> DB : Simpan sekali berdasarkan induk, jenis dan revisi
+    API --> UI : Konfirmasi Admin tersimpan
+  end
+else kontak atau pemicu tidak valid
+  API --> UI : Tampilkan kendala tanpa pengiriman
+end
+note over API,WA
+  Pembukaan tautan bukan bukti pengiriman.
+  Tidak ada callback pengiriman otomatis.
+end note
+@enduml

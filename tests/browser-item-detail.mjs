@@ -13,7 +13,6 @@ const db = new DatabaseSync(resolve(process.env.SMARTLEND_MODAL_TEST_DB), { read
 const inventory = () => db.prepare('SELECT id_barang,kode_barang,nama_barang,jenis,satuan,stok_total FROM barang ORDER BY id_barang').all().map(item => ({ ...item }));
 const before = inventory();
 const protectedBefore = fingerprint(db);
-const roomsBefore = db.prepare('SELECT id_ruangan FROM ruangan').all();
 const accountCount = db.prepare('SELECT COUNT(*) AS count FROM pengguna').get().count;
 assert.equal(before.length, 12, 'Uji ini membutuhkan 12 barang dari pengayaan inventaris.');
 for (const [id,code,name,stock] of [[9001,'UJI-PRJ-01','Proyektor (Uji)',3],[9002,'UJI-HDM-01','Kabel HDMI (Uji)',5],[9003,'UJI-SPK-01','Speaker Portable (Uji)',2]]) {
@@ -70,8 +69,6 @@ try {
     await send('Input.dispatchMouseEvent', {type:'mouseReleased', ...point, button:'left', clickCount:1});
   };
   const screenshot = async name => { const shot = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(profile, name), Buffer.from(shot.data, 'base64')); };
-  await until("document.body.innerText.includes('Masuk Sebagai')", 'Pemilihan role publik');
-  await evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Lihat Katalog & Keranjang')).click()");
   await until("document.querySelectorAll('[data-catalog-item]').length === 12", '12 barang dari API');
   assert.deepEqual((await (await fetch(base + '/api/catalog')).json()).barang, before);
   for (const query of ['mIkRoFoN','uji-kmr-01','PoRtAbEl','tidak-ada-barang-ini']) {
@@ -92,7 +89,9 @@ try {
     assert.equal(await evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1'),true,'Grid tidak overflow');
     for (const item of before) {
       const text = await evaluate(`document.querySelector('[data-catalog-item="${item.id_barang}"]').innerText`);
-      for (const value of [item.nama_barang,item.kode_barang,item.jenis,`${item.stok_total} ${item.satuan}`,'Belum diverifikasi','Data uji']) assert.ok(text.includes(value));
+      for (const value of [item.nama_barang,item.kode_barang,item.jenis,`${item.stok_total} ${item.satuan}`,'Belum diverifikasi','Data uji']) {
+        assert.ok(text.toLowerCase().includes(value.toLowerCase()), value);
+      }
       assert.match(await evaluate(`document.querySelector('[data-catalog-item="${item.id_barang}"] img').alt`),/^Ilustrasi/);
     }
     assert.equal(await evaluate("document.querySelectorAll('[data-catalog-item] img').length"),12,'Semua kode uji memiliki foto lokal');
@@ -105,67 +104,89 @@ try {
     const projector = before.find(item => item.nama_barang.includes('Proyektor'));
     const hdmi = before.find(item => item.nama_barang.includes('Kabel HDMI'));
     const summary = id => `[data-plan-summary="${id}"]`;
+    const openCart = async () => {
+      await until("!!document.querySelector('[data-cart-launcher]')", 'tombol keranjang melayang');
+      await evaluate("document.querySelector('[data-cart-launcher]').click()");
+      await until("!!document.querySelector('.sl-cart-sheet[data-state=open]')", 'panel keranjang');
+      await until("document.querySelector('.sl-cart-sheet').getAnimations().every(animation => animation.playState === 'finished')", 'animasi panel selesai');
+    };
+    const closeCart = async () => {
+      await click('Tambah Barang');
+      await until("!document.querySelector('.sl-cart-sheet')", 'panel tertutup');
+    };
     await fill(`#plan-${projector.id_barang}`, '2');
     assert.equal(await evaluate(`!!document.querySelector(${JSON.stringify(summary(projector.id_barang))})`), false, 'Jumlah pilihan belum boleh masuk rencana sebelum klik');
     await pointerClick(`[data-plan-add="${projector.id_barang}"]`);
-    await until(`document.querySelector(${JSON.stringify(summary(projector.id_barang))})?.textContent.includes('2 unit')`, 'Proyektor 2 unit');
     await fill(`#plan-${hdmi.id_barang}`, '1');
     await pointerClick(`[data-plan-add="${hdmi.id_barang}"]`);
+    assert.equal(await evaluate("!!document.querySelector('[data-catalog-content] [data-plan-summary]')"), false);
+    await openCart();
+    await until(`document.querySelector(${JSON.stringify(summary(projector.id_barang))})?.textContent.includes('2 unit')`, 'Proyektor 2 unit');
     await until(`document.querySelector(${JSON.stringify(summary(hdmi.id_barang))})?.textContent.includes('1 unit')`, 'HDMI 1 unit');
     assert.equal(await evaluate("document.querySelectorAll('[data-plan-summary]').length"), 2);
     assert.ok(await evaluate("[...document.querySelectorAll('[role=status]')].some(e=>e.textContent.includes('ditambahkan ke'))"));
     assert.equal(await evaluate("!!document.querySelector('#home-search')"), false, 'Home mahasiswa tidak diberikan kepada pengunjung');
     assert.equal(await evaluate("document.querySelectorAll('[data-nav=home],[data-nav=profile],[data-nav=dashboard]').length"), 0, 'Navigasi publik tidak boleh menawarkan halaman internal');
+    await closeCart();
     await navigate('rooms');
     await until("!!document.querySelector('#room-search')", 'Katalog Ruangan');
-    assert.equal(await evaluate("document.querySelectorAll('[data-room]').length"), roomsBefore.length);
-    if (roomsBefore.length === 0) assert.ok(await evaluate("document.querySelector('#main-content').innerText.includes('Belum ada data ruangan')"));
+    assert.match(await evaluate("document.querySelector('.sl-campus-venue').textContent"), /TUCH/);
     assert.equal(await evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1'), true);
     await navigate('plan');
     await until(`document.querySelector(${JSON.stringify(summary(projector.id_barang))})?.textContent.includes('2 unit')`, 'Rencana bertahan antarhalaman');
-    assert.equal(await evaluate("document.activeElement?.id === 'plan-heading'"), true);
+    assert.equal(await evaluate("document.activeElement?.matches('.sl-checkout-heading h1')"), true);
     await navigate('catalog');
     await pointerClick(`[data-plan-add="${projector.id_barang}"]`);
+    await openCart();
     assert.equal(await evaluate("document.querySelectorAll('[data-plan-summary]').length"), 2, 'Penambahan ulang tidak boleh duplikat');
     await fill(`#summary-plan-${projector.id_barang}`, '3');
     await pointerClick(`[data-plan-save="${projector.id_barang}"]`);
     await until(`document.querySelector(${JSON.stringify(summary(projector.id_barang))})?.textContent.includes('3 unit')`, 'Ubah jumlah di ringkasan');
+    await closeCart();
     await fill(`#plan-${projector.id_barang}`, '0.5');
     await pointerClick(`[data-plan-add="${projector.id_barang}"]`);
     await until(`!!document.querySelector('#plan-error-${projector.id_barang}')`, 'Tolak pecahan');
+    await openCart();
     assert.ok(await evaluate(`document.querySelector(${JSON.stringify(summary(projector.id_barang))}).textContent.includes('3 unit')`));
+    await closeCart();
     await fill(`#plan-${projector.id_barang}`, '2');
     await pointerClick(`[data-plan-add="${projector.id_barang}"]`);
+    await openCart();
     await until(`document.querySelector(${JSON.stringify(summary(projector.id_barang))})?.textContent.includes('2 unit')`, 'Penambahan ulang mengganti jumlah');
     assert.equal(await evaluate("document.querySelectorAll('[data-plan-summary]').length"), 2);
     await until("!document.querySelector('[data-sonner-toast]')",'Notifikasi rencana selesai tanpa tumpukan');
     await screenshot(`rencana-${size.width}x${size.height}.png`);
-    await evaluate("document.querySelector('#plan-heading').scrollIntoView({block:'start'})");
     await screenshot(`ringkasan-rencana-${size.width}x${size.height}.png`);
     await click(`Hapus ${projector.nama_barang}`);
     await until("document.querySelectorAll('[data-plan-summary]').length === 1", 'Hapus Proyektor');
     await click(`Hapus ${hdmi.nama_barang}`);
     await until("document.querySelectorAll('[data-plan-summary]').length === 0", 'Reset draft uji');
+    await closeCart();
     const microphone = before.find(item=>item.kode_barang==='UJI-MIC-01');
     const camera = before.find(item=>item.kode_barang==='UJI-KMR-01');
     for (const item of [microphone,camera]) {
       await fill(`#plan-${item.id_barang}`,'2');
       await pointerClick(`[data-plan-add="${item.id_barang}"]`);
+      await openCart();
       await until(`document.querySelector('[data-plan-summary="${item.id_barang}"]')?.textContent.includes('2 unit')`,'Barang baru dalam draft');
+      await closeCart();
     }
-    assert.equal(await evaluate("document.querySelectorAll('[data-plan-summary]').length"),2);
     for (const value of ['0','-1','1.5',String(microphone.stok_total+1)]) {
       await fill(`#plan-${microphone.id_barang}`,value);
       await pointerClick(`[data-plan-add="${microphone.id_barang}"]`);
       await until(`!!document.querySelector('#plan-error-${microphone.id_barang}')`,'Jumlah tidak valid ditolak');
+      await openCart();
       assert.ok(await evaluate(`document.querySelector('[data-plan-summary="${microphone.id_barang}"]').textContent.includes('2 unit')`));
+      await closeCart();
     }
+    await openCart();
     await fill(`#summary-plan-${microphone.id_barang}`,'3');
     await pointerClick(`[data-plan-save="${microphone.id_barang}"]`);
     await until(`document.querySelector('[data-plan-summary="${microphone.id_barang}"]')?.textContent.includes('3 unit')`,'Ubah barang baru');
     assert.equal(await evaluate("document.querySelectorAll('[data-plan-summary]').length"),2);
     for (const item of [microphone,camera]) await click(`Hapus ${item.nama_barang}`);
     await until("document.querySelectorAll('[data-plan-summary]').length === 0",'Hapus barang baru');
+    await closeCart();
     assert.deepEqual(inventory(), before);
     console.log(`PASS katalog publik/ruangan/rencana ${size.width}x${size.height}: tanpa Home/profil/dashboard, Proyektor 2 + HDMI 1, draft bertahan antarhalaman, ubah/hapus, stok tetap`);
     for (let index = 0; index < before.length; index++) {

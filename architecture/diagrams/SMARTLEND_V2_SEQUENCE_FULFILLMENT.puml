@@ -1,0 +1,37 @@
+@startuml
+title C2 — Kejadian barang dan ruang dengan aturan penutupan yang sama
+actor "Petugas Inventaris & Fasilitas" as Staff
+participant "Dashboard Petugas" as UI
+participant "Backend API" as API
+database SQLite as DB
+Staff -> UI : Buka menu Barang atau Ruangan
+UI -> API : Minta daftar pekerjaan disetujui
+API -> DB : Baca induk dan detail sesuai menu
+API --> UI : Tugas dan data minimum
+loop Setiap tindakan atau kunjungan independen
+  Staff -> UI : Catat fakta fisik dan pilih aksi
+  UI -> API : Aksi operasional dan kunci idempotensi
+  API -> DB : Transaksi tulis; validasi peran, persetujuan, urutan dan versi
+  alt aksi baru dan sah
+    alt Barang
+      API -> DB : Catat persiapan, penyerahan terverifikasi atau return per kunjungan
+      API -> DB : Pisahkan jumlah diterima, masih di luar, kondisi dan insiden
+    else Ruangan
+      API -> DB : Inspeksi awal, siap, penggunaan aktual, inspeksi akhir atau penyelesaian
+      API -> DB : Catat hasil fasilitas terpasang dan insiden ruang
+    end
+    opt penyelesaian insiden sah
+      API -> DB : Simpan disposisi dan bukti privat terotorisasi
+    end
+    API -> DB : Hitung kembali semua kewajiban dan blocker
+    opt seluruhnya tuntas
+      API -> DB : Tutup induk sekali
+    end
+    API -> DB : Commit event, perubahan sah dan audit
+    API --> UI : Progres barang dan ruang serta sisa
+  else retry sah atau aksi tidak sah
+    API -> DB : Akhiri tanpa mutasi baru
+    API --> UI : Hasil tersimpan atau pesan kendala
+  end
+end
+@enduml

@@ -1,3 +1,4 @@
+import { openStudentSession } from './helpers/browser-harness.mjs';
 // Alur transaksi browser. Semua mutasi pada SQLite :memory: terpisah, bukan DB pemilik.
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -56,12 +57,11 @@ try {
   const screenshot=async name=>{const data=await send('Page.captureScreenshot',{format:'png'});writeFileSync(join(profile,name),Buffer.from(data.data,'base64'));};
   const noOverflow=async()=>assert.equal(await evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth+1'),true);
   const loanCount=()=>db.prepare('SELECT COUNT(*) AS n FROM peminjaman').get().n;
-  await until("document.body.innerText.includes('Masuk Sebagai')",'awal anonim');
-  await click('Lihat Katalog & Keranjang (tanpa login)');
+  await until("!!document.querySelector('#catalog-search')",'katalog publik');
   await until("document.querySelectorAll('[data-catalog-item]').length===12",'katalog 12');
-  assert.equal(await evaluate("!!document.querySelector('[data-loan-apply],[data-nav=loans]')"),false);
+  assert.equal(await evaluate("!document.querySelector('[data-loan-apply], [data-cart-launcher], [data-nav=loans]')"),true);
   assert.equal(await evaluate("fetch('/api/loans',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.status)"),401);
-  await click('Masuk');await until("document.body.innerText.includes('Masuk Sebagai')",'pilih role');await click('Mahasiswa');await until("!!document.querySelector('input[type=email]')",'login email');await fill('input[type=email]','mahasiswa@smartlend.test');await click('Lanjutkan');await until("!!document.querySelector('input[type=password]')",'login password');await fill('input[type=password]',passwords.student);await click('Masuk');
+  await openStudentSession(evaluate, passwords.student);
   await until("!!document.querySelector('#home-search')",'Home mahasiswa');
   await navigate('loans');await until("document.body.innerText.includes('Belum ada pengajuan.')",'riwayat kosong dari API');
   await send('Emulation.setTimezoneOverride',{timezoneId:'America/New_York'});
@@ -142,9 +142,9 @@ try {
   assert.deepEqual(db.prepare('SELECT * FROM pengguna WHERE id_pengguna<=3 ORDER BY id_pengguna').all(),beforeAccounts);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM peminjaman WHERE status<>'menunggu' OR id_admin IS NOT NULL").get().n,0);
   assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);
-  await click('Logout');await until("document.body.innerText.includes('Masuk Sebagai')",'logout');
+  await click('Logout');await until("!!document.querySelector('#catalog-search')",'katalog publik');
   assert.equal(await evaluate('window.location.hash'),'','Logout menghapus deep link transaksi');
-  await click('Mahasiswa');await until("!!document.querySelector('input[type=email]')",'login ulang email');await fill('input[type=email]','mahasiswa@smartlend.test');await click('Lanjutkan');await until("!!document.querySelector('input[type=password]')",'login ulang password');await fill('input[type=password]',passwords.student);await click('Masuk');await until("!!document.querySelector('#home-search')",'login baru tetap menuju Home');
+  await openStudentSession(evaluate, passwords.student);await until("!!document.querySelector('#home-search')",'sesi mahasiswa menuju Home');
   console.log(`PASS AC-16/19/20/24: IDOR/empty/error, inventaris 12, akun/hash dan stok tetap, tanpa approval/payment. Screenshot: ${profile}`);
 }finally{
   for(const [,res] of held)res.destroy();socket?.close();chrome?.kill();if(server.listening)await new Promise(resolve=>server.close(resolve));db.close();

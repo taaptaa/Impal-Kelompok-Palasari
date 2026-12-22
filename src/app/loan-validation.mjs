@@ -13,12 +13,12 @@ export function jakartaToUtc(value) {
   if (new Date(ms + 7*3600000).toISOString().slice(0,16) !== value) return '';
   return new Date(ms).toISOString();
 }
-export function validateLoan(input, now = Date.now()) {
+export function validateLoan(input, now = Date.now(), allowRoomOnly = false) {
   const errors = {};
   if (!input || typeof input !== 'object' || Array.isArray(input)) return { form:'Payload harus berupa objek.' };
   if (Object.keys(input).some(key=>!['items','startsAt','endsAt','reason','details'].includes(key))) errors.form = 'Payload memuat field yang tidak diizinkan.';
   if ('details' in input) Object.assign(errors,validateFormDetails(input.details));
-  if (!Array.isArray(input.items) || !input.items.length || input.items.length > 100) errors.items = 'Pilih 1–100 jenis barang per request.';
+  if (!Array.isArray(input.items) || (!allowRoomOnly && !input.items.length) || input.items.length > 100) errors.items = 'Pilih 1–100 jenis barang per request.';
   else {
     const seen = new Set();
     for (const item of input.items) {

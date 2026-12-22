@@ -1,6 +1,7 @@
 // Proposed optional form contract. No institutional NIM or legal-policy claims.
 export const ACKNOWLEDGEMENT_VERSION='submission-info-v1';
 export const ACKNOWLEDGEMENT_TEXT='Saya memahami bahwa pengajuan menunggu pemeriksaan Admin, bukan reservasi atau persetujuan, dan ketersediaan barang belum diverifikasi.';
+export const ROOM_ACKNOWLEDGEMENT_TEXT='Saya memahami bahwa pengajuan menunggu pemeriksaan Admin dan ketersediaan ruangan perlu dikonfirmasi.';
 export const FORM_LIMITS=Object.freeze({phone:24,borrowerIdentifier:40,unit:120,activityName:120,activityLocation:160,activityDescription:1000});
 export const emptyFormDetails=()=>({phone:'',borrowerIdentifier:'',unit:'',activityName:'',activityLocation:'',activityDescription:'',acknowledgement:{version:ACKNOWLEDGEMENT_VERSION,accepted:false}});
 export function normalizeFormDetails(value) {

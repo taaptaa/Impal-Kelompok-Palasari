@@ -59,9 +59,8 @@ try {
   // Remove COPY session before visiting another port (cookies are host-, not port-scoped).
   await send('Network.deleteCookies',{name:'sid',url:base});
   await send('Page.navigate',{url:liveBase});
-  await until("document.body.innerText.includes('Masuk Sebagai')",'frontend aktif 5175 tanpa sesi');
   assert.equal(await evaluate("fetch('/api/admin/loans').then(r=>r.status)"),401);
-  await click('Lihat Katalog & Keranjang (tanpa login)');
+
   await until("document.querySelectorAll('[data-catalog-item]').length===12",'12 barang pada frontend aktif');
   const liveItems=await evaluate("fetch('/api/catalog').then(r=>r.json()).then(d=>d.barang)");
   assert.deepEqual(liveItems,JSON.parse(JSON.stringify(before.tables.find(table=>table.name==='barang').rows)));

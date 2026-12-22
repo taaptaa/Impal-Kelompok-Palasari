@@ -1,0 +1,53 @@
+@startuml
+title Activity A - Pengajuan barang / ruangan / gabungan (target)
+|Peminjam|
+start
+:Jelajahi barang dan/atau ruangan;
+:Tambah jenis barang atau pilih ruang;
+if (Pilih ruang kedua?) then (ya)
+  :Konfirmasi ganti ruang, bukan tambah;
+endif
+|SmartLend System|
+:Perbarui rencana sementara, gabung jenis barang sama;
+if (Rencana kosong / jumlah invalid?) then (ya)
+  :Tampilkan error; tidak ada pengajuan;
+  stop
+endif
+|Peminjam|
+:Atur kegiatan dan interval barang/ruang yang relevan;
+:Pilih kategori dan subjenis;
+:Isi identitas, WhatsApp dan kegiatan sekali;
+:Unggah identitas wajib, proposal opsional;
+:Tinjau bundle dan centang consent;
+|SmartLend System|
+:Validasi server seluruh data, format dan interval;
+if (Tidak valid?) then (ya)
+  :Tampilkan error field; pertahankan data aman;
+  stop
+endif
+:Stage berkas privat, tanpa akses publik;
+if (Staging gagal?) then (ya)
+  :Bersihkan artefak sementara; jangan terbitkan referensi;
+  stop
+endif
+:Mulai transaksi DB dan periksa idempotency key;
+:Simpan satu snapshot, satu induk, 0..n detail barang,
+0..1 detail ruang, consent, metadata dan audit;
+if (Insert atau commit gagal?) then (ya)
+  :Rollback hanya jika belum commit;
+  :Jika hasil commit ambigu, rekonsiliasi berdasar key;
+  :Kompensasi staging bila aman; jangan klaim sukses;
+  stop
+endif
+:Commit DB berhasil;
+:Finalisasi berkas privat yang wajib dan verifikasi;
+if (Finalisasi pasca-commit gagal?) then (ya)
+  :Tandai pemulihan internal, jangan tampilkan sukses;
+  :Retry idempoten tanpa induk baru; bukan rollback commit;
+  stop
+endif
+:Terbitkan referensi dan kode acak melalui konfirmasi privat;
+|Peminjam|
+:Terima status menunggu, tanpa jaminan reservasi;
+stop
+@enduml

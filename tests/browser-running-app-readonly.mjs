@@ -11,8 +11,7 @@ try {
   await send('Page.enable');
   await send('Page.addScriptToEvaluateOnNewDocument',{source:"window.__apiReads=[];(()=>{const original=window.fetch;window.fetch=async(input,init)=>{if(init?.method&&init.method!=='GET')throw Error('Mutation forbidden in live probe');const response=await original(input,init);window.__apiReads.push({url:String(input),status:response.status});return response;};})()"});
   await send('Page.reload');
-  await until("document.body?.innerText.includes('Masuk Sebagai')",'role publik aktual');
-  await click('Lihat Katalog & Keranjang (tanpa login)');await until("document.querySelectorAll('[data-catalog-item]').length===12",'12 dari backend pengguna');
+  await until("document.querySelectorAll('[data-catalog-item]').length===12",'12 dari backend pengguna');
   await evaluate("document.querySelectorAll('[data-catalog-item] img').forEach(e=>e.loading='eager')");
   await until("document.querySelectorAll('[data-catalog-item] img').length===12&&[...document.querySelectorAll('[data-catalog-item] img')].every(e=>e.complete&&e.naturalWidth>0)",'foto aktual');
   for(const size of [{width:1440,height:900},{width:390,height:844},{width:320,height:568}]){

@@ -1,19 +1,23 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLenis } from 'lenis/react';
 import type { User } from '../types';
 import { CatalogScreen, type CatalogScreenProps } from './CatalogScreen';
 import { AdminDashboardContainer } from '../integrations/AdminDashboardContainer';
 import { ScheduleContainer } from '../integrations/ScheduleContainer';
-import { WarehouseDashboard } from './WarehouseDashboard';
+import { ReadOnlyWarehouseDashboard } from './WarehouseDashboard';
 import { HomeScreen } from './HomeScreen';
 import { ProfileScreen } from './ProfileScreen';
 import { RoomCatalogScreen } from './RoomCatalogScreen';
 import { Navbar } from '../components/Navbar';
+import { StaffWorkspace } from '../components/StaffWorkspace';
 import { BottomNav } from '../components/BottomNav';
+import { SiteFooter } from '../components/SiteFooter';
 import type { CatalogRoom, LoanInput, SavedLoan } from '../api';
-import { isPublicScreen, type MainScreen } from '../navigation';
+import { isPublicScreen, isWarehouseScreen, warehouseStages, type MainScreen } from '../navigation';
 import { LoanFormScreen, emptyLoanDraft } from './LoanFormScreen';
 import { MyLoansScreen } from './MyLoansScreen';
 import { ImageCreditsScreen } from './ImageCreditsScreen';
+import { PublicLoanTracking } from '../components/PublicLoanTracking';
 
 interface MainAppProps {
   user: User | null;
@@ -25,12 +29,24 @@ interface MainAppProps {
   onSubmitted: (items: LoanInput['items']) => void;
 }
 
+const readTrackingToken=()=>/^#pengajuan\/([A-Za-z0-9_-]{43})$/.exec(window.location.hash)?.[1];
+
 export function MainApp({ user, onLogout, catalog, rooms, initialView, onLogin, onSubmitted }: MainAppProps) {
+  const lenis = useLenis();
   const initialLoanId = /^#loans\/(\d+)$/.exec(window.location.hash)?.[1];
   const [screen, setScreen] = useState<MainScreen>(user?.role==='student' && /^#loans(?:\/\d+)?$/.test(window.location.hash) ? 'loans' : user || isPublicScreen(initialView) ? initialView : 'catalog');
+  const smoothNavigation = useRef(false);
   const [selectedLoanId,setSelectedLoanId] = useState<number|null>(initialLoanId?Number(initialLoanId):null);
   const [confirmation,setConfirmation] = useState<SavedLoan|null>(null);
+  const [trackingToken,setTrackingToken] = useState(readTrackingToken);
   const [loanDraft,setLoanDraft] = useState(emptyLoanDraft);
+  useEffect(()=>{
+    if (user) return;
+    const sync=()=>setTrackingToken(readTrackingToken());
+    sync();
+    window.addEventListener('hashchange',sync);
+    return()=>window.removeEventListener('hashchange',sync);
+  },[user]);
   useEffect(()=>{
     const syncLoanLink = () => {
       if(user?.role!=='student')return;
@@ -42,45 +58,115 @@ export function MainApp({ user, onLogout, catalog, rooms, initialView, onLogin, 
     return()=>window.removeEventListener('hashchange',syncLoanLink);
   },[user?.role]);
   const [search, setSearch] = useState('');
-  const internal = user?.role === 'admin' || user?.role === 'warehouse';
+  const staff = user?.role === 'admin' || user?.role === 'warehouse' ? user : null;
   const planCount = catalog.items.filter(item => catalog.plan[item.id_barang] > 0).length;
-  const navigate = (next: MainScreen) => {
+  const planEmpty = !catalog.loading && !catalog.error && planCount === 0;
+  const publicCheckout = !user && screen === 'plan' && planCount > 0;
+  const scrollToTop = () => {
+    lenis?.reset();
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+  useLayoutEffect(() => {
+    if (planEmpty && (screen === 'plan' || (screen === 'loan-form' && !loanDraft.attempt))) {
+      smoothNavigation.current = false;
+      lenis?.reset();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      setScreen('catalog');
+      return;
+    }
+    if (!smoothNavigation.current) return;
+    smoothNavigation.current = false;
+    lenis?.scrollTo(0, { duration: .46 });
+  }, [screen, lenis, planEmpty, loanDraft.attempt]);
+  const navigate = (requested: MainScreen, smooth = false) => {
+     const next = requested === 'plan' && planEmpty ? 'catalog' : requested;
+     if (isWarehouseScreen(next) && staff?.role!=='warehouse') return;
+     if (staff && next !== 'dashboard' && next !== 'profile' && !isWarehouseScreen(next)) return;
      if (!user && !isPublicScreen(next)) { onLogin(); return; }
-     if ((next==='loans'||next==='loan-form')&&user?.role!=='student') return;
+     if (next === 'loans' && user?.role !== 'student') return;
      if(next==='loans'){setSelectedLoanId(null);setConfirmation(null);}
      window.history.replaceState(null,'',window.location.pathname+window.location.search+(next==='loans'?'#loans':''));
-    window.scrollTo({ top: 0 });
+    if (smooth && lenis) {
+      lenis.reset();
+      if (next === screen) lenis.scrollTo(0, { duration: .46 });
+      else smoothNavigation.current = true;
+    } else {
+      smoothNavigation.current = false;
+      scrollToTop();
+    }
     setScreen(next);
   };
   const selectLoan = (id:number|null) => {
     setSelectedLoanId(id);setConfirmation(null);
     window.history.replaceState(null,'',window.location.pathname+window.location.search+(id===null?'#loans':`#loans/${id}`));
-    window.scrollTo({top:0});
+    scrollToTop();
+  };
+  const openTracking=(token:string)=>{
+    setTrackingToken(token);
+    window.history.replaceState(null,'',`#pengajuan/${token}`);
+    scrollToTop();
   };
 
+  if (staff) return <StaffWorkspace user={staff} screen={screen==='profile'||isWarehouseScreen(screen)?screen:'dashboard'} onNavigate={navigate} onLogout={onLogout}>
+    {staff.role === 'admin' ? <AdminDashboardContainer /> : <ReadOnlyWarehouseDashboard stage={isWarehouseScreen(screen)?warehouseStages[screen]:'dashboard'} />}
+  </StaffWorkspace>;
+
   return <div className="min-h-screen bg-[#F8FAFC] pb-24 lg:pb-0">
-    <Navbar user={user} onLogout={onLogout} onLogin={onLogin} currentScreen={screen} onNavigate={navigate} planCount={planCount} />
+    <Navbar user={user} onLogout={onLogout} onLogin={onLogin} currentScreen={screen} onNavigate={next => navigate(next, true)} planCount={planCount} />
     <main id="main-content">
+      {!user && trackingToken && <PublicLoanTracking key={trackingToken} token={trackingToken} onClose={()=>{
+        setTrackingToken(undefined);
+        setConfirmation(null);
+        if (window.location.hash.startsWith('#pengajuan/')) window.history.replaceState(null,'',window.location.pathname+window.location.search);
+      }} />}
+      {!user && confirmation && !trackingToken && <div className="sl-shell py-4">
+        <section role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+          <p className="font-semibold">Pengajuan {confirmation.number} sudah diterima.</p>
+          <p className="text-sm">Status Menunggu. Admin dapat membaca pengajuan ini di dashboard.</p>
+          <button type="button" onClick={() => setConfirmation(null)} className="min-h-11 font-semibold underline">Tutup konfirmasi</button>
+        </section>
+      </div>}
       {screen === 'home' && user && <HomeScreen user={user} items={[]} userLoans={[]} onNavigate={navigate}
         liveCatalog={{ items: catalog.items, roomCount: rooms.length, planCount, loading: catalog.loading, error: catalog.error }}
         onSearch={value => { setSearch(value); navigate('catalog'); }} />}
-      {(screen === 'catalog' || screen === 'plan') && <CatalogScreen {...catalog} accessMode={user ? 'authenticated' : 'public'} searchQuery={search} onSearchChange={setSearch} focusPlan={screen === 'plan'}
+      {(screen === 'catalog' || (screen === 'plan' && !publicCheckout)) && <CatalogScreen {...catalog} accessMode={user ? 'authenticated' : 'public'} searchQuery={search} onSearchChange={setSearch} focusPlan={screen === 'plan'}
         onSchedule={()=>navigate('schedule')}
         onBrowse={()=>{setSearch('');navigate('catalog');document.getElementById('catalog-search')?.focus();}}
-        onApply={user?.role==='student'?()=>navigate('loan-form'):undefined}
-        onBack={() => user ? navigate(internal ? 'dashboard' : 'home') : onLogin()} />}
-      {screen==='loan-form'&&user?.role==='student'&&<LoanFormScreen user={user} items={catalog.items} plan={catalog.plan} draft={loanDraft} onDraftChange={setLoanDraft} onBack={()=>navigate('plan')} onBrowse={()=>navigate('catalog')} onPlanChange={catalog.onPlanChange} onHistory={()=>navigate('loans')}
-        onSuccess={(loan,input)=>{onSubmitted(input.items);setLoanDraft(emptyLoanDraft());setSelectedLoanId(loan.id);setConfirmation(loan);setScreen('loans');window.history.replaceState(null,'',`#loans/${loan.id}`);window.scrollTo({top:0});}} />}
+        onApply={() => navigate(user ? 'loan-form' : 'plan')}
+        onBack={() => navigate(screen === 'plan' || !user ? 'catalog' : 'home')} />}
+      {(screen === 'loan-form' || publicCheckout) && <LoanFormScreen user={user} items={catalog.items} plan={catalog.plan} draft={loanDraft} onDraftChange={setLoanDraft} onBack={()=>navigate(user ? 'plan' : 'catalog')} onBrowse={()=>navigate('catalog')} onPlanChange={catalog.onPlanChange} onHistory={()=>navigate('loans')}
+        onSuccess={(loan, input) => {
+          onSubmitted(input.items);
+          setLoanDraft(emptyLoanDraft());
+          setConfirmation(loan);
+          if (!user) {
+            navigate('catalog');
+            if(loan.trackingToken) {
+              openTracking(loan.trackingToken);
+            }
+            return;
+          }
+          setSelectedLoanId(loan.id);
+          setScreen('loans');
+          window.history.replaceState(null, '', `#loans/${loan.id}`);
+          scrollToTop();
+        }} />}
       {screen==='loans'&&user?.role==='student'&&<MyLoansScreen selectedId={selectedLoanId} onSelect={selectLoan} onBack={()=>navigate('catalog')} confirmation={confirmation} />}
-      {screen === 'rooms' && <RoomCatalogScreen rooms={rooms} loading={catalog.loading} error={catalog.error} onBack={() => user ? navigate('home') : onLogin()} />}
+      {screen === 'rooms' && <RoomCatalogScreen rooms={rooms} loading={catalog.loading} error={catalog.error} />}
       {screen === 'profile' && user && <ProfileScreen user={user} onLogout={onLogout} onLogin={onLogin} sessionOnly />}
-      {screen === 'dashboard' && user?.role === 'admin' && <AdminDashboardContainer user={user} onLogout={onLogout} onBrowse={() => navigate('catalog')} />}
-      {screen==='schedule' && <section className="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-5"><h1 className="font-bold text-2xl text-[#9A1823]">Jadwal Peminjaman</h1><button type="button" onClick={()=>navigate('catalog')} className="border rounded-xl px-4 min-h-11 bg-white font-semibold">Kembali ke Katalog</button><ScheduleContainer items={catalog.items} loading={catalog.loading} error={catalog.error} /></section>}
-      {screen === 'dashboard' && user?.role === 'warehouse' && <WarehouseDashboard user={user} onLogout={onLogout} loanRequests={[]} onUpdateLoan={() => {}} readOnly onBrowse={() => navigate('catalog')} />}
-      {screen === 'dashboard' && !internal && <p role="alert" className="p-6">Akses dashboard internal memerlukan akun Admin atau Petugas yang terverifikasi.</p>}
+      {screen === 'schedule' && <section className="sl-catalog-page">
+        <header className="sl-shell sl-page-title">
+          <button type="button" onClick={() => navigate('catalog')} className="sl-page-back">Kembali ke Katalog</button>
+          <h1>Jadwal Peminjaman</h1>
+        </header>
+        <div className="sl-shell sl-catalog-content">
+          <ScheduleContainer items={catalog.items} loading={catalog.loading} error={catalog.error} />
+        </div>
+      </section>}
+      {screen === 'dashboard' && <p role="alert" className="p-6">Akses dashboard internal memerlukan akun Admin atau Petugas yang terverifikasi.</p>}
       {screen==='credits'&&<ImageCreditsScreen onBack={()=>navigate('catalog')} />}
     </main>
-    <footer className="sl-shell py-6 text-sm text-slate-600"><p>Gambar inventaris adalah ilustrasi, bukan foto unit kampus. <button type="button" onClick={()=>navigate('credits')} className="underline font-semibold text-[#9A1823] min-h-11">Kredit Gambar</button></p><p>Keranjang dan draft belum dikirim disimpan di memori tab; refresh/logout menghapus draft. Pengajuan tersimpan tetap ada di Peminjaman Saya.</p></footer>
+    <SiteFooter onNavigate={navigate} showLoans={user?.role === 'student'} />
     <BottomNav currentScreen={screen} onNavigate={navigate} publicOnly={!user} showLoans={user?.role==='student'} planCount={planCount} />
   </div>;
 }

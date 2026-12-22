@@ -1,0 +1,78 @@
+@startuml
+title S — Dimensi SmartLend Fase 1
+hide empty description
+state "Keputusan administratif" as Decision {
+  state "Menunggu" as Pending
+  state "Disetujui" as Approved
+  state "Ditolak" as Rejected
+  [*] --> Pending : Submit siap
+  Pending --> Approved : Admin / commit seluruh paket
+  Pending --> Rejected : Admin / alasan + audit
+  Pending --> Pending : Konflik / tanpa alokasi
+}
+state "Lifecycle induk" as Parent {
+  state "Menunggu" as Waiting
+  state "Disetujui" as Allocated
+  state "Berlangsung" as Ongoing
+  state "Selesai" as Completed
+  state "Ditolak" as Declined
+  [*] --> Waiting
+  Waiting --> Allocated : Keputusan Disetujui
+  Waiting --> Declined : Keputusan Ditolak
+  Allocated --> Ongoing : Serah terima atau mulai ruang aktual
+  Ongoing --> Completed : Semua kewajiban dan blocker tuntas
+}
+state "Barang, bila ada" as Items {
+  state "Menunggu Persiapan" as PrepPending
+  state "Dalam Persiapan" as Prep
+  state "Siap Diambil" as Ready
+  state "Sedang Dipinjam" as Lent
+  state "Kembali Sebagian" as Partial
+  state "Pengembalian Lengkap" as Returned
+  state "Kewajiban Barang Tuntas" as ItemsDone
+  [*] --> PrepPending : Approval
+  PrepPending --> Prep
+  Prep --> Ready : Pemeriksaan layak
+  Ready --> Lent : Serah terima terverifikasi
+  Lent --> Partial : Return fisik sebagian
+  Partial --> Partial : Return berikutnya masih tersisa
+  Lent --> Returned : Kembali lengkap
+  Partial --> Returned : Kembali lengkap
+  Lent --> ItemsDone : Disposisi sah menutup sisa dan blocker
+  Partial --> ItemsDone : Disposisi sah menutup sisa dan blocker
+  Returned --> ItemsDone : Hasil kondisi dan blocker selesai
+}
+state "Ruangan, bila ada" as Room {
+  state "Direservasi" as Reserved
+  state "Pemeriksaan Awal" as StartCheck
+  state "Siap Digunakan" as RoomReady
+  state "Sedang Digunakan" as InUse
+  state "Pemeriksaan Akhir" as EndCheck
+  state "Penggunaan Selesai" as RoomDone
+  [*] --> Reserved : Approval
+  Reserved --> StartCheck
+  StartCheck --> RoomReady : Pemeriksaan awal layak
+  RoomReady --> InUse : Waktu mulai aktual tercatat
+  InUse --> EndCheck : Akhir aktual tercatat
+  EndCheck --> RoomDone : Inspeksi akhir dan kewajiban selesai
+}
+state "Insiden per komponen" as Incident {
+  state "Terbuka" as Open
+  state "Ditindaklanjuti" as FollowUp
+  state "Terselesaikan" as Resolved
+  [*] --> Open : Temuan sah
+  Open --> FollowUp
+  FollowUp --> Resolved : Disposisi berwenang dan audit
+}
+note right of Items
+  Waktu adalah proyeksi, tanpa transisi persisten.
+  Setelah serah terima dan masih ada unit di luar:
+  0 < sisa waktu <= 60 menit → pengingat;
+  sekarang > tenggat → terlambat.
+  Return sebagian bisa tetap terlambat.
+end note
+note right of Parent
+  Evaluasi tiap komponen yang ada + insiden pemblokir.
+  Pembatalan/no-show menunggu SOP.
+end note
+@enduml

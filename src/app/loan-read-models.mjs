@@ -15,7 +15,7 @@ export function checkedDecisions(value) {
 export function checkedAdminLoan(value) {
   if(!object(value)||!positive(value.id)||!string(value.number)||!value.number||!string(value.startsAt)||!string(value.endsAt)||!string(value.reason)||!readStatuses.includes(value.status)||!(value.createdAt===null||validInstant(value.createdAt)))return bad();
   const borrower=value.borrower;
-  if(!object(borrower)||!positive(borrower.id)||!string(borrower.name)||!string(borrower.email)||!['student','admin','warehouse'].includes(borrower.role))return bad();
+  if(!object(borrower)||!positive(borrower.id)||!string(borrower.name)||!string(borrower.email)||!['student','admin','warehouse','public'].includes(borrower.role))return bad();
   if(!Array.isArray(value.items)||new Set(value.items.map(item=>item?.itemId)).size!==value.items.length)return bad();
   for(const item of value.items)if(!object(item)||!positive(item.itemId)||!positive(item.quantity)||!['code','name','unit'].every(key=>string(item[key])))return bad();
   if(!count(value.totalTypes)||value.totalTypes!==value.items.length||!count(value.totalUnits)||value.totalUnits!==value.items.reduce((sum,item)=>sum+item.quantity,0))return bad();
@@ -41,6 +41,8 @@ export function checkedStats(value) {
 export function checkedSchedule(value,resource,period) {
   if(!object(value)||!object(value.resource)||value.resource.id!==resource.id||value.resource.type!==resource.type||!string(value.resource.name)||!string(value.resource.code)||!object(value.period)||value.period.startsAt!==period.startsAt||value.period.endsAt!==period.endsAt||value.interval!=='[startsAt,endsAt)'||value.scope!=='direct_details_only'||value.timeBasis!=='sqlite_utc_legacy_unverified'||!validInstant(value.asOf))return bad();
   if(!Array.isArray(value.segments)||!count(value.borrowedQuantityPendingReconciliation)||!object(value.availability)||value.availability.verification!=='unverified'||value.availability.availableQuantity!==null||!Array.isArray(value.availability.blockers)||!value.availability.blockers.every(string))return bad();
+  if(value.inventory!==undefined&&(resource.type!=='item'||!object(value.inventory)||!count(value.inventory.capacity)))return bad();
+  if(value.inventory?.stockTotal!==undefined&&(!count(value.inventory.stockTotal)||value.inventory.stockTotal<value.inventory.capacity))return bad();
   let previous=period.startsAt;
   const segments=value.segments.map(segment=>{
     if(!object(segment)||!validInstant(segment.startsAt)||!validInstant(segment.endsAt)||segment.startsAt<previous||segment.startsAt<period.startsAt||segment.endsAt>period.endsAt||segment.endsAt<=segment.startsAt||!positive(segment.recordedQuantity))return bad();
@@ -48,7 +50,8 @@ export function checkedSchedule(value,resource,period) {
     return {startsAt:segment.startsAt,endsAt:segment.endsAt,recordedQuantity:segment.recordedQuantity};
   });
   // Deliberately project public fields; no loan id, status, borrower or reason is invented.
-  return {resource:value.resource,period:value.period,interval:value.interval,scope:value.scope,timeBasis:value.timeBasis,segments,borrowedQuantityPendingReconciliation:value.borrowedQuantityPendingReconciliation,availability:value.availability,asOf:value.asOf};
+  const inventory=value.inventory&&{capacity:value.inventory.capacity,...(value.inventory.stockTotal===undefined?{}:{stockTotal:value.inventory.stockTotal})};
+  return {resource:value.resource,period:value.period,interval:value.interval,scope:value.scope,timeBasis:value.timeBasis,segments,borrowedQuantityPendingReconciliation:value.borrowedQuantityPendingReconciliation,availability:value.availability,asOf:value.asOf,...(inventory?{inventory}:{})};
 }
 export function scheduleChunks(startsAt,endsAt) {
   if(!validInstant(startsAt)||!validInstant(endsAt)||endsAt<=startsAt||Date.parse(endsAt)-Date.parse(startsAt)>366*86400000)throw Error('Rentang pembacaan kalender tidak valid.');

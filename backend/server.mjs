@@ -7,8 +7,13 @@ import { AuthService } from './auth.mjs';
 import { LoanService, loanError } from './loans.mjs';
 import { LoanReadService, decisionReadiness } from './loan-reads.mjs';
 import { loanFormOptions } from './loan-form.mjs';
-export function makeServer(db,origin='http://127.0.0.1:3000') {
- const auth=new AuthService(db),loans=new LoanService(db),reads=new LoanReadService(db),dist=resolve(root,'dist');
+import { submitDemoLoan, submitDemoRoomRental } from './public-loans.mjs';
+import { maxItemLoanBody } from './item-loan-workflow.mjs';
+import { RoomLoanWorkflow } from './room-loan-workflow.mjs';
+export function makeServer(db,origin='http://127.0.0.1:3000',{demoIntakeOwner,demoRooms,itemWorkflow,demoStaffAccounts}={}) {
+ const auth=new AuthService(db),loans=new LoanService(db),reads=new LoanReadService(db,!!demoIntakeOwner,itemWorkflow),dist=resolve(root,'dist');
+ const roomWorkflow=demoIntakeOwner&&demoRooms?.size?new RoomLoanWorkflow(db,demoRooms.values()):null;
+ let incomingUploads=0;
  return createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');
   const send=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(data));};
@@ -16,9 +21,17 @@ export function makeServer(db,origin='http://127.0.0.1:3000') {
   const requestUrl=new URL(req.url,origin),path=requestUrl.pathname;
   try {
    if(path.startsWith('/api/')) {
+    if(req.method==='GET'&&path==='/api/terras-rooms') {
+     if(!demoRooms?.size)return send(404,{error:'Direktori ruang belum tersedia.'});
+     return send(200,{rooms:db.prepare('SELECT id_referensi AS id, nama_ruangan AS name, gedung AS building, kapasitas AS capacity FROM referensi_ruangan_terras ORDER BY gedung,nama_ruangan').all()});
+    }
     if(req.method==='GET'&&path==='/api/catalog') {
-     const barang=db.prepare('SELECT id_barang, kode_barang, nama_barang, jenis, satuan, stok_total FROM barang ORDER BY id_barang').all();
+     const barang=db.prepare("SELECT id_barang, kode_barang, nama_barang, jenis, satuan, stok_total FROM barang WHERE jenis='portabel' ORDER BY id_barang").all();
      const ruangan=db.prepare('SELECT id_ruangan, kode_ruangan, nama_ruangan, kapasitas, lokasi, status_operasional FROM ruangan ORDER BY id_ruangan').all();
+     const facilities=db.prepare(`SELECT f.id_ruangan,b.id_barang,b.nama_barang,b.satuan,f.jumlah
+      FROM fasilitas_ruangan f JOIN barang b USING (id_barang) WHERE b.jenis='tetap' ORDER BY b.nama_barang,b.id_barang`).all();
+     const byRoom=new Map(ruangan.map(room=>[room.id_ruangan,room]));
+     for (const {id_ruangan,...facility} of facilities) (byRoom.get(id_ruangan).fasilitas ??= []).push(facility);
      return send(200,{barang,ruangan});
     }
      if(req.method==='GET'&&path==='/api/me') {const data=auth.current(token);return send(data?200:401,data || {error:'Silakan login.'});}
@@ -29,6 +42,27 @@ export function makeServer(db,origin='http://127.0.0.1:3000') {
      }
      const adminLoanPath=path==='/api/admin/loans'||path.startsWith('/api/admin/loans/');
      const decision=path.match(/^\/api\/admin\/loans\/([1-9]\d*)\/(approve|reject)$/);
+     const adminDocument=path.match(/^\/api\/admin\/loans\/([1-9]\d*)\/documents\/(identity|proposal)$/);
+     const warehouseAction=path.match(/^\/api\/warehouse\/item-loans\/([1-9]\d*)\/(ready|pickup|return|loss)$/);
+     const warehouseQueue=path==='/api/warehouse/item-loans';
+     const adminReadiness=()=>({...decisionReadiness(),...(itemWorkflow?{itemWorkflow:true}:{}),...(roomWorkflow?{roomWorkflow:true}:{})});
+     const assertStaff=(role,mutation=false)=>{
+      const session=auth.current(token);
+      if(!session)throw loanError(401,'Silakan login.');
+      if(session.user.role!==role)throw loanError(403,'Akses ditolak.');
+      if(mutation&&req.headers['x-csrf-token']!==session.csrf)throw loanError(403,'CSRF tidak valid.');
+      return Number(session.user.id);
+     };
+     if (warehouseQueue||warehouseAction) {
+      assertStaff('warehouse',!!warehouseAction);
+      if (!itemWorkflow) return send(404,{error:'Alur peminjaman barang belum aktif.'});
+      if (warehouseQueue && req.method==='GET') {
+       const offset=Number(requestUrl.searchParams.get('offset')??'0');
+       if (!Number.isSafeInteger(offset)||offset<0||offset>1_000_000) return send(400,{error:'Halaman tidak valid.'});
+       return send(200,itemWorkflow.queue(offset,10,requestUrl.searchParams.get('stage')??'dashboard'));
+      }
+      if (!warehouseAction||req.method!=='POST') return send(405,{error:'Metode tidak diizinkan.'});
+     }
      let adminSession;
      if(adminLoanPath) {
       adminSession=auth.current(token);
@@ -36,12 +70,43 @@ export function makeServer(db,origin='http://127.0.0.1:3000') {
       if(adminSession.user.role!=='admin')return send(403,{error:'Akses ditolak.'});
       if(req.method==='GET'&&path==='/api/admin/loans')return send(200,reads.list(requestUrl.searchParams));
       if(req.method==='GET'&&path==='/api/admin/loans/stats')return send(200,reads.stats(requestUrl.searchParams));
-      if(req.method==='GET'&&path==='/api/admin/loans/readiness')return send(200,{decisions:decisionReadiness()});
-      if(req.method==='GET'&&/^\/api\/admin\/loans\/[1-9]\d*$/.test(path))return send(200,reads.detail(Number(path.split('/').pop())));
+      if(req.method==='GET'&&path==='/api/admin/loans/readiness')return send(200,{decisions:adminReadiness()});
+      if (req.method==='GET'&&adminDocument&&itemWorkflow) {
+       const {type,data}=itemWorkflow.file(Number(adminDocument[1]),adminDocument[2]);
+       const extension={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','application/pdf':'pdf'}[type];
+       res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Disposition':`attachment; filename="${adminDocument[2]}.${extension}"`});
+       return res.end(data);
+      }
+      if(req.method==='GET'&&/^\/api\/admin\/loans\/[1-9]\d*$/.test(path)) {
+       const id=Number(path.split('/').pop());
+       const result=reads.detail(id);
+       return send(200,{...result,decisions:adminReadiness(),...(roomWorkflow&&result.loan.room?{roomWorkflow:roomWorkflow.adminDetails(id)}:{}),...(itemWorkflow?{itemWorkflow:itemWorkflow.adminDetails(id),
+         ...(result.loan.room?{roomDocuments:itemWorkflow.listFiles(id)}:{})}:{})});
+      }
       if(!decision)return send(404,{error:'Endpoint tidak ditemukan.'});
       if(req.method!=='POST')return send(405,{error:'Metode tidak diizinkan.'});
       if(req.headers['x-csrf-token']!==adminSession.csrf)return send(403,{error:'CSRF tidak valid.'});
      }
+     const publicRoomRental=path==='/api/public-room-rentals';
+     const roomRentalEnabled=!!demoIntakeOwner && !!demoRooms?.size;
+     if (publicRoomRental && !roomRentalEnabled) return send(404,{error:'Layanan pengajuan ruangan belum tersedia.'});
+     if (publicRoomRental && req.method==='GET') return send(200,{enabled:true,studentDocuments:!!itemWorkflow,sharedVenues:true});
+     if (path==='/api/warehouse/room-rentals') {
+       const session=auth.current(token);
+       if (!session) return send(401,{error:'Silakan login.'});
+       if (session.user.role!=='warehouse') return send(403,{error:'Akses ditolak.'});
+       if (req.method!=='GET') return send(405,{error:'Metode tidak diizinkan.'});
+       if (!roomRentalEnabled) return send(404,{error:'Simulasi sewa ruangan belum aktif.'});
+       return send(200,reads.demoRoomRentals(requestUrl.searchParams,[...demoRooms.values()]));
+     }
+     const publicIntake=path==='/api/public-loans';
+     if (path==='/api/public-loans/status'&&req.method==='GET'&&itemWorkflow) {
+      return send(200,itemWorkflow.status(req.headers.authorization?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1]));
+     }
+     if (publicIntake && !demoIntakeOwner) return send(404,{error:'Pengajuan publik demo belum aktif.'});
+     if (publicIntake && req.method==='GET') return send(200,{
+      enabled:true,...(itemWorkflow?{documents:true}:{}),...(demoStaffAccounts?{staffAccounts:demoStaffAccounts}:{}),
+     });
      const loanPath=path==='/api/loans'||path.startsWith('/api/loans/');
      let loanSession;
      if(loanPath) {
@@ -55,9 +120,30 @@ export function makeServer(db,origin='http://127.0.0.1:3000') {
      }
     if(req.method!=='POST') return send(404,{error:'Endpoint tidak ditemukan.'});
     if(req.headers.origin!==origin || !(req.headers['content-type']||'').startsWith('application/json')) return send(403,{error:'Origin atau format permintaan tidak diizinkan.'});
-     const chunks=[];let bytes=0;for await(const chunk of req){bytes+=chunk.length;if(bytes>(loanPath?16384:4096))return send(413,{error:'Permintaan terlalu besar.'});chunks.push(chunk);}const body=Buffer.concat(chunks).toString('utf8');
-     let input;try{input=JSON.parse(body);}catch{return send(400,{error:'JSON tidak valid.'});}
+     const uploading=!!((publicIntake||publicRoomRental)&&itemWorkflow);
+     const bodyLimit=uploading?maxItemLoanBody:warehouseAction?131072:loanPath||publicIntake||publicRoomRental?16384:4096;
+     if (Number(req.headers['content-length'])>bodyLimit) return send(413,{error:'Permintaan terlalu besar.'});
+     if (uploading&&incomingUploads>=3) return send(429,{error:'Unggahan sedang penuh. Coba lagi sebentar.'});
+     let input;
+     if (uploading) incomingUploads++;
+     try {
+      const chunks=[];let bytes=0;
+      for await(const chunk of req){bytes+=chunk.length;if(bytes>bodyLimit)return send(413,{error:'Permintaan terlalu besar.'});chunks.push(chunk);}
+      try{input=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{return send(400,{error:'JSON tidak valid.'});}
+     } finally { if (uploading) incomingUploads--; }
      if(!input||typeof input!=='object'||Array.isArray(input))return send(400,{error:'Payload harus berupa objek.'});
+     if (publicRoomRental) {
+      const result=submitDemoRoomRental(loans,demoIntakeOwner,demoRooms,req.headers['idempotency-key'],input,itemWorkflow);
+      return send(result.replayed?200:201,result);
+     }
+     if (publicIntake) {
+      const result=submitDemoLoan(loans,demoIntakeOwner,req.headers['idempotency-key'],input,itemWorkflow);
+      return send(result.replayed?200:201,result);
+     }
+     if (warehouseAction) {
+      const actor=assertStaff('warehouse',true);
+      return send(200,itemWorkflow.operations.record(Number(warehouseAction[1]),warehouseAction[2],actor,input,()=>assertStaff('warehouse',true)));
+     }
      // Pembacaan stream body mengandung await: sesi/role dapat dicabut ketika upload.
      // Periksa ulang tepat sebelum operasi sinkron; jangan gunakan snapshot sesi lama.
      if(loanPath||adminLoanPath) {
@@ -66,6 +152,11 @@ export function makeServer(db,origin='http://127.0.0.1:3000') {
       if(current.user.role!==role)return send(403,{error:'Akses ditolak.'});
       if(req.headers['x-csrf-token']!==current.csrf)return send(403,{error:'CSRF tidak valid.'});
       if(adminLoanPath) {
+       const id=Number(decision[1]);
+       const workflow=itemWorkflow?.adminDetails(id)?itemWorkflow:roomWorkflow?.request(id)?roomWorkflow:null;
+       if(workflow) {
+        return send(200,workflow.change(id,decision[2],Number(current.user.id),input,()=>assertStaff('admin',true)));
+       }
        const blocked=decisionReadiness()[decision[2]==='approve'?'approval':'rejection'];
        return send(503,{error:'Keputusan belum diaktifkan; prasyarat perlu disepakati dan diverifikasi.',...blocked});
       }
@@ -89,7 +180,7 @@ export function makeServer(db,origin='http://127.0.0.1:3000') {
    if(req.method!=='GET')return send(405,{error:'Metode tidak diizinkan.'});
    const file=resolve(dist,'.'+decodeURIComponent(path));if(!file.startsWith(dist+sep)&&file!==dist)return send(403,{error:'Akses ditolak.'});
    let data; let extension=extname(file);try{data=await readFile(file);}catch{data=await readFile(dist+'/index.html');extension='.html';}
-   res.writeHead(200,{'Content-Type':({'.html':'text/html; charset=utf-8','.js':'application/javascript','.css':'text/css','.png':'image/png','.svg':'image/svg+xml'})[extension]||'application/octet-stream'});res.end(data);
+   res.writeHead(200,{'Content-Type':({'.html':'text/html; charset=utf-8','.js':'application/javascript','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.svg':'image/svg+xml'})[extension]||'application/octet-stream'});res.end(data);
    }catch(e){send(e.status||([5,6].includes(e.errcode)?503:500),{error:e.status?e.message:'Kesalahan internal server.',...(e.status&&e.fields?{fields:e.fields}:{})});}
  });
 }

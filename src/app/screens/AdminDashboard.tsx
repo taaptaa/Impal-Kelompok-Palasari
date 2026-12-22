@@ -24,20 +24,17 @@ interface AdminDashboardProps {
 type TabType = 'pending' | 'approved' | 'active' | 'completed' | 'rejected' | 'all';
 type ViewMode = 'approval' | 'inventory';
 
-export function ReadOnlyAdminDashboard({user,onLogout,onBrowse,...panel}: {user:User;onLogout:()=>void;onBrowse?:()=>void}&AdminRequestsPanelProps) {
-  return <div className="min-h-screen bg-[#F8FAFC]">
-    <header className="px-4 sm:px-8 pt-6 pb-8 relative overflow-hidden text-white">
-      <div className="absolute inset-0 bg-cover bg-center" style={{backgroundImage:`url(${telkomBg})`}} />
-      <div className="absolute inset-0" style={{background:'linear-gradient(135deg, rgba(16, 185, 129, 0.85) 0%, rgba(5, 150, 105, 0.90) 100%)'}} />
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-4"><img src={telkomLogo} alt="Telkom University" className="w-16 h-auto" /><div><h1 className="text-2xl font-bold">Admin Dashboard</h1><p className="text-sm">{user.name}</p></div></div>
-        <button onClick={onLogout} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/20 focus-visible:outline-2 focus-visible:outline-white"><LogOut className="w-4 h-4" /> Logout</button>
-      </div>
+export function ReadOnlyAdminDashboard({ onLogout, onBrowse, ...panel }: {
+  onLogout?: () => void;
+  onBrowse?: () => void;
+} & AdminRequestsPanelProps) {
+  return <div className="sl-admin-shell sl-admin-dashboard">
+    <header className="sl-admin-heading">
+      <div><h1>Admin Dashboard</h1><p>Tinjau pengajuan peminjaman yang masuk.</p></div>
+      {onLogout && <button type="button" onClick={onLogout} className="min-h-11 px-3 border rounded-lg">Keluar</button>}
     </header>
-    <div className="px-4 sm:px-8 py-6 max-w-5xl mx-auto space-y-4">
-      <AdminRequestsPanel {...panel} />
-      <button type="button" onClick={onBrowse} className="px-5 py-3 rounded-xl bg-[#BE1E2D] text-white font-semibold focus-visible:outline-2 focus-visible:outline-[#BE1E2D]">Lihat Katalog Database</button>
-    </div>
+    <AdminRequestsPanel {...panel} />
+    {onBrowse && <button type="button" onClick={onBrowse} className="min-h-11 px-3 border rounded-lg">Lihat Katalog Database</button>}
   </div>;
 }
 
@@ -62,7 +59,7 @@ export function AdminDashboard({ user, onLogout, loanRequests, onUpdateLoan, ite
     imageUrl: ''
   });
 
-  if (readOnly) return <ReadOnlyAdminDashboard user={user} onLogout={onLogout} onBrowse={onBrowse} source={overview} onRetry={onRetryOverview} />;
+  if (readOnly) return <ReadOnlyAdminDashboard onLogout={onLogout} onBrowse={onBrowse} source={overview} onRetry={onRetryOverview} />;
 
   // Stats calculation
   const stats = {

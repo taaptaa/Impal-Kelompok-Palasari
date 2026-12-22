@@ -1,19 +1,15 @@
 import { useEffect, useState } from 'react';
-import { RoleSelectionScreen } from './screens/RoleSelectionScreen';
-import { LoginScreen } from './screens/LoginScreen';
+import { StaffLoginDialog } from './components/StaffLoginDialog';
 import { MainApp } from './screens/MainApp';
-import { User, UserRole } from './types';
+import type { User } from './types';
 import { Toaster, toast } from 'sonner';
 import { currentSession, getCatalog, logout, type CatalogItem, type CatalogRoom } from './api';
 import type { MainScreen } from './navigation';
 import { changePlan, removeSubmittedPlan } from './plan.mjs';
 
-type AppScreen = 'role-selection' | 'login' | 'main';
-
 export default function App() {
-  const [currentScreen, setCurrentScreen] = useState<AppScreen>('role-selection');
-  const [initialView, setInitialView] = useState<MainScreen>('home');
-  const [selectedRole, setSelectedRole] = useState<UserRole | null>(null);
+  const [loginOpen, setLoginOpen] = useState(false);
+  const [initialView, setInitialView] = useState<MainScreen>('catalog');
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [checking, setChecking] = useState(true);
   const [sessionError, setSessionError] = useState('');
@@ -34,16 +30,18 @@ export default function App() {
       if (session) {
         setCurrentUser(session.user);
         setInitialView(session.user.role === 'student' ? 'home' : 'dashboard');
-        setCurrentScreen('main');
+        setLoginOpen(false);
       } else {
         setCurrentUser(null);
-        setSelectedRole(null);
-        setCurrentScreen('role-selection');
+        setInitialView('catalog');
+        setLoginOpen(false);
       }
     }).catch(() => {
       if (!active) return;
       setSessionError('Sesi belum dapat diverifikasi. Periksa koneksi backend lalu coba lagi. Cookie sesi tidak dihapus.');
-      setCurrentScreen('role-selection');
+      setCurrentUser(null);
+      setInitialView('catalog');
+      setLoginOpen(false);
     }).finally(() => { if (active) setChecking(false); });
     return () => { active = false; };
   }, [sessionAttempt]);
@@ -64,22 +62,13 @@ export default function App() {
 
   const catalogProps = { items, loading: catalogLoading, error: catalogError, plan, onPlanChange: updatePlan };
 
-  const handleSelectRole = (role: UserRole, action: 'login' | 'register') => {
-    if (action === 'register') {
-      toast.info('Registrasi belum tersedia. Minta akun internal kepada pengelola.');
-      return;
-    }
-    setSelectedRole(role);
-    setCurrentScreen('login');
-  };
-
   const handleLogin = (user: User) => {
     // Login baru tetap menuju landing per role; hanya refresh sesi memulihkan deep link.
     window.history.replaceState(null,'',window.location.pathname+window.location.search);
     setSessionError('');
     setCurrentUser(user);
     setInitialView(user.role === 'student' ? 'home' : 'dashboard');
-    setCurrentScreen('main');
+    setLoginOpen(false);
   };
 
   const handleLogout = async () => {
@@ -89,21 +78,15 @@ export default function App() {
       await logout();
       window.history.replaceState(null,'',window.location.pathname+window.location.search);
       setCurrentUser(null);
-      setSelectedRole(null);
       setPlan({});
       setSessionError('');
-      setInitialView('home');
-      setCurrentScreen('role-selection');
+      setInitialView('catalog');
+      setLoginOpen(false);
     } catch {
       toast.error('Logout gagal; sesi belum dihapus. Coba lagi.');
     } finally {
       setLoggingOut(false);
     }
-  };
-
-  const handleBackToRoleSelection = () => {
-    setSelectedRole(null);
-    setCurrentScreen('role-selection');
   };
 
   if (checking) return <p role="status" className="p-8">Memeriksa sesi...</p>;
@@ -112,21 +95,10 @@ export default function App() {
       <Toaster position="top-center" richColors />
       {sessionError && <div className="p-4 bg-red-50 text-red-800"><p role="alert">{sessionError}</p><button type="button" onClick={() => { setChecking(true); setSessionAttempt(value => value + 1); }} className="mt-2 font-semibold underline focus-visible:outline-2">Coba periksa sesi lagi</button></div>}
       {loggingOut && <p role="status" className="p-3 text-sm text-slate-700">Mengakhiri sesi...</p>}
-      {currentScreen === 'role-selection' && (
-        <RoleSelectionScreen onSelectRole={handleSelectRole} onBrowse={() => { setInitialView('catalog'); setCurrentScreen('main'); }} />
-      )}
-      {currentScreen === 'login' && selectedRole && (
-        <LoginScreen 
-          onLogin={handleLogin} 
-          selectedRole={selectedRole}
-          onBack={handleBackToRoleSelection}
-        />
-      )}
-      {currentScreen === 'main' && (
-         <MainApp key={currentUser?.id ?? 'public'} user={currentUser} onLogout={handleLogout} catalog={catalogProps}
-           rooms={rooms} initialView={initialView} onLogin={() => setCurrentScreen('role-selection')}
-           onSubmitted={submitted=>setPlan(previous=>removeSubmittedPlan(previous,submitted))} />
-      )}
+      <MainApp key={currentUser?.id ?? 'public'} user={currentUser} onLogout={handleLogout} catalog={catalogProps}
+        rooms={rooms} initialView={initialView} onLogin={() => setLoginOpen(true)}
+        onSubmitted={submitted => setPlan(previous => removeSubmittedPlan(previous, submitted))} />
+      {!currentUser && <StaffLoginDialog open={loginOpen} onOpenChange={setLoginOpen} onLogin={handleLogin} />}
     </>
   );
 }

@@ -25,16 +25,16 @@ export class LoanService {
     this.ready();
     return this.db.prepare('SELECT id_peminjaman FROM peminjaman WHERE id_peminjam=? ORDER BY id_peminjaman DESC').all(userId).map(row=>this.detail(userId,row.id_peminjaman));
   }
-  create(userId,key,input,assertAuthorized=()=>{}) {
+  create(userId,key,input,assertAuthorized=()=>{},publicBorrower,demoRoom,extension) {
     this.ready();
     if (typeof key !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key)) throw loanError(400,'Idempotency-Key wajib berupa UUID v4.');
     key = key.toLowerCase();
     // Validasi bentuk sebelum hashing/replay; retry tetap sah meski jadwal sudah lewat.
-    const fields = validateLoan(input, -Infinity);
+    const fields = validateLoan(input, -Infinity, !!demoRoom);
     if (Object.keys(fields).length) throw loanError(400,'Periksa data pengajuan.',fields);
     const canonical = {...input,reason:input.reason.trim(),items:input.items.map(item=>({itemId:item.itemId,quantity:item.quantity})).sort((a,b)=>a.itemId-b.itemId),...('details' in input?{details:normalizeFormDetails(input.details)}:{})};
     // Do not change hashes of legacy requests. Optional fields are covered when present.
-    const hash = createHash('sha256').update(JSON.stringify({items:canonical.items,startsAt:canonical.startsAt,endsAt:canonical.endsAt,reason:canonical.reason,...(canonical.details?{details:canonical.details}:{})})).digest('hex');
+    const hash = createHash('sha256').update(JSON.stringify({items:canonical.items,startsAt:canonical.startsAt,endsAt:canonical.endsAt,reason:canonical.reason,...(canonical.details?{details:canonical.details}:{}),...(publicBorrower?{publicBorrower}:{}),...(demoRoom?{demoRoom}:{}),...(extension?{documents:extension.fingerprint}:{})})).digest('hex');
     this.db.exec('BEGIN IMMEDIATE');
     try {
       // Server memeriksa sesi lagi di bawah write lock. Logout/perubahan role
@@ -48,11 +48,17 @@ export class LoanService {
         this.db.exec('COMMIT');
         return {loan,replayed:true};
       }
-      const currentErrors = validateLoan(canonical);
+      const currentErrors = validateLoan(canonical, Date.now(), !!demoRoom);
       if (Object.keys(currentErrors).length) throw loanError(400,'Periksa data pengajuan.',currentErrors);
+      if (demoRoom) {
+        const room = this.db.prepare('SELECT kapasitas,status_operasional FROM ruangan WHERE id_ruangan=?').get(demoRoom.roomId);
+        if (!room || room.status_operasional !== 'aktif') throw loanError(409,'Ruangan belum menerima pengajuan.');
+        if (demoRoom.participants > room.kapasitas) throw loanError(400,'Jumlah peserta melebihi kapasitas ruangan.');
+      }
       for (const item of canonical.items) {
-        const stock = this.db.prepare('SELECT stok_total FROM barang WHERE id_barang=?').get(item.itemId);
+        const stock = this.db.prepare('SELECT stok_total,jenis FROM barang WHERE id_barang=?').get(item.itemId);
         if (!stock) throw loanError(400,'Barang tidak dikenal.',{items:'Salah satu barang tidak ditemukan. Muat ulang katalog.'});
+        if (stock.jenis !== 'portabel') throw loanError(400,'Fasilitas tetap digunakan bersama ruangannya.',{items:'Pilih barang portabel untuk pengajuan barang.'});
         if (item.quantity > stock.stok_total) throw loanError(400,'Jumlah melebihi stok total.',{items:'Jumlah tidak boleh melebihi stok total. Ini bukan verifikasi ketersediaan.'});
       }
       // INT PRIMARY KEY existing bukan alias rowid. MAX+1 diserialisasi oleh BEGIN IMMEDIATE,
@@ -63,7 +69,12 @@ export class LoanService {
         .run(id,`SL-${id}`,userId,canonical.startsAt,canonical.endsAt,canonical.reason,new Date().toISOString(),key,hash);
       const insert = this.db.prepare('INSERT INTO detail_barang(id_peminjaman,id_barang,jumlah) VALUES(?,?,?)');
       for (const item of canonical.items) insert.run(id,item.itemId,item.quantity);
+      if (demoRoom) this.db.prepare('INSERT INTO detail_ruangan(id_peminjaman,id_ruangan,jumlah_peserta) VALUES(?,?,?)')
+        .run(id,demoRoom.roomId,demoRoom.participants);
+      if (demoRoom?.mode) this.db.prepare('INSERT INTO kategori_pengajuan_ruang(id_peminjaman,jenis) VALUES(?,?)').run(id,demoRoom.mode);
       if(canonical.details)writeLoanForm(this.db,id,canonical.details,new Date().toISOString());
+      if (publicBorrower) this.db.prepare('INSERT INTO pengajuan_publik(id_peminjaman,nama,email) VALUES(?,?,?)').run(id,publicBorrower.name,publicBorrower.email);
+      extension?.write(id,key);
       const loan = this.detail(userId,id);
       this.db.exec('COMMIT');
       return {loan,replayed:false};

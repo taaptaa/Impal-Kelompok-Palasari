@@ -14,7 +14,8 @@ function AccessibleDay(props: DayProps) {
   const day = useDayRender(props.date,props.displayMonth,ref);
   if (day.isHidden) return <div role="gridcell" />;
   if (!day.isButton) return <div {...day.divProps} />;
-  return <button {...day.buttonProps} type="button" ref={ref} aria-label={`${new Intl.DateTimeFormat('id-ID',{dateStyle:'full'}).format(props.date)}${day.activeModifiers.selected?', dipilih':''}`} />;
+  const allocation = day.activeModifiers['stock-full'] ? ', stok habis pada jam tercatat' : day.activeModifiers['stock-booked'] ? ', terbooking' : '';
+  return <button {...day.buttonProps} type="button" ref={ref} aria-label={`${new Intl.DateTimeFormat('id-ID',{dateStyle:'full'}).format(props.date)}${allocation}${day.activeModifiers.selected?', dipilih':''}`} />;
 }
 export function CampusCalendar(props: Props) {
   const [localMonth,setLocalMonth] = useState(props.defaultMonth ?? jakartaToday());

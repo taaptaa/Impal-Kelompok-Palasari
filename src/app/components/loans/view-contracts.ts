@@ -21,6 +21,7 @@ export interface BookingScheduleProps {
   onMonthChange?: (month: Date) => void;
   onRetry?: () => void;
   allocation?: RemoteView<ScheduleResponse>;
+  resourceType?: ScheduleResponse['resource']['type'];
   month?:Date;
 }
 export interface AdminRequestRow {
@@ -44,6 +45,7 @@ export interface AdminOverview {
   asOf?:string;
 }
 export interface AdminRequestsPanelProps {
+  itemWorkflow?:boolean;
   source?: RemoteView<AdminOverview>;
   onRetry?: () => void;
   filterStatus?:string;

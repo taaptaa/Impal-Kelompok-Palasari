@@ -1,4 +1,5 @@
 import type { User, UserRole } from './types';
+import type { WarehouseStage } from './navigation';
 import { checkedAdminList, checkedAdminLoan, checkedDecisions, checkedStats, checkedSchedule, scheduleChunks, mergeSegments } from './loan-read-models.mjs';
 import { ACKNOWLEDGEMENT_VERSION, ACKNOWLEDGEMENT_TEXT, FORM_LIMITS, validSavedFormDetails, type FormDetailsInput, type SavedFormDetails } from './loan-form-validation.mjs';
 export type { FormDetailsInput, SavedFormDetails } from './loan-form-validation.mjs';
@@ -66,6 +67,7 @@ export interface CatalogRoom {
   kapasitas: number;
   lokasi: string;
   status_operasional: 'aktif' | 'perawatan';
+  fasilitas?: { id_barang: number; nama_barang: string; satuan: string; jumlah: number }[];
 }
 
 export async function getCatalog(): Promise<{ barang: CatalogItem[]; ruangan: CatalogRoom[] }> {
@@ -87,11 +89,12 @@ export interface SavedLoan {
   reason: string;
   status: 'menunggu' | 'disetujui' | 'ditolak' | 'dipinjam' | 'selesai' | 'dibatalkan';
   createdAt: string | null;
-  borrower: { name: string; email: string; role: 'student' };
+  borrower: { name: string; email: string; role: 'student' | 'public' };
   items: { itemId: number; code: string; name: string; unit: string; quantity: number }[];
   totalTypes: number;
   totalUnits: number;
   details?: SavedFormDetails;
+  trackingToken?: string;
 }
 function verifiedLoan(loan: SavedLoan): SavedLoan {
   if (!loan || !Number.isSafeInteger(loan.id) || loan.id<1 || typeof loan.number!=='string' || !loan.number || !Array.isArray(loan.items) || !loan.borrower || !['menunggu','disetujui','ditolak','dipinjam','selesai','dibatalkan'].includes(loan.status)) throw new Error('Respons pengajuan tidak valid. Periksa Peminjaman Saya sebelum mencoba lagi.');
@@ -117,6 +120,80 @@ export async function createLoan(input: LoanInput, key: string, expectedUserId: 
   }));
   return verifiedLoan(data.loan);
 }
+export interface DemoStaffAccount {
+  role:'admin'|'warehouse';
+  label:string;
+  email:string;
+  password:string;
+}
+export async function getPublicIntakeOptions(signal: AbortSignal): Promise<{enabled:boolean;documents:boolean;staffAccounts?:DemoStaffAccount[]}> {
+  const response = await fetch('/api/public-loans', { signal });
+  if (!response.ok) return {enabled:false,documents:false};
+  const result=await response.json();
+  const staffAccounts=Array.isArray(result.staffAccounts)
+    ? result.staffAccounts.filter((account:unknown):account is DemoStaffAccount=>{
+      if(!account||typeof account!=='object')return false;
+      const {role,label,email,password}=account as Partial<DemoStaffAccount>;
+      return (role==='admin'||role==='warehouse')&&typeof label==='string'&&typeof email==='string'&&typeof password==='string';
+    })
+    : undefined;
+  return {enabled:result.enabled===true,documents:result.documents===true,staffAccounts};
+}
+export type LoanDocuments = Partial<Record<'identity'|'proposal',File>>;
+const uploadTypes:Record<string,string>={pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp'};
+export const loanDocumentType=(file:File)=>file.type||uploadTypes[file.name.split('.').at(-1)?.toLowerCase()??'']||'';
+async function encodeDocument(file:File) {
+  const base64=await new Promise<string>((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(String(reader.result).split(',')[1]);
+    reader.onerror=()=>reject(new Error('Dokumen gagal dibaca. Pilih file kembali.'));
+    reader.readAsDataURL(file);
+  });
+  return {name:file.name,type:loanDocumentType(file),base64};
+}
+export async function createPublicLoan(input: LoanInput, borrower: { name: string; email: string }, key: string, files?:LoanDocuments): Promise<SavedLoan> {
+  const documents=files?Object.fromEntries(await Promise.all(Object.entries(files).map(async ([kind,file])=>[kind,await encodeDocument(file)]))):undefined;
+  const response = await fetch('/api/public-loans', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
+    body: JSON.stringify({ ...input, borrower, documents }),
+  });
+  return verifiedLoan((await jsonResponse(response)).loan);
+}
+export interface PublicLoanStatus {
+  number:string;
+  status:SavedLoan['status'];
+  ready:boolean;
+  reason:string|null;
+}
+export async function getPublicLoanStatus(token:string,signal?:AbortSignal):Promise<PublicLoanStatus> {
+  return jsonResponse(await fetch('/api/public-loans/status',{headers:{Authorization:`Bearer ${token}`},signal}));
+}
+export interface DemoRoomRentalInput extends Pick<LoanInput, 'details'> {
+  venue: 'tuch' | 'tult' | 'btp' | 'damar' | 'gsg';
+  roomCode?: string;
+  mode: 'public' | 'student';
+  participants: number;
+  startsAt: string;
+  endsAt: string;
+  reason: string;
+  borrower: { name: string; email: string };
+}
+export async function getRoomRentalDemo(signal: AbortSignal) {
+  const response = await fetch('/api/public-room-rentals', { signal });
+  if (!response.ok) return {enabled:false,studentDocuments:false,sharedVenues:false};
+  const options=await response.json();
+  return {enabled:options.enabled===true,studentDocuments:options.studentDocuments===true,sharedVenues:options.sharedVenues===true};
+}
+export async function createDemoRoomRental(input: DemoRoomRentalInput, key: string, files?:LoanDocuments): Promise<SavedLoan> {
+  const documents=files?Object.fromEntries(await Promise.all(Object.entries(files).map(async ([kind,file])=>[kind,await encodeDocument(file)]))):undefined;
+  const response = await fetch('/api/public-room-rentals', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
+    body: JSON.stringify({...input,documents}),
+  });
+  return verifiedLoan((await jsonResponse(response)).loan);
+}
 export async function getMyLoans(): Promise<SavedLoan[]> {
   const data = await jsonResponse(await fetch('/api/loans/mine',{credentials:'same-origin'}));
   if (!Array.isArray(data.loans)) throw new Error('Daftar pengajuan tidak valid.');
@@ -128,13 +205,40 @@ export async function getLoan(id: number): Promise<SavedLoan> {
 }
 
 export interface DecisionGate { state:'BLOCKED'; code:string; blockers:string[] }
-export interface DecisionReadiness { approval:DecisionGate; rejection:DecisionGate }
+export interface DecisionReadiness { approval:DecisionGate; rejection:DecisionGate; itemWorkflow?:boolean; roomWorkflow?:boolean }
+export interface ItemLoanAdminDetails {
+  files:{kind:'identity'|'proposal';name:string}[];
+  events:{action:'approve'|'reject'|'ready'|'pickup'|'return';at:string;reason:string|null}[];
+}
+export interface RoomLoanAdminDetails {
+  requestMode:'public'|'student';
+  decision:{action:'approve'|'reject';at:string;reason:string|null;tariff:number|null;paymentInstruction:string|null}|null;
+}
+export type WarehouseItemLoan = Pick<SavedLoan,'id'|'number'|'status'|'startsAt'|'endsAt'> & {
+  borrowerName:string;ready:boolean;items:WarehouseItem[];version?:number;
+  history?:{id:number;action:WarehouseItemAction;at:string;actor:string;items:{name:string;quantity:number;damaged:number;note:string}[]}[];
+};
+export type WarehouseItem = Pick<SavedLoan['items'][number],'itemId'|'name'|'quantity'|'unit'> &
+  Partial<{prepared:number;handed:number;good:number;damaged:number;missing:number}>;
+export interface WarehouseItemLoanList {loans:WarehouseItemLoan[];hasMore:boolean;conditionTracking?:boolean}
+export type WarehouseItemAction='ready'|'pickup'|'return'|'loss';
+export interface WarehouseActionInput {
+  requestKey:string;
+  version:number;
+  verified:boolean;
+  items:{itemId:number;quantity:number;damaged:number;note:string}[];
+}
 export interface AdminLoan extends Omit<SavedLoan,'borrower'> {
-  borrower:{id:number;name:string;email:string;role:UserRole};
+  borrower:{id:number;name:string;email:string;role:UserRole|'public'};
   admin:{id:number;name:string}|null;
-  room:{roomId:number;code:string;name:string;participants:number}|null;
+  room:{roomId:number;code:string;name:string;participants:number;requestMode?:'public'|'student'|null}|null;
 }
 export interface AdminPagination { total:number; limit:number; offset:number; hasMore:boolean }
+export interface WarehouseRoomRental extends Pick<SavedLoan, 'id' | 'number' | 'startsAt' | 'endsAt' | 'reason' | 'status'> {
+  borrowerName: string;
+  room: NonNullable<AdminLoan['room']>;
+}
+export interface WarehouseRoomRentalList { loans: WarehouseRoomRental[]; pagination: AdminPagination }
 export interface AdminLoanList { loans:AdminLoan[]; pagination:AdminPagination; asOf:string }
 export interface AdminLoanStats {
   total:number;
@@ -155,6 +259,7 @@ export interface ScheduleResponse {
   segments:RecordedSegment[];
   borrowedQuantityPendingReconciliation:number;
   availability:{verification:'unverified';availableQuantity:null;blockers:string[]};
+  inventory?:{capacity:number;stockTotal?:number};
   asOf:string;
 }
 function query(values:Record<string,string|number|undefined>) {
@@ -162,6 +267,14 @@ function query(values:Record<string,string|number|undefined>) {
 }
 async function readJson(path:string,signal?:AbortSignal) {
   return jsonResponse(await fetch(path,{credentials:'same-origin',signal}));
+}
+export async function getWarehouseRoomRentals(offset: number, signal: AbortSignal): Promise<WarehouseRoomRentalList | null> {
+  try {
+    return await readJson('/api/warehouse/room-rentals?' + query({limit: 10, offset}), signal);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
 }
 export async function getAdminLoans(filter:AdminReadFilter,limit=10,offset=0,signal?:AbortSignal):Promise<AdminLoanList> {
   return checkedAdminList(await readJson('/api/admin/loans?'+query({...filter,limit,offset}),signal));
@@ -172,9 +285,25 @@ export async function getAdminLoanStats(filter:AdminReadFilter,signal?:AbortSign
 export async function getAdminReadiness(signal?:AbortSignal):Promise<DecisionReadiness> {
   return checkedDecisions((await readJson('/api/admin/loans/readiness',signal)).decisions);
 }
-export async function getAdminLoan(id:number,signal?:AbortSignal):Promise<{loan:AdminLoan;decisions:DecisionReadiness;asOf:string}> {
+export async function getAdminLoan(id:number,signal?:AbortSignal):Promise<{loan:AdminLoan;decisions:DecisionReadiness;asOf:string;itemWorkflow?:ItemLoanAdminDetails|null;roomWorkflow?:RoomLoanAdminDetails|null;roomDocuments?:ItemLoanAdminDetails['files']}> {
   const data=await readJson(`/api/admin/loans/${id}`,signal);
-  return {loan:checkedAdminLoan(data.loan),decisions:checkedDecisions(data.decisions),asOf:data.asOf};
+  return {loan:checkedAdminLoan(data.loan),decisions:checkedDecisions(data.decisions),asOf:data.asOf,itemWorkflow:data.itemWorkflow,roomWorkflow:data.roomWorkflow,roomDocuments:data.roomDocuments};
+}
+async function updateItemLoan(path:string,role:'admin'|'warehouse',input:object) {
+  const session=await currentSession();
+  if(!session)throw new ApiError('Sesi berakhir. Silakan masuk kembali.',401);
+  if(session.user.role!==role)throw new ApiError('Peran akun sudah berubah.',403);
+  return jsonResponse(await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrf},body:JSON.stringify(input)}));
+}
+export const decideItemLoan=(id:number,action:'approve'|'reject',reason:string)=>
+  updateItemLoan(`/api/admin/loans/${id}/${action}`,'admin',{reason});
+export const decideRoomLoan=(id:number,action:'approve'|'reject',input:{reason?:string;tariff?:number;paymentInstruction?:string})=>
+  updateItemLoan(`/api/admin/loans/${id}/${action}`,'admin',input);
+export const processItemLoan=(id:number,action:WarehouseItemAction,input?:WarehouseActionInput)=>
+  updateItemLoan(`/api/warehouse/item-loans/${id}/${action}`,'warehouse',input??{});
+export async function getWarehouseItemLoans(offset:number,stage:WarehouseStage,signal:AbortSignal):Promise<WarehouseItemLoanList|null> {
+  try { return await readJson('/api/warehouse/item-loans?'+query({offset,stage}),signal); }
+  catch(error) { if(error instanceof ApiError&&error.status===404)return null; throw error; }
 }
 export async function getSchedule(resource:ScheduleResource,period:SchedulePeriod,signal?:AbortSignal):Promise<ScheduleResponse> {
   const parts=await Promise.all(scheduleChunks(period.startsAt,period.endsAt).map(async chunk=>{
@@ -182,5 +311,7 @@ export async function getSchedule(resource:ScheduleResource,period:SchedulePerio
     return checkedSchedule(await readJson('/api/schedule?'+suffix,signal),resource,chunk);
   }));
   // Each part is a separate read snapshot. Do not sum the reconciliation indicator.
+  const inventory=parts[0].inventory;
+  if(parts.some(part=>part.inventory?.capacity!==inventory?.capacity||part.inventory?.stockTotal!==inventory?.stockTotal))throw new Error('Stok berubah saat kalender dimuat. Muat ulang jadwal.');
   return {...parts[0],period,segments:mergeSegments(parts),borrowedQuantityPendingReconciliation:Math.max(...parts.map(part=>part.borrowedQuantityPendingReconciliation)),asOf:parts.map(part=>part.asOf).sort()[0]};
 }

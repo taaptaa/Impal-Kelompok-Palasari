@@ -1,0 +1,194 @@
+import { createHash, createHmac, randomBytes } from 'node:crypto';
+import { loanError } from './loans.mjs';
+import { recordedSegments } from './loan-reads.mjs';
+import { WarehouseItemOperations } from './warehouse-item-operations.mjs';
+
+export const maxDocumentBytes = 10 * 1024 * 1024;
+export const maxItemLoanBody = 2 * Math.ceil(maxDocumentBytes / 3) * 4 + 16_384;
+const hash = value => createHash('sha256').update(value).digest('hex');
+const signature = {
+  'application/pdf': data => data.subarray(0, 5).equals(Buffer.from('%PDF-')),
+  'image/jpeg': data => data.subarray(0, 3).equals(Buffer.from([255, 216, 255])),
+  'image/png': data => data.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])),
+  'image/webp': data => data.toString('ascii', 0, 4) === 'RIFF' && data.toString('ascii', 8, 12) === 'WEBP',
+};
+const transitions = {
+  approve: { from: 'menunggu', to: 'disetujui' },
+  reject: { from: 'menunggu', to: 'ditolak' },
+};
+const warehouseStages = {
+  dashboard: '',
+  prepare: "AND p.status='disetujui' AND NOT EXISTS (SELECT 1 FROM operasi_barang WHERE id_peminjaman=p.id_peminjaman AND tipe='ready')",
+  handoff: `AND p.status IN ('disetujui','dipinjam') AND EXISTS (
+    SELECT 1 FROM progres_barang v WHERE v.id_peminjaman=p.id_peminjaman AND v.prepared>v.handed)`,
+  returns: "AND p.status IN ('dipinjam','selesai')",
+};
+
+function readUpload(value, kind) {
+  const identity = kind === 'identity';
+  const fail = message => { throw loanError(400, 'Periksa dokumen yang diunggah.', { [kind]: message }); };
+  if (!value && !identity) return null;
+  if (!value) return fail('Unggah foto identitas peminjam.');
+  const { name, type, base64 } = value;
+  const types = identity ? ['image/jpeg', 'image/png', 'image/webp'] : ['application/pdf'];
+  if (!types.includes(type) || typeof base64 !== 'string' || !base64.length ||
+    base64.length > Math.ceil(maxDocumentBytes / 3) * 4) {
+    return fail(identity ? 'Gunakan JPG, PNG, atau WEBP, maksimal 10 MB.' : 'Gunakan PDF, maksimal 10 MB.');
+  }
+  const data = Buffer.from(base64, 'base64');
+  if (data.length > maxDocumentBytes || data.toString('base64') !== base64 || !signature[type](data)) {
+    return fail('Isi file tidak sesuai format yang dipilih atau melebihi 10 MB.');
+  }
+  if (typeof name !== 'string' || !name.trim() || name.length > 180 || /[\p{Cc}\/\\]/u.test(name)) {
+    return fail('Nama file tidak valid. Ganti nama file dan unggah kembali.');
+  }
+  return { kind, name, type, data };
+}
+
+export class ItemLoanWorkflow {
+  #secret = randomBytes(32);
+
+  constructor(db) {
+    this.db = db;
+    db.exec(`
+      CREATE TABLE alur_peminjaman_barang (
+        id_peminjaman INTEGER PRIMARY KEY REFERENCES peminjaman(id_peminjaman),
+        tracking_hash TEXT NOT NULL UNIQUE
+      ) STRICT;
+      CREATE TABLE dokumen_peminjaman_barang (
+        id_peminjaman INTEGER NOT NULL REFERENCES peminjaman(id_peminjaman),
+        jenis TEXT NOT NULL CHECK (jenis IN ('identity','proposal')),
+        nama TEXT NOT NULL, tipe TEXT NOT NULL, isi BLOB NOT NULL,
+        PRIMARY KEY (id_peminjaman,jenis)
+      ) STRICT;
+      CREATE TABLE riwayat_peminjaman_barang (
+        id_peminjaman INTEGER NOT NULL REFERENCES alur_peminjaman_barang(id_peminjaman),
+        aksi TEXT NOT NULL CHECK (aksi IN ('approve','reject','ready','pickup','return')),
+        id_petugas INTEGER NOT NULL REFERENCES pengguna(id_pengguna),
+        waktu TEXT NOT NULL, catatan TEXT,
+        PRIMARY KEY (id_peminjaman,aksi)
+      ) STRICT;
+    `);
+    this.operations=new WarehouseItemOperations(db);
+  }
+
+  token(id, key) {
+    return createHmac('sha256', this.#secret).update(`${id}:${key.toLowerCase()}`).digest('base64url');
+  }
+
+  documents(input, {trackItem=true}={}) {
+    const files = [readUpload(input?.identity, 'identity'), readUpload(input?.proposal, 'proposal')].filter(Boolean);
+    return {
+      fingerprint: files.map(({kind,name,type,data}) => ({kind,name,type,hash:hash(data)})),
+      write: (id,key) => {
+        if (trackItem) this.db.prepare('INSERT INTO alur_peminjaman_barang VALUES (?,?)').run(id,hash(this.token(id,key)));
+        const insert = this.db.prepare('INSERT INTO dokumen_peminjaman_barang VALUES (?,?,?,?,?)');
+        for (const file of files) insert.run(id,file.kind,file.name,file.type,file.data);
+      },
+    };
+  }
+
+  status(token) {
+    const value = /^[A-Za-z0-9_-]{43}$/.test(token ?? '') && this.db.prepare(`
+      SELECT p.kode_peminjaman AS number,p.status,
+        EXISTS (SELECT 1 FROM riwayat_peminjaman_barang WHERE id_peminjaman=p.id_peminjaman AND aksi='ready') AS ready,
+        (SELECT catatan FROM riwayat_peminjaman_barang WHERE id_peminjaman=p.id_peminjaman AND aksi='reject') AS reason
+      FROM alur_peminjaman_barang a JOIN peminjaman p USING (id_peminjaman) WHERE a.tracking_hash=?
+    `).get(hash(token));
+    if (!value) throw loanError(404,'Status pengajuan tidak ditemukan.');
+    return {...value,ready:!!value.ready};
+  }
+
+  adminDetails(id) {
+    if (!this.db.prepare('SELECT 1 FROM alur_peminjaman_barang WHERE id_peminjaman=?').get(id)) return null;
+    const files = this.listFiles(id);
+    const events = this.db.prepare('SELECT aksi AS action,waktu AS at,catatan AS reason FROM riwayat_peminjaman_barang WHERE id_peminjaman=? ORDER BY waktu, rowid').all(id);
+    return {files,events};
+  }
+
+  listFiles(id) {
+    return this.db.prepare('SELECT jenis AS kind,nama AS name FROM dokumen_peminjaman_barang WHERE id_peminjaman=? ORDER BY jenis').all(id);
+  }
+
+  file(id, kind) {
+    const file = this.db.prepare('SELECT tipe AS type,isi AS data FROM dokumen_peminjaman_barang WHERE id_peminjaman=? AND jenis=?').get(id,kind);
+    if (!file) throw loanError(404,'Dokumen tidak ditemukan.');
+    return file;
+  }
+
+  itemAllocations(itemId, startsAt, endsAt, now) {
+    // Barang terlambat kembali tetap terpakai sampai petugas mencatat pengembalian.
+    const rows = this.db.prepare(`
+      SELECT p.waktu_mulai AS startsAt,p.waktu_selesai AS endsAt,p.status,d.jumlah AS quantity,
+        a.id_peminjaman IS NOT NULL AS tracked,COALESCE(v.handed,0) AS handed,
+        COALESCE(v.good+v.damaged+v.missing,0) AS reconciled
+      FROM detail_barang d JOIN peminjaman p USING (id_peminjaman)
+      LEFT JOIN alur_peminjaman_barang a USING (id_peminjaman) LEFT JOIN progres_barang v USING (id_peminjaman,id_barang)
+      WHERE d.id_barang=? AND p.status IN ('disetujui','dipinjam')
+        AND p.waktu_mulai<? AND (p.waktu_selesai>? OR (p.status='dipinjam' AND p.waktu_selesai<=?))
+    `).all(itemId,endsAt,startsAt,now);
+    const segments=rows.flatMap(row=>{
+      const start=Date.parse(row.startsAt),end=Date.parse(row.endsAt);
+      if (row.status!=='dipinjam') return [{start,end,quantity:row.quantity}];
+      const heldUntil=row.endsAt<=now?Date.parse(endsAt):end;
+      if (!row.tracked) return [{start,end:heldUntil,quantity:row.quantity}];
+      return [
+        {start,end,quantity:row.quantity-row.handed},
+        {start,end:heldUntil,quantity:row.handed-row.reconciled},
+      ];
+    }).filter(row=>row.quantity>0);
+    return recordedSegments(segments,Date.parse(startsAt),Date.parse(endsAt));
+  }
+
+  change(id, action, actor, input, assertAuthorized) {
+    const { from, to } = transitions[action];
+    const reason = action==='reject' && typeof input.reason==='string' ? input.reason.trim() : '';
+    if (action==='reject' && (!reason || reason.length>300 || /[\p{Cc}]/u.test(reason))) {
+      throw loanError(400,'Isi alasan penolakan dalam satu baris, maksimal 300 karakter.');
+    }
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      assertAuthorized();
+      const loan = this.db.prepare(`SELECT p.status,p.waktu_mulai AS startsAt,p.waktu_selesai AS endsAt
+        FROM peminjaman p JOIN alur_peminjaman_barang a USING (id_peminjaman) WHERE p.id_peminjaman=?`).get(id);
+      if (!loan) throw loanError(404,'Pengajuan barang tidak ditemukan.');
+      const event = step => this.db.prepare('SELECT 1 FROM riwayat_peminjaman_barang WHERE id_peminjaman=? AND aksi=?').get(id,step);
+      if (event(action)) {
+        if (action==='reject' && this.adminDetails(id).events.find(entry=>entry.action==='reject')?.reason!==reason) {
+          throw loanError(409,'Penolakan sudah tercatat dengan alasan lain.');
+        }
+        this.db.exec('COMMIT');
+        return {status:loan.status};
+      }
+      if (loan.status!==from) throw loanError(409,'Status pengajuan sudah berubah. Muat ulang pengajuan.');
+      const now = new Date().toISOString();
+      if (action==='approve') {
+        if (now>=loan.endsAt) throw loanError(409,'Periode pengajuan sudah berakhir.');
+        for (const item of this.operations.items(id)) {
+          const reserved=Math.max(0,...this.itemAllocations(item.itemId,loan.startsAt,loan.endsAt,now).map(segment=>segment.recordedQuantity));
+          if (item.quantity>this.operations.stock(item.itemId).capacity-reserved) {
+            throw loanError(409,`Stok ${item.name} tidak mencukupi untuk langkah ini.`);
+          }
+        }
+      }
+      this.db.prepare('INSERT INTO riwayat_peminjaman_barang VALUES (?,?,?,?,?)').run(id,action,actor,now,reason||null);
+      this.db.prepare('UPDATE peminjaman SET status=?,id_admin=? WHERE id_peminjaman=?').run(to,actor,id);
+      this.db.exec('COMMIT');
+      return {status:to};
+    } catch (error) { this.db.exec('ROLLBACK'); throw error; }
+  }
+
+  queue(offset, limit, stage) {
+    if (!Object.hasOwn(warehouseStages,stage)) throw loanError(400,'Tahap logistik tidak dikenal.');
+    const loans = this.db.prepare(`SELECT p.id_peminjaman AS id,p.kode_peminjaman AS number,p.waktu_mulai AS startsAt,p.waktu_selesai AS endsAt,p.status,g.nama AS borrowerName,
+      (SELECT COALESCE(MAX(id_operasi),0) FROM operasi_barang WHERE id_peminjaman=p.id_peminjaman) AS version,
+      EXISTS (SELECT 1 FROM riwayat_peminjaman_barang WHERE id_peminjaman=p.id_peminjaman AND aksi='ready') AS ready
+      FROM alur_peminjaman_barang a JOIN peminjaman p USING (id_peminjaman) JOIN pengajuan_publik g USING (id_peminjaman)
+      WHERE 1=1 ${warehouseStages[stage]}
+      ORDER BY CASE p.status WHEN 'dipinjam' THEN 0 WHEN 'disetujui' THEN 1 WHEN 'menunggu' THEN 2 ELSE 3 END,p.id_peminjaman DESC LIMIT ? OFFSET ?`).all(limit+1,offset);
+    return {
+      conditionTracking:true, hasMore:loans.length>limit,
+      loans:loans.slice(0,limit).map(loan=>({...loan,ready:!!loan.ready,items:this.operations.items(loan.id),history:this.operations.history(loan.id)})),
+    };
+  }
+}

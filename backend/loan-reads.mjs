@@ -47,7 +47,7 @@ function adminFilters(search,paginated) {
     itemId:search.has('itemId')?integer(search.get('itemId'),'itemId',1):null,
     roomId:search.has('roomId')?integer(search.get('roomId'),'roomId',1):null};
 }
-function where(filters) {
+function where(filters, demoRoomIds) {
   const clauses=[],values=[];
   if (filters.status) {clauses.push('p.status=?');values.push(filters.status);}
   if (filters.startsAt) {
@@ -56,6 +56,11 @@ function where(filters) {
   }
   if (filters.itemId) {clauses.push('EXISTS (SELECT 1 FROM detail_barang d WHERE d.id_peminjaman=p.id_peminjaman AND d.id_barang=?)');values.push(filters.itemId);}
   if (filters.roomId) {clauses.push('EXISTS (SELECT 1 FROM detail_ruangan r WHERE r.id_peminjaman=p.id_peminjaman AND r.id_ruangan=?)');values.push(filters.roomId);}
+  if (demoRoomIds) {
+    clauses.push('g.id_peminjaman IS NOT NULL',
+      `EXISTS (SELECT 1 FROM detail_ruangan r WHERE r.id_peminjaman=p.id_peminjaman AND r.id_ruangan IN (${demoRoomIds.map(() => '?').join(',')}))`);
+    values.push(...demoRoomIds);
+  }
   return {sql:clauses.length?'WHERE '+clauses.join(' AND '):'',values};
 }
 
@@ -83,7 +88,7 @@ export function recordedSegments(rows,start,end) {
 }
 
 export class LoanReadService {
-  constructor(db) {this.db=db;}
+  constructor(db, publicIntake = false, itemWorkflow) {this.db=db;this.publicIntake=publicIntake;this.itemWorkflow=itemWorkflow;}
   snapshot(read) {
     this.db.exec('BEGIN');
     try {
@@ -97,10 +102,11 @@ export class LoanReadService {
   headerSql(state) {
     return `SELECT p.id_peminjaman AS id,p.kode_peminjaman AS number,p.waktu_mulai AS startsAt,
       p.waktu_selesai AS endsAt,p.keperluan AS reason,p.status,${state==='ready'?'p.dibuat_pada':'NULL'} AS createdAt,
-      u.id_pengguna AS borrowerId,u.nama AS borrowerName,u.email AS borrowerEmail,u.peran AS borrowerRole,
+      u.id_pengguna AS borrowerId,${this.publicIntake ? "COALESCE(g.nama,u.nama) AS borrowerName,COALESCE(g.email,u.email) AS borrowerEmail,CASE WHEN g.id_peminjaman IS NULL THEN u.peran ELSE 'public' END AS borrowerRole" : 'u.nama AS borrowerName,u.email AS borrowerEmail,u.peran AS borrowerRole'},
       a.id_pengguna AS adminId,a.nama AS adminName
       FROM peminjaman p JOIN pengguna u ON u.id_pengguna=p.id_peminjam
-      LEFT JOIN pengguna a ON a.id_pengguna=p.id_admin`;
+      LEFT JOIN pengguna a ON a.id_pengguna=p.id_admin
+      ${this.publicIntake ? 'LEFT JOIN pengajuan_publik g ON g.id_peminjaman=p.id_peminjaman' : ''}`;
   }
   present(row) {
     const {borrowerId,borrowerName,borrowerEmail,borrowerRole,adminId,adminName,...loan}=row;
@@ -108,22 +114,31 @@ export class LoanReadService {
       b.satuan AS unit,d.jumlah AS quantity FROM detail_barang d JOIN barang b ON b.id_barang=d.id_barang
       WHERE d.id_peminjaman=? ORDER BY b.id_barang`).all(loan.id);
     const room=this.db.prepare(`SELECT r.id_ruangan AS roomId,r.kode_ruangan AS code,r.nama_ruangan AS name,
-      d.jumlah_peserta AS participants FROM detail_ruangan d JOIN ruangan r ON r.id_ruangan=d.id_ruangan
+      d.jumlah_peserta AS participants${this.publicIntake ? ', k.jenis AS requestMode' : ''}
+      FROM detail_ruangan d JOIN ruangan r ON r.id_ruangan=d.id_ruangan
+      ${this.publicIntake ? 'LEFT JOIN kategori_pengajuan_ruang k ON k.id_peminjaman=d.id_peminjaman' : ''}
       WHERE d.id_peminjaman=?`).get(loan.id) || null;
     const details=readLoanForm(this.db,loan.id);
-    return {...loan,...(details?{details}:{}),borrower:{id:borrowerId,name:borrowerName,email:borrowerEmail,role:roles[borrowerRole]},
+    return {...loan,...(details?{details}:{}),borrower:{id:borrowerId,name:borrowerName,email:borrowerEmail,role:borrowerRole==='public'?'public':roles[borrowerRole]},
       admin:adminId===null?null:{id:adminId,name:adminName},items,room,totalTypes:items.length,
       totalUnits:items.reduce((sum,item)=>sum+item.quantity,0)};
   }
-  list(search) {
+  list(search, demoRoomIds) {
     const filters=adminFilters(search,true),limit=search.has('limit')?integer(search.get('limit'),'limit',1,100):25;
     const offset=search.has('offset')?integer(search.get('offset'),'offset',0,1000000):0;
     return this.snapshot((state,asOf)=>{
-      const {sql,values}=where(filters);
-      const total=this.db.prepare(`SELECT COUNT(*) AS n FROM peminjaman p ${sql}`).get(...values).n;
+      const {sql,values}=where(filters,demoRoomIds);
+      const total=this.db.prepare(`SELECT COUNT(*) AS n FROM peminjaman p ${demoRoomIds ? 'LEFT JOIN pengajuan_publik g ON g.id_peminjaman=p.id_peminjaman' : ''} ${sql}`).get(...values).n;
       const loans=this.db.prepare(`${this.headerSql(state)} ${sql} ORDER BY p.id_peminjaman DESC LIMIT ? OFFSET ?`).all(...values,limit,offset).map(row=>this.present(row));
       return {loans,pagination:{total,limit,offset,hasMore:offset+loans.length<total},filters,asOf};
     });
+  }
+  demoRoomRentals(search, demoRoomIds) {
+    parameters(search, ['limit','offset']);
+    const { loans, pagination } = this.list(search, demoRoomIds);
+    return { pagination, loans: loans.map(({ id, number, startsAt, endsAt, reason, status, borrower, room }) => ({
+      id, number, startsAt, endsAt, reason, status, borrowerName: borrower.name, room,
+    })) };
   }
   detail(id) {
     if (!Number.isSafeInteger(id) || id<1) throw loanError(404,'Pengajuan tidak ditemukan.');
@@ -173,10 +188,15 @@ export class LoanReadService {
       // Indikator terpisah: jadwal berakhir tidak membuktikan barang sudah kembali.
       const borrowedQuantityPendingReconciliation=this.db.prepare(`SELECT COALESCE(SUM(${quantity}),0) AS n ${from} AND p.status='dipinjam'`).get(id).n;
       if (!Number.isSafeInteger(borrowedQuantityPendingReconciliation)) throw loanError(503,'Alokasi tercatat perlu diaudit.');
+      const inventory = item&&this.itemWorkflow
+        ? this.itemWorkflow.operations.stock(id)
+        : null;
       return {resource:{type:item?'item':'room',...resource},period,interval:'[startsAt,endsAt)',
         scope:'direct_details_only',timeBasis:'sqlite_utc_legacy_unverified',
-        segments:recordedSegments(rows,start,end),borrowedQuantityPendingReconciliation,
+        segments:inventory?this.itemWorkflow.itemAllocations(id,period.startsAt,period.endsAt,asOf):recordedSegments(rows,start,end),
+        borrowedQuantityPendingReconciliation:inventory?this.itemWorkflow.operations.unitsOut(id):borrowedQuantityPendingReconciliation,
         availability:{verification:'unverified',availableQuantity:null,blockers:decisionReadiness().approval.blockers},
+        ...(inventory?{inventory}:{}),
         asOf};
     });
   }

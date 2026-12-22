@@ -1,0 +1,66 @@
+@startuml
+title Sequence A - Submission DB dan berkas privat (arsitektur usulan)
+actor Peminjam
+participant "Public Frontend" as FE
+participant "Backend/API [USULAN]" as API
+database "Database [USULAN]" as DB
+participant "Private Storage [USULAN]" as Store
+Peminjam -> FE : Pilih barang 0..n dan ruang 0..1
+FE -> FE : Rencana sementara, bukan reservasi
+Peminjam -> FE : Isi identitas/kegiatan, unggah, consent
+FE -> API : Submit bundle + idempotency key
+API -> API : Validasi server (nonkosong, unik, jumlah, interval, file)
+API -> DB : Cari key dan cocokkan sidik jari payload (tanpa PII di log)
+alt key sama, payload cocok dan terdaftar
+  API -> DB : Baca kesiapan dan hasil sebelumnya (akses terverifikasi)
+  API --> FE : Hasil sebelumnya hanya bila siap; selain itu pemulihan
+else key sama, payload berbeda / akses tidak sah
+  API --> FE : Konflik generik; tanpa referensi atau PII
+else key baru
+alt invalid / file gagal
+  API --> FE : Error spesifik; tanpa referensi
+else valid
+  API -> Store : Stage identitas dan proposal opsional (privat)
+  alt staging gagal
+    API -> Store : Bersihkan objek sementara jika ada
+    API --> FE : Error upload; tanpa referensi
+  else staging siap
+    API -> DB : BEGIN; cek key; buat referensi internal unik
+    API -> DB : INSERT snapshot + satu induk
+    loop tiap jenis barang
+      API -> DB : INSERT detail barang
+    end
+    opt satu ruangan
+      API -> DB : INSERT detail ruangan
+    end
+    API -> DB : INSERT metadata dokumen + consent + audit
+    alt insert gagal sebelum commit
+      API -> DB : ROLLBACK transaksi aktif
+      API -> Store : Kompensasi file staged
+      API --> FE : Gagal; tidak terbitkan referensi sukses
+    else seluruh baris valid
+      API -> DB : COMMIT
+      alt commit gagal atau hasil commit tidak pasti
+        API -> DB : Periksa hasil memakai idempotency key
+        API -> Store : Rekonsiliasi staging; jangan hapus bila hasil belum jelas
+        API --> FE : Status belum pasti; retry aman, tanpa sukses palsu
+      else commit terkonfirmasi
+        API -> Store : Finalisasi objek privat yang wajib
+        alt finalisasi pasca-commit gagal
+          API -> DB : Tandai pemulihan internal; jangan layani sebagai siap
+          API -> Store : Pulihkan / kompensasi staged sesuai rancangan
+          API --> FE : Belum berhasil; retry key sama, tanpa induk baru
+        else siap
+          API --> FE : Referensi dan kode rahasia, status Menunggu
+          FE --> Peminjam : Tanda terima privat, tanpa hold
+        end
+      end
+    end
+  end
+end
+end
+note over API,Store
+  DB dan storage bukan satu transaksi fisik.
+  Strategi finalisasi/recovery final wajib dirancang.
+end note
+@enduml

@@ -1,0 +1,49 @@
+@startuml
+title C1 — Dua menu Petugas dan penyelesaian induk
+|Petugas Inventaris & Fasilitas|
+start
+:Pilih tugas disetujui dan tindakan sesuai komponen;
+if (Operasional barang?) then (ya)
+  switch (Tindakan barang)
+  case (persiapan)
+    :Periksa kondisi fisik dan jumlah;
+    :Tandai Siap Diambil jika layak;
+  case (serah terima)
+    :Verifikasi referensi dan identitas minimum;
+    :Catat waktu, jumlah dan kondisi aktual bila sah;
+  case (pengembalian)
+    :Periksa jumlah dan kondisi per kunjungan;
+    :Catat kembali baik, rusak atau perlu pemeriksaan;
+  case (kehilangan)
+    :Catat laporan tanpa return fiktif;
+  endswitch
+else (ruangan)
+  switch (Tindakan ruang)
+  case (awal)
+    :Periksa fasilitas terpasang, kebersihan dan kondisi awal;
+    :Tandai Siap Digunakan jika layak;
+  case (penggunaan)
+    :Catat awal dan akhir penggunaan aktual;
+  case (akhir)
+    :Catat kondisi akhir, temuan dan kewajiban yang tersisa;
+  case (selesai)
+    :Ajukan penyelesaian setelah inspeksi akhir dan blocker ruang beres;
+  endswitch
+endif
+|Backend|
+:Validasi role, urutan, referensi, kuantitas dan event key;
+if (Aksi sah?) then (ya)
+  :Catat event, kondisi dan insiden jika relevan dalam transaksi;
+  :Tahan kapasitas tak layak dan hindari release ganda;
+else (gagal atau retry)
+  :Kembalikan penolakan atau hasil idempoten;
+  stop
+endif
+if (Kewajiban semua komponen dan blocker tuntas?) then (ya)
+  :Tuntaskan induk sekali;
+else (belum)
+  :Induk tetap terbuka; hitung sisa dan indikator waktu;
+endif
+:Commit event dan audit, tampilkan progres tiap komponen;
+stop
+@enduml

@@ -1,0 +1,39 @@
+@startuml
+title B2 — Recheck dan alokasi seluruh paket di SQLite
+actor Admin
+participant "Dashboard Admin" as UI
+participant "Backend API" as API
+database SQLite as DB
+Admin -> UI : Pilih Setujui atau Tolak dengan alasan
+UI -> API : Permintaan keputusan, versi, dan idempotency key
+API -> API : Verifikasi Admin, validasi tindakan/alasan
+alt izin atau input gagal
+  API --> UI : Tolak tanpa mutasi
+else diizinkan
+  API -> DB : Mulai transaksi tulis dan baca keputusan/status
+  alt keputusan sudah ada
+    API -> DB : Tutup transaksi tanpa mutasi
+    API --> UI : Hasil sah dari retry atau konflik versi
+  else masih Menunggu dan siap
+    alt setujui
+      API -> DB : Recheck eligibility, kondisi, stok per interval dan slot ruang
+      alt seluruh detail lolos
+        API -> DB : Tulis keputusan, seluruh alokasi/reservasi dan audit
+        API -> DB : Commit
+        API --> UI : Disetujui setelah commit terkonfirmasi
+      else salah satu detail gagal
+        API -> DB : Rollback
+        API --> UI : Konflik; paket tetap Menunggu
+      end
+    else tolak dengan alasan
+      API -> DB : Tulis penolakan dan audit, tanpa alokasi
+      API -> DB : Commit
+      API --> UI : Ditolak setelah commit terkonfirmasi
+    end
+  end
+end
+note over API,DB
+  Jika commit ambigu, rekonsiliasi dengan intent yang sama.
+  Tugas WhatsApp dibaca dari keputusan yang sah.
+end note
+@enduml

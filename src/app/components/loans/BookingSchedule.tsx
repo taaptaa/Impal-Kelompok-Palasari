@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CampusCalendar } from './CampusCalendar';
-import { jakartaToday, overlapsJakartaDay } from './calendar-dates.mjs';
+import { civilKey, jakartaToday, overlapsJakartaDay } from './calendar-dates.mjs';
 import { RemoteViewNotice } from './RemoteViewNotice';
 import type { BookingScheduleProps } from './view-contracts';
 
@@ -9,19 +9,67 @@ export function BookingStatus({status}: {status: keyof typeof bookingStatus}) {
   return <span className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${status==='menunggu'?'bg-amber-50 text-amber-900':status==='ditolak'||status==='dibatalkan'?'bg-red-50 text-red-800':'bg-slate-100 text-slate-800'}`}>{bookingStatus[status]}</span>;
 }
 const format = (value:string) => new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',dateStyle:'medium',timeStyle:'short'}).format(new Date(value));
-export function BookingSchedule({source={state:'unconnected'},initialMonth,onMonthChange,onRetry,allocation,month}: BookingScheduleProps) {
+const clock=new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const dateLabel=new Intl.DateTimeFormat('id-ID',{dateStyle:'full'});
+function scheduleHours(startsAt:string,endsAt:string,day:Date) {
+  const start=Date.parse(`${civilKey(day)}T00:00:00+07:00`);
+  const end=start+86400000;
+  return `${clock.format(Math.max(start,Date.parse(startsAt)))} – ${Date.parse(endsAt)>=end?'24.00':clock.format(Date.parse(endsAt))} WIB`;
+}
+export function BookingSchedule({source={state:'unconnected'},initialMonth,onMonthChange,onRetry,allocation,month,resourceType='item'}: BookingScheduleProps) {
   const [day,setDay] = useState(()=>initialMonth??month??jakartaToday());
   const remote=allocation ?? source;
   const segments=allocation?.state==='ready'?allocation.data.segments:[];
   const selectedSegments=segments.filter(segment=>overlapsJakartaDay(segment,day));
+  const inventory=allocation?.state==='ready'?allocation.data.inventory:undefined;
+  const stock=inventory?.capacity;
+  const peak=Math.max(0,...selectedSegments.map(segment=>segment.recordedQuantity));
   const entries = source.state==='ready' ? source.data : [];
   const selected = entries.filter(entry=>overlapsJakartaDay(entry,day));
+  const calendarProps={
+    selected:day,
+    onSelect:(next?:Date)=>{if(next){setDay(next);if(month&&(next.getMonth()!==month.getMonth()||next.getFullYear()!==month.getFullYear()))onMonthChange?.(next);}},
+    defaultMonth:initialMonth,month,
+    onMonthChange:(next:Date)=>{setDay(new Date(next.getFullYear(),next.getMonth(),1,12));onMonthChange?.(next);},
+  };
+  if (inventory && stock!==undefined && allocation?.state==='ready') {
+    const unit=allocation.data.resource.unit;
+    const full=(date:Date)=>stock===0||segments.some(segment=>segment.recordedQuantity>=stock&&overlapsJakartaDay(segment,date));
+    const booked=(date:Date)=>!full(date)&&segments.some(segment=>overlapsJakartaDay(segment,date));
+    return <section aria-label="Kalender Jadwal Peminjaman" className="sl-item-schedule">
+      <div className="sl-item-schedule-heading">
+        <div><h2 className="font-bold text-lg">Kalender Alokasi Barang</h2><p className="text-sm text-slate-600">{allocation.data.resource.name} · WIB</p></div>
+        <span className="sl-stock-chip">{inventory.stockTotal===undefined?'Stok total':'Stok layak'} <strong>{stock} {unit}</strong>{inventory.stockTotal!==undefined&&inventory.stockTotal!==stock&&` dari ${inventory.stockTotal}`}</span>
+      </div>
+      <div className="sl-item-schedule-grid">
+        <div className="min-w-0">
+          <ul className="sl-schedule-legend" aria-label="Keterangan kalender">
+            <li><i className="sl-schedule-key booked" aria-hidden="true"/> Terbooking</li>
+            <li><i className="sl-schedule-key full" aria-hidden="true"/> Habis</li>
+            <li><i className="sl-schedule-key today" aria-hidden="true"/> Hari ini</li>
+          </ul>
+          <CampusCalendar mode="single" {...calendarProps} modifiers={{'stock-full':full,'stock-booked':booked}} modifiersClassNames={{'stock-full':'sl-stock-full','stock-booked':'sl-stock-booked'}}/>
+        </div>
+        <div className="sl-schedule-day-detail" aria-live="polite">
+          <h3 className="font-semibold">{dateLabel.format(day)}</h3>
+          <p className="text-sm"><strong data-recorded-peak>{peak} {unit}</strong> teralokasi bersamaan pada jam tersibuk.</p>
+          {stock===0?<p className="sl-schedule-empty">Stok barang ini habis.</p>:selectedSegments.length?<ul className="space-y-2">
+            {selectedSegments.map(segment=><li key={segment.startsAt} data-allocation-segment className="sl-schedule-slot">
+              <div><strong>{scheduleHours(segment.startsAt,segment.endsAt,day)}</strong><p>{segment.recordedQuantity} {unit} teralokasi</p></div>
+              <span className={segment.recordedQuantity>=stock?'sl-stock-chip full':'sl-stock-chip'}>{segment.recordedQuantity>=stock?'Habis':`Sisa ${stock-segment.recordedQuantity} ${unit}`}</span>
+            </li>)}
+          </ul>:<p className="sl-schedule-empty">Belum ada alokasi tercatat pada tanggal ini.</p>}
+          <p className="text-xs text-slate-600">Jadwal memuat pengajuan yang disetujui dan barang yang sedang dipinjam.</p>
+        </div>
+      </div>
+    </section>;
+  }
   return <section aria-label="Kalender Jadwal Peminjaman" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4 min-w-0">
     <div><h2 className="font-bold text-lg">Kalender Jadwal Peminjaman</h2><p className="text-sm text-slate-600 mt-1">{allocation?'Alokasi agregat, bukan transaksi individual':'Tanggal dan status booking'} · Asia/Jakarta (WIB), hanya-baca.</p></div>
     <RemoteViewNotice source={remote} onRetry={onRetry} />
-    {allocation && <p role="note" className="text-sm bg-amber-50 border border-amber-200 rounded-xl p-4 text-amber-950">Ketersediaan: Belum diverifikasi. Pengajuan menunggu tidak termasuk alokasi. Jadwal kosong bukan bukti barang tersedia.</p>}
+    {allocation && <p role="note" className="text-sm bg-amber-50 border border-amber-200 rounded-xl p-4 text-amber-950">Ketersediaan: Belum diverifikasi. Pengajuan menunggu tidak termasuk alokasi. Jadwal kosong bukan bukti {resourceType==='room'?'ruangan':'barang'} tersedia.</p>}
     <div className="grid md:grid-cols-2 gap-5 min-w-0">
-      <div><CampusCalendar mode="single" selected={day} onSelect={next=>{if(next){setDay(next);if(month&&(next.getMonth()!==month.getMonth()||next.getFullYear()!==month.getFullYear()))onMonthChange?.(next);}}} defaultMonth={initialMonth} month={month} onMonthChange={next=>{setDay(new Date(next.getFullYear(),next.getMonth(),1,12));onMonthChange?.(next);}} modifiers={{'has-bookings':date=>(allocation?segments:entries).some(entry=>overlapsJakartaDay(entry,date))}} modifiersClassNames={{'has-bookings':'has-bookings'}} />
+      <div><CampusCalendar mode="single" {...calendarProps} modifiers={{'has-bookings':date=>(allocation?segments:entries).some(entry=>overlapsJakartaDay(entry,date))}} modifiersClassNames={{'has-bookings':'has-bookings'}} />
         <p className="text-xs text-slate-600 mt-3">Titik menandai {allocation?'alokasi agregat':'booking'} dari data yang dimuat, bukan stok tersedia.</p></div>
       <div aria-live="polite" className="min-w-0">
         <h3 className="text-sm font-semibold mb-3">{new Intl.DateTimeFormat('id-ID',{dateStyle:'full'}).format(day)}</h3>

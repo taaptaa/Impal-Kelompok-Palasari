@@ -83,7 +83,7 @@ try {
     await noOverflow();await evaluate("document.querySelector('[aria-label=\"Pengajuan dan statistik Admin\"]').scrollIntoView({block:'start'})");await screenshot(`admin-${size.width}.png`);
     for(const [state,text] of [['unconnected','Data belum terhubung'],['loading','Memuat data dari backend'],['error','Data gagal dimuat'],['empty','Belum ada pengajuan dalam data yang dimuat']]) {await click(state);await until(`document.body.innerText.includes(${JSON.stringify(text)})`,'admin '+state);await noOverflow();}
     await click('public');await until("!!document.querySelector('[data-catalog-item]')",'public');
-    assert.equal(await evaluate("[...document.querySelectorAll('button')].some(b=>b.textContent.includes('Kembali ke pemilihan role'))"),true);
+    assert.equal(await evaluate("[...document.querySelectorAll('button')].some(b=>b.textContent.includes('Kembali ke pemilihan role'))"),false);
     await evaluate("document.querySelectorAll('[data-catalog-item] img').forEach(img=>img.loading='eager')");
     await until("[...document.querySelectorAll('[data-catalog-item] img')].every(img=>img.complete&&img.naturalWidth>0)",'local photos');
     assert.equal(await evaluate("document.querySelectorAll('[data-catalog-item] img').length"),12);

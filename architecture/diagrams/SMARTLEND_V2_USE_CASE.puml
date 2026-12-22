@@ -1,0 +1,98 @@
+@startuml
+title SmartLend Fase 1 — Use case target
+left to right direction
+skinparam packageStyle rectangle
+actor "Peminjam\n(anonim)" as Borrower
+actor Admin
+actor "Petugas Inventaris & Fasilitas" as Staff
+rectangle "SmartLend" {
+  usecase "UC-01 Jelajahi katalog" as U01
+  usecase "UC-02 Detail barang" as U02
+  usecase "UC-03 Detail ruangan" as U03
+  usecase "UC-04 Kelola rencana" as U04
+  usecase "UC-05 Kelola barang" as U05
+  usecase "UC-06 Pilih/ganti ruangan" as U06
+  usecase "UC-07 Atur jadwal" as U07
+  usecase "UC-08 Pilih kategori" as U08
+  usecase "UC-09 Isi identitas" as U09
+  usecase "UC-10 Isi kegiatan" as U10
+  usecase "UC-11 Unggah dokumen" as U11
+  usecase "UC-12 Tinjau dan setuju" as U12
+  usecase "UC-13 Kirim pengajuan" as U13
+  usecase "Validasi seluruh bundle" as UV
+  usecase "UC-14 Cek status" as U14
+  usecase "UC-15 Minta batal\n[TERTUNDA]" as U15
+  usecase "UC-16 Autentikasi Admin" as U16
+  usecase "UC-17 Lihat antrean" as U17
+  usecase "UC-18 Periksa dokumen" as U18
+  usecase "UC-19 Verifikasi kelayakan" as U19
+  usecase "UC-20 Periksa ketersediaan" as U20
+  usecase "UC-21 Setujui" as U21
+  usecase "UC-22 Tolak beralasan" as U22
+  usecase "UC-23 Lihat audit" as U23
+  usecase "UC-24 Autentikasi Petugas" as U24
+  usecase "UC-25 Lihat kewajiban" as U25
+  usecase "UC-31 Kelola katalog dan pantau" as U31
+  usecase "UC-35 Antrean dan buka WhatsApp" as U35
+  usecase "UC-36 Konfirmasi manual" as U36
+  package "Operasional Barang" {
+    usecase "UC-26 Siapkan barang" as U26
+    usecase "UC-27 Serah terima" as U27
+    usecase "UC-28 Return dan kondisi" as U28
+    usecase "UC-30 Lapor rusak atau hilang" as U30
+  }
+  package "Operasional Ruangan" {
+    usecase "UC-29 Selesaikan penggunaan" as U29
+    usecase "UC-32 Inspeksi awal dan siap" as U32
+    usecase "UC-33 Penggunaan dan inspeksi akhir" as U33
+  }
+  usecase "UC-34 Tindak lanjut insiden" as U34
+}
+Borrower -- U01
+Borrower -- U02
+Borrower -- U03
+Borrower -- U04
+Borrower -- U05
+Borrower -- U06
+Borrower -- U07
+Borrower -- U08
+Borrower -- U09
+Borrower -- U10
+Borrower -- U11
+Borrower -- U12
+Borrower -- U13
+Borrower -- U14
+Borrower -- U15
+Admin -- U16
+Admin -- U17
+Admin -- U18
+Admin -- U19
+Admin -- U20
+Admin -- U21
+Admin -- U22
+Admin -- U23
+Admin -- U31
+Admin -- U35
+Admin -- U36
+Staff -- U24
+Staff -- U25
+Staff -- U26
+Staff -- U27
+Staff -- U28
+Staff -- U29
+Staff -- U30
+Staff -- U32
+Staff -- U33
+Staff -- U34
+U13 ..> U12 : <<include>>
+U13 ..> UV : <<include>>
+U06 ..> U04 : <<extend>>\n[ruang dipilih]
+note right of U04
+  Titik ekstensi UC-06 hanya saat pemohon
+  memilih ruangan; rencana barang saja tetap sah.
+end note
+note bottom of U21
+  Hanya Admin. All-or-nothing dan
+  alokasi saat approval [DISEPAKATI R0.5].
+end note
+@enduml

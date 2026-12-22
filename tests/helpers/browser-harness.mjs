@@ -3,6 +3,18 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync,readFileSync,writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+
+export async function openStudentSession(evaluate, password) {
+  // Seed a session through the existing API to exercise checkout without a public login button.
+  const status = await evaluate(`fetch('/api/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'mahasiswa@smartlend.test', role: 'student', password: ${JSON.stringify(password)} })
+  }).then(response => response.status)`);
+  assert.equal(status, 200);
+  await evaluate('location.reload()');
+}
+
 export async function browserHarness(base) {
   const profile=mkdtempSync(join(process.env.LOCALAPPDATA,'Temp','opencode','smartlend-integration-browser-'));
   // Keep automated profiles small; disable only browser background services,

@@ -3,6 +3,7 @@ node_modules/
 dist/
 database/disposable/
 *.sqlite*
+!/database/schema.sqlite.sql
 *.db
 .env
 .env.*

@@ -1,3 +1,4 @@
+import { openStudentSession } from './helpers/browser-harness.mjs';
 // Full checkout UI/HTTP/SQLite tests. Mutations exclusively on this synthetic memory DB.
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
@@ -35,23 +36,27 @@ try {
   await new Promise(resolve=>server.listen(port,'127.0.0.1',resolve));b=await browserHarness(base);
   const {send,evaluate,until,click,fill,navigate,screenshot,noOverflow}=b;
   const login=async(role,label,email)=>{await click(label);await until("!!document.querySelector('input[type=email]')",'email');await fill('input[type=email]',email);await click('Lanjutkan');await until("!!document.querySelector('input[type=password]')",'password');await fill('input[type=password]',passwords[role]);await click('Masuk');};
-  await until("document.body.innerText.includes('Masuk Sebagai')",'awal');await click('Lihat Katalog & Keranjang (tanpa login)');await until("document.querySelectorAll('[data-catalog-item]').length===12",'katalog');
+  await until("document.querySelectorAll('[data-catalog-item]').length===12",'katalog');
   assert.equal(await evaluate("document.querySelectorAll('[data-catalog-item] figcaption').length"),0);
   assert.equal(await evaluate("document.querySelector('[data-nav=plan]').textContent.includes('Keranjang (0)')"),true);
   await click('Kredit Gambar');await until("document.querySelectorAll('[data-photo-credit]').length===12",'kredit semua aset');
   assert.equal(await evaluate("document.querySelectorAll('[data-photo-credit] figcaption a').length"),24);
   assert.equal(await evaluate("[...document.querySelectorAll('[data-photo-credit] figcaption a')].every(a=>a.href.startsWith('https://'))"),true);
   assert.equal(await evaluate("document.body.innerText.includes('foto tidak menunjukkan roda')"),true);
-  await click('Kembali ke Katalog');await click('Masuk');await until("document.body.innerText.includes('Masuk Sebagai')",'role');await login('student','Mahasiswa','mahasiswa@smartlend.test');await until("!!document.querySelector('#home-search')",'Home');
-  await navigate('plan');assert.equal(await evaluate("document.querySelector('[data-loan-apply]').disabled"),true);
-  await click('Tambah Barang');
+  await click('Kembali ke Katalog');await openStudentSession(evaluate, passwords.student);await until("!!document.querySelector('#home-search')",'Home');
+  await navigate('plan');
+  await until("!!document.querySelector('#catalog-search') && !document.querySelector('#plan-heading')",'empty cart opens catalog');
   for(const [id,qty] of [[9001,1],[9002,2],[9003,1]]){await fill(`#plan-${id}`,String(qty));await evaluate(`document.querySelector('[data-plan-add="${id}"]').click()`);}
+  await evaluate("document.querySelector('[data-plan-add="+'"9002"'+"]').click()");
+  await click('Lihat Keranjang (3)');
   await until("document.querySelector('[data-cart-totals]').textContent==='3 jenis barang · 4 unit barang'",'jenis vs unit');
-  await evaluate("document.querySelector('[data-plan-add="+'"9002"'+"]').click()");assert.equal(await evaluate("document.querySelectorAll('[data-plan-summary]').length"),3,'same item replaces, no new type');
+  assert.equal(await evaluate("document.querySelectorAll('[data-plan-summary]').length"),3,'same item replaces, no new type');
   await fill('#summary-plan-9001','0.5');await evaluate("document.querySelector('[data-plan-save="+'"9001"'+"]').click()");await until("!!document.querySelector('#cart-error-9001')",'fraction rejected');assert.equal(await evaluate("document.querySelector('[data-plan-summary="+'"9001"'+"]').textContent"),'1 unit');
   await fill('#summary-plan-9001','2');await evaluate("document.querySelector('[data-plan-save="+'"9001"'+"]').click()");await until("document.querySelector('[data-plan-summary="+'"9001"'+"]')?.textContent==='2 unit'",'saved quantity');
   await click('Kurangi Proyektor (Uji)');await until("document.querySelector('[data-cart-totals]').textContent==='3 jenis barang · 4 unit barang'",'minus control');
-  await click('Hapus Speaker Portable (Uji)');await until("document.querySelectorAll('[data-plan-summary]').length===2",'remove row');await evaluate("document.querySelector('[data-plan-add="+'"9003"'+"]').click()");
+  await click('Hapus Speaker Portable (Uji)');await until("document.querySelectorAll('[data-plan-summary]').length===2",'remove row');
+  await click('Tambah Barang');await until("!document.querySelector('.sl-cart-sheet')",'keluar dari panel');
+  await evaluate("document.querySelector('[data-plan-add="+'"9003"'+"]').click()");await click('Lihat Keranjang (3)');
   await click('Ajukan Peminjaman');await until("!!document.querySelector('#loan-form')&&!document.body.innerText.includes('Memeriksa dukungan field tambahan')",'base form');
   assert.equal(await evaluate("document.querySelector('#loan-phone').matches(':disabled')"),true,'Target absent schema: no fake active fields');
   assert.equal(await evaluate("document.querySelector('#loan-acknowledgement').disabled"),true);
@@ -63,7 +68,17 @@ try {
   // Enable DRAFT schema on memory DB only, not user source.
   db.exec(readFileSync(new URL('../database/proposals/003-loan-form.DRAFT.sql',import.meta.url),'utf8'));
   await click('Kembali ke Keranjang');optionsMode='fail';await click('Ajukan Peminjaman');await until("document.querySelector('[role=alert]')?.textContent.includes('Gangguan kontrak form sintetis')",'capability error visible');optionsMode='normal';await click('Coba Status Form Lagi');await until("!document.querySelector('#loan-phone').matches(':disabled')",'capability retry, full form enabled');
-  await fill('#loan-phone','abc');await fill('#loan-activityName','Kegiatan Checkout Sintetis');await fill('#loan-activityLocation','Lokasi Uji');await fill('#loan-activityDescription','Deskripsi kegiatan sintetis tersimpan.');await fill('#loan-borrowerIdentifier','ID-UJI-01');await fill('#loan-unit','Unit Uji');
+  await evaluate("document.querySelector('#loan-phone').focus()");
+  await evaluate("document.querySelector('#loan-borrowerIdentifier').focus()");
+  assert.equal(await evaluate("document.activeElement.id"),'loan-borrowerIdentifier','Leaving an empty contact field preserves the next field focus');
+  assert.equal(await evaluate("document.querySelector('#loan-form [id^=loan-error-]')"),null,'Untouched fields do not show errors');
+  await evaluate("document.querySelector('#loan-phone').focus()");
+  await fill('#loan-phone','abc');
+  await evaluate("document.querySelector('#loan-borrowerIdentifier').focus()");
+  await until("!!document.querySelector('#loan-error-phone')",'invalid phone shows its own message');
+  assert.equal(await evaluate("document.activeElement.id"),'loan-borrowerIdentifier','Inline error does not move focus');
+  assert.equal(await evaluate("document.querySelectorAll('#loan-form [id^=loan-error-]').length"),1,'Only the edited contact field shows an error');
+  await fill('#loan-activityName','Kegiatan Checkout Sintetis');await fill('#loan-activityLocation','Lokasi Uji');await fill('#loan-activityDescription','Deskripsi kegiatan sintetis tersimpan.');await fill('#loan-borrowerIdentifier','ID-UJI-01');await fill('#loan-unit','Unit Uji');
   await fill('#loan-start','2030-12-31T09:30');await fill('#loan-end','2031-01-01T12:45');await fill('#loan-reason','Keperluan terpisah, tidak berisi metadata tersembunyi');
   assert.equal(await evaluate("document.querySelector('#loan-submit').disabled"),true);
   await fill('#loan-phone','+628123456789');assert.equal(await evaluate("document.querySelector('#loan-submit').disabled"),true,'Acknowledgement required on extended form');
@@ -71,7 +86,8 @@ try {
   await fill('#checkout-9001','0.5');await evaluate("document.querySelector('[data-plan-save="+'"9001"'+"]').click()");await until("document.querySelector('#loan-submit').disabled",'Unsaved/invalid checkout quantity prevents submit');
   await fill('#checkout-9001','1');await evaluate("document.querySelector('[data-plan-save="+'"9001"'+"]').click()");await until("!document.querySelector('#loan-submit').disabled",'Corrected quantity permits submit');
   await click('Tambah jumlah Proyektor (Uji)');await until("document.querySelector('[data-cart-totals]').textContent==='3 jenis barang · 5 unit barang'",'checkout plus');await click('Kurangi Proyektor (Uji)');await until("document.querySelector('[data-cart-totals]').textContent==='3 jenis barang · 4 unit barang'",'checkout minus');
-  await click('Tambah Barang');await until("!!document.querySelector('#catalog-search')",'checkout to catalog');await click('Ajukan Peminjaman');await until("document.querySelector('#loan-phone')?.value==='+628123456789'",'contact draft preserved after Add Items');
+  await click('Tambah Barang');await until("!!document.querySelector('#catalog-search')",'checkout to catalog');
+  await click('Lihat Keranjang (3)');await click('Ajukan Peminjaman');await until("document.querySelector('#loan-phone')?.value==='+628123456789'",'contact draft preserved after Add Items');
   await click('Batalkan Draft');await until("!!document.querySelector('[role=dialog]')",'cancel confirmation');await click('Lanjut Mengisi');await until("!document.querySelector('[role=dialog]')",'cancel dismissed');assert.equal(await evaluate("document.querySelector('#loan-activityName').value"),'Kegiatan Checkout Sintetis');
   const sizes=[{width:1920,height:1080,cols:4},{width:1440,height:900,cols:4},{width:768,height:1024,cols:2},{width:390,height:844,cols:1},{width:320,height:568,cols:1},{width:640,height:320,cols:2}];
   for(const size of sizes){
@@ -83,6 +99,7 @@ try {
     await navigate('catalog');await until("document.querySelectorAll('[data-catalog-item]').length===12",'catalog');assert.equal(await evaluate("getComputedStyle(document.querySelector('.sl-catalog-grid')).gridTemplateColumns.split(' ').length"),size.cols);
     await evaluate("document.querySelectorAll('[data-catalog-item] img').forEach(img=>img.loading='eager')");await until("[...document.querySelectorAll('[data-catalog-item] img')].every(img=>img.complete&&img.naturalWidth>0)",'12 images');await noOverflow();await screenshot(`checkout-catalog-${size.width}.png`);
     await navigate('plan');await until("document.activeElement.id==='plan-heading'",'cart focus');
+    assert.equal(await evaluate("!!document.querySelector('#catalog-search')"),false,'cart and catalog have separate screens');
     assert.equal(await evaluate("[...document.querySelectorAll('[data-nav=plan]')].every(e=>e.textContent.includes('Keranjang (3)'))"),true);assert.equal(await evaluate("document.querySelector('[data-cart-totals]').textContent"),'3 jenis barang · 4 unit barang');await noOverflow();await screenshot(`checkout-cart-${size.width}.png`);
     await click('Ajukan Peminjaman');await until("!!document.querySelector('#loan-form')&&!document.querySelector('#loan-phone').matches(':disabled')",'full form after navigation');
     for(const [selector,value] of [['#loan-phone','+628123456789'],['#loan-activityName','Kegiatan Checkout Sintetis'],['#loan-start','2030-12-31T09:30']])assert.equal(await evaluate(`document.querySelector('${selector}').value`),value);
@@ -97,7 +114,7 @@ try {
     const geom=await evaluate("(()=>{const d=document.querySelector('[role=dialog]'),r=d.getBoundingClientRect();return {left:r.left,right:r.right,overflow:d.scrollWidth>d.clientWidth+1};})()");assert.ok(geom.left>=15&&geom.right<=size.width-15);assert.equal(geom.overflow,false);
     await screenshot(`checkout-schedule-dialog-${size.width}.png`);
     await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await until("!document.querySelector('[role=dialog]')",'Escape closes');
-    assert.equal(await evaluate("document.activeElement.textContent"),'Lihat Jadwal Barang');
+    assert.equal(await evaluate("document.activeElement.textContent.trim()"),'Lihat Jadwal Barang');
     await evaluate("document.querySelector('#loan-submit').scrollIntoView({block:'center'})");
     assert.equal(await evaluate("(()=>{const b=document.querySelector('#loan-submit'),r=b.getBoundingClientRect();return b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));})()"),true,'Submit not obscured');
     assert.deepEqual(db.prepare('SELECT * FROM barang ORDER BY id_barang').all(),stockBefore);
@@ -117,7 +134,7 @@ try {
   assert.equal(db.prepare('SELECT COUNT(*) n FROM peminjaman').get().n,1);
   await send('Page.reload');await until("document.querySelector('[aria-label="+'"Informasi tambahan tersimpan"'+"]')?.innerText.includes('Kegiatan Checkout Sintetis')",'GET persists after refresh');
   await navigate('plan');assert.equal(await evaluate("document.querySelectorAll('[data-plan-summary]').length"),0,'Memory cart reset on refresh, saved loan retained');
-  await click('Logout');await until("document.body.innerText.includes('Masuk Sebagai')",'logout');await login('admin','Admin','admin@smartlend.test');
+  await click('Logout');await until("!!document.querySelector('#staff-login-trigger')",'logout selesai dan katalog publik kembali');await click('Masuk Pengelola');await login('admin','Admin','admin@smartlend.test');
   await until("document.querySelectorAll('[data-admin-request]').length===1",'Admin sees same transaction');assert.equal(await evaluate("document.querySelector('[data-admin-stat=total] strong').textContent"),'1');
   await evaluate(`document.querySelector('[data-admin-detail="${id}"]').click()`);await until("document.querySelector('[role=dialog] [aria-label="+'"Informasi tambahan tersimpan"'+"]')?.innerText.includes('Kegiatan Checkout Sintetis')",'Admin details read same data');
   assert.equal(await evaluate("[...document.querySelectorAll('[role=dialog] button')].filter(b=>['Setujui','Tolak'].includes(b.textContent)).every(b=>b.disabled)"),true);

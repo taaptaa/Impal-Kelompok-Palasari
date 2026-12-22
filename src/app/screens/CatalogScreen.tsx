@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Search, Package, ArrowLeft, X } from 'lucide-react';
+import { Search, Package, ArrowLeft, CalendarDays, ChevronRight, Info, ShoppingCart, X } from 'lucide-react';
 import { toast } from 'sonner';
 import type { CatalogItem } from '../api';
 import { ItemCard } from '../components/ItemCard';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '../components/ui/sheet';
 import telkomLogo from 'figma:asset/623803f2801f48df421c6a73b102830c97d7f2c1.png';
 import telkomBg from 'figma:asset/0e86c95630b818072ace687907edb996034e5029.png';
 import { CartSummary } from '../components/CartSummary';
@@ -31,10 +32,13 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
   const setSearchQuery = onSearchChange ?? setLocalSearch;
   const [selectedItem, setSelectedItem] = useState<CatalogItem | null>(null);
   const [selectedKind, setSelectedKind] = useState('all');
+  const [cartOpen, setCartOpen] = useState(false);
   const detailTrigger = useRef<HTMLButtonElement | null>(null);
+  const addTrigger = useRef<HTMLButtonElement | null>(null);
   const [quantityDrafts, setQuantityDrafts] = useState<Record<number, string>>({});
   const [quantityErrors, setQuantityErrors] = useState<Record<number, string>>({});
   const [planMessage, setPlanMessage] = useState('');
+  const [addFeedback, setAddFeedback] = useState({ itemId: 0, sequence: 0 });
 
   useEffect(() => {
     if (focusPlan && !loading) {
@@ -57,6 +61,7 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
     }
     const updated = !!plan[item.id_barang];
     onPlanChange(item.id_barang, quantity);
+    setAddFeedback(previous => ({ itemId: item.id_barang, sequence: previous.sequence + 1 }));
     setQuantityErrors(previous => ({ ...previous, [item.id_barang]: '' }));
     const message = `${item.nama_barang}: ${quantity} ${item.satuan} ${updated ? 'diperbarui dalam' : 'ditambahkan ke'} keranjang. Belum dipesan dan stok tidak berubah.`;
     setPlanMessage(message);
@@ -64,6 +69,7 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
   };
   const changeCartQuantity = (id:number,quantity:number) => {
     onPlanChange(id,quantity);
+    if (quantity === 0 && cartCount === 1) setCartOpen(false);
     setQuantityDrafts(previous => { const next={...previous};delete next[id];return next; });
     setQuantityErrors(previous=>({...previous,[id]:''}));
   };
@@ -74,185 +80,195 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
     (selectedKind === 'all' || item.jenis === selectedKind)
   );
   const kinds = Array.from(new Set(items.map(item => item.jenis))).sort();
+  const cartCount = items.filter(item => plan[item.id_barang] > 0).length;
   const cart=<CartSummary items={items} plan={plan} onChange={changeCartQuantity} disabled={loading||!!error}
-    onBrowse={onBrowse??(()=>document.getElementById('catalog-search')?.focus())}
-    onApply={onApply?()=>{toast.dismiss('catalog-plan');onApply();}:undefined} />;
+    inSheet={!focusPlan}
+    onBrowse={focusPlan ? onBrowse??(()=>document.getElementById('catalog-search')?.focus()) : ()=>setCartOpen(false)}
+    applyLabel={accessMode === 'public' ? 'Isi Form Peminjaman' : undefined}
+    onApply={onApply?()=>{setCartOpen(false);toast.dismiss('catalog-plan');onApply();}:undefined} />;
 
   return (
-    <div className="min-h-screen w-full flex flex-col" style={{ backgroundColor: '#F8FAFC' }}>
-      {/* Header with Background Image */}
-      <div className="pt-6 pb-6 relative overflow-hidden">
-        {/* Background Image */}
-        <div 
-          className="absolute inset-0 bg-cover bg-center"
-          style={{ 
-            backgroundImage: `url(${telkomBg})`,
-            backgroundPosition: 'center center'
-          }}
-        />
-        {/* Color Overlay - Telkom Maroon */}
-        <div 
-          className="absolute inset-0"
-          style={{ 
-            background: 'linear-gradient(135deg, rgba(190, 30, 45, 0.85) 0%, rgba(139, 22, 33, 0.90) 100%)'
-          }}
-        />
-        
-        {/* Content */}
-        <div className="relative z-10 sl-shell" data-catalog-header>
-          {/* Existing wiring offers onApply only for Mahasiswa. Keep internal
-              dashboard/public return paths without editing shared navigation. */}
-          {(accessMode === 'public' || !onApply) && <button
-            onClick={onBack}
-            className="flex items-center gap-2 mb-4 text-white hover:opacity-80 transition-opacity"
-          >
-            <ArrowLeft className="w-5 h-5" strokeWidth={2} />
-            <span className="font-semibold text-sm">{accessMode === 'public' ? 'Kembali ke pemilihan role' : 'Kembali'}</span>
-          </button>}
-
-          <div className="flex items-center gap-4">
-            <div className="max-w-[80px]">
-              <img 
-                src={telkomLogo} 
-                alt="Telkom University" 
-                className="w-full h-auto"
-              />
-            </div>
-            <div className="flex-1">
-              <h1 className="text-xl font-bold mb-1" style={{ color: '#FFFFFF' }}>
-                {focusPlan?'Keranjang Peminjaman':'Daftar Barang Inventaris'}
-              </h1>
-              <p className="text-xs text-white" style={{ opacity: 0.9 }}>
-                Katalog inventaris dari database SmartLend
-              </p>
-            </div>
+    <div className="sl-catalog-page">
+      <div className="sl-shell sl-catalog-intro">
+        <header className="sl-inventory-hero" data-catalog-header>
+          <img src={telkomBg} className="sl-hero-campus" alt="" fetchPriority="high" />
+          <div className="sl-inventory-hero-copy">
+            <img src={telkomLogo} className="sl-hero-logo" alt="Telkom University" />
+            {(focusPlan || (accessMode !== 'public' && !onApply)) && <button type="button" onClick={onBack} className="sl-hero-back">
+              <ArrowLeft size={17} aria-hidden="true" />
+              {focusPlan ? 'Kembali ke Katalog' : 'Kembali'}
+            </button>}
+            <h1>{focusPlan ? 'Keranjang' : 'Inventaris kampus'}</h1>
+            <p>{focusPlan ? 'Periksa barang dan jumlah yang kamu pilih.' : 'Temukan perlengkapan untuk kegiatanmu dan lihat jadwal peminjaman.'}</p>
+            {onSchedule && !focusPlan && <button type="button" onClick={onSchedule} className="sl-hero-action">
+              <CalendarDays size={18} aria-hidden="true" />
+              Jadwal Peminjaman
+            </button>}
           </div>
-        </div>
+        </header>
       </div>
 
-      {/* Content */}
-      <div className="flex-1 py-6">
-        <div className="sl-shell space-y-5" data-catalog-content>
-          {focusPlan&&cart}
-          <p role="note" className="mb-6 bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-950">
-            {accessMode === 'public' && 'Katalog publik tanpa login. '}
-            Stok total bukan stok tersedia. Keranjang disimpan sementara di tab ini; belum dikirim, belum memesan barang, dan tidak mengubah stok.
-            {' '}Ketersediaan belum diverifikasi: jumlah yang dapat dipinjam perlu pemeriksaan jadwal, pemakaian, dan kondisi barang oleh petugas.
-          </p>
-          {onSchedule && <button type="button" onClick={onSchedule} className="mb-5 px-5 py-3 bg-white border border-slate-200 rounded-xl font-semibold text-[#9A1823] focus-visible:outline-2">Jadwal Peminjaman</button>}
-          {/* Search Bar */}
-          <div className="sl-catalog-search bg-white rounded-2xl p-4 sm:p-6 shadow-sm mb-6">
-            <div className="relative">
-              <Search
-                className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5"
-                style={{ color: '#94A3B8' }}
-                strokeWidth={1.5}
-              />
-              <label htmlFor="catalog-search" className="sr-only">Cari barang</label>
-              <input
-                id="catalog-search"
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari barang berdasarkan nama, kode, atau jenis..."
-                className="w-full pl-12 pr-12 py-4 border-2 border-gray-200 rounded-xl focus:outline-none transition-colors text-base"
-                style={{ fontSize: '16px' }}
-                onFocus={(e) => (e.target.style.borderColor = '#BE1E2D')}
-                onBlur={(e) => (e.target.style.borderColor = '#E2E8F0')}
-              />
-              {searchQuery && (
-                <button
-                  aria-label="Hapus kata pencarian"
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 hover:opacity-70 transition-opacity"
-                >
-                  <X className="w-5 h-5" style={{ color: '#94A3B8' }} strokeWidth={1.5} />
-                </button>
-              )}
-            </div>
-
-            {/* Search Results Count */}
-            <div>
-              <label htmlFor="catalog-kind" className="block text-sm font-semibold text-slate-700 mb-2">Filter jenis</label>
-              <select id="catalog-kind" value={selectedKind} onChange={event => setSelectedKind(event.target.value)} className="w-full max-w-full px-4 py-3 border-2 border-slate-200 rounded-xl focus-visible:outline-2 focus-visible:outline-[#BE1E2D]">
-                <option value="all">Semua jenis</option>{kinds.map(kind => <option key={kind} value={kind}>{kind === 'portabel' ? 'Portabel' : 'Tetap'}</option>)}
-              </select>
-            </div>
-            <div className="sl-catalog-result flex flex-wrap gap-2 items-center justify-between">
-              <p className="text-sm" style={{ color: '#64748B' }}>
-                {filteredItems.length === items.length 
-                  ? `Menampilkan ${filteredItems.length} barang` 
-                  : `Ditemukan ${filteredItems.length} dari ${items.length} barang`}
-              </p>
-              {(searchQuery || selectedKind !== 'all') && (
-                <button
-                  onClick={() => { setSearchQuery(''); setSelectedKind('all'); }}
-                  className="text-xs font-semibold hover:opacity-70 transition-opacity"
-                  style={{ color: '#BE1E2D' }}
-                >
-                  Reset Pencarian
-                </button>
-              )}
-            </div>
+      {focusPlan ? <div className="sl-shell sl-catalog-content">
+        {cart}
+        {!onApply && <p className="text-sm text-slate-600">Pengiriman pengajuan memerlukan sesi mahasiswa.</p>}
+      </div> : <section className="sl-shell sl-catalog-content" data-catalog-content aria-label="Katalog barang">
+        <div className="sl-catalog-heading">
+          <h2>Katalog Barang</h2>
+          <p role="note"><Info size={16} aria-hidden="true" /> Ketersediaan barang belum diverifikasi.</p>
+        </div>
+        <div className="sl-catalog-search sl-catalog-toolbar">
+          <div className="relative">
+            <Search
+              className="sl-catalog-search-icon" aria-hidden="true"
+              strokeWidth={1.5}
+            />
+            <label htmlFor="catalog-search" className="sr-only">Cari barang</label>
+            <input
+              id="catalog-search"
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Cari nama atau kode barang"
+              className="sl-catalog-search-input"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                aria-label="Hapus kata pencarian"
+                onClick={() => setSearchQuery('')}
+                className="sl-clear-search"
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            )}
           </div>
 
-          {/* Kartu Figma existing diadaptasi ke kontrak katalog API */}
-          {loading ? <p role="status" className="bg-white rounded-2xl p-8">Memuat katalog...</p> : error ?
-            <p role="alert" className="bg-red-50 text-red-800 rounded-2xl p-8">Katalog gagal dimuat: {error}</p> : filteredItems.length === 0 ? (
-            <div className="bg-white rounded-2xl p-12 shadow-sm text-center">
-              <Package className="w-16 h-16 mx-auto mb-4" style={{ color: '#CBD5E1' }} strokeWidth={1.5} />
-              <h3 className="text-lg font-bold mb-2" style={{ color: '#0F172A' }}>
-                {items.length === 0 ? 'Belum Ada Data Barang' : 'Tidak Ada Barang Ditemukan'}
-              </h3>
-              <p className="text-sm mb-4" style={{ color: '#64748B' }}>
-                {items.length === 0 ? 'Database ini belum memiliki data barang.' : 'Coba gunakan kata kunci yang berbeda.'}
-              </p>
-              {(searchQuery || selectedKind !== 'all') && <button
+          <div>
+            <label htmlFor="catalog-kind" className="sr-only">Filter jenis</label>
+            <select id="catalog-kind" value={selectedKind} onChange={event => setSelectedKind(event.target.value)} className="sl-catalog-kind">
+              <option value="all">Semua jenis</option>{kinds.map(kind => <option key={kind} value={kind}>{kind === 'portabel' ? 'Portabel' : 'Tetap'}</option>)}
+            </select>
+          </div>
+          <div className="sl-catalog-result sl-catalog-count">
+            <p className="text-sm" style={{ color: '#64748B' }}>
+              {filteredItems.length === items.length
+                ? `Menampilkan ${filteredItems.length} barang`
+                : `Ditemukan ${filteredItems.length} dari ${items.length} barang`}
+            </p>
+            {(searchQuery || selectedKind !== 'all') && (
+              <button
                 onClick={() => { setSearchQuery(''); setSelectedKind('all'); }}
-                className="px-6 py-2 rounded-lg font-semibold text-white transition-opacity hover:opacity-90"
-                style={{ backgroundColor: '#BE1E2D' }}
+                className="text-xs font-semibold hover:opacity-70 transition-opacity"
+                style={{ color: '#BE1E2D' }}
               >
                 Reset Pencarian
-              </button>}
-            </div>
-          ) : (
-            <div className="sl-catalog-grid">
-                    {filteredItems.map(item => (
-                        <ItemCard key={item.id_barang} mode="catalog" item={item}>
-                          <div>
-                            <label htmlFor={`plan-${item.id_barang}`} className="block text-xs font-semibold text-slate-600 mb-2">Jumlah {item.nama_barang}</label>
-                            <input id={`plan-${item.id_barang}`} type="number" min="1" max={item.stok_total} step="1"
-                              value={quantityDrafts[item.id_barang] ?? plan[item.id_barang] ?? 1} disabled={item.stok_total === 0}
-                              aria-invalid={!!quantityErrors[item.id_barang]} aria-describedby={quantityErrors[item.id_barang] ? `plan-error-${item.id_barang}` : undefined}
-                              onChange={event => editQuantity(item.id_barang, event.target.value)}
-                              className="w-24 border-2 border-slate-200 rounded-lg px-3 py-3 focus-visible:outline-2 focus-visible:outline-[#BE1E2D]" />
-                            {quantityErrors[item.id_barang] && <p id={`plan-error-${item.id_barang}`} role="alert" className="mt-2 text-xs text-red-700">{quantityErrors[item.id_barang]}</p>}
-                          </div>
-                            <div className="flex flex-col gap-2">
-                            <button type="button" onClick={() => saveToPlan(item)} disabled={item.stok_total === 0}
-                              data-plan-add={item.id_barang} aria-label={`Tambah ke Keranjang ${item.nama_barang}`}
-                              className="px-4 py-3 rounded-xl text-sm font-semibold text-white bg-[#BE1E2D] hover:opacity-90 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#BE1E2D]">
-                              Tambah ke Keranjang
-                            </button>
-                            <button
-                              onClick={event => { toast.dismiss('catalog-plan'); detailTrigger.current = event.currentTarget; setSelectedItem(item); }}
-                              aria-label={`Detail ${item.nama_barang}`}
-                              data-item-detail={item.id_barang}
-                              className="px-4 py-3 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-[#BE1E2D]"
-                            >
-                              Detail
-                            </button>
-                            </div>
-                        </ItemCard>
-                    ))}
-            </div>
-          )}
-          <p role="status" aria-live="polite" className="text-sm text-[#9A1823]">{planMessage}</p>
-          <p className="text-xs text-slate-600">Barang yang sama ditambahkan lagi mengganti jumlah pilihan sebelumnya, bukan menambah jenis baru.</p>
-          {!focusPlan&&cart}
-          {!onApply&&<p className="text-sm text-slate-600">Pengajuan hanya dapat dikirim melalui akun Mahasiswa yang sudah login.</p>}
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+
+        {loading ? <p role="status" className="bg-white rounded-2xl p-8">Memuat katalog...</p> : error ?
+          <p role="alert" className="bg-red-50 text-red-800 rounded-2xl p-8">Katalog gagal dimuat: {error}</p> : filteredItems.length === 0 ? (
+          <div className="bg-white rounded-2xl p-12 shadow-sm text-center">
+            <Package className="w-16 h-16 mx-auto mb-4" style={{ color: '#CBD5E1' }} strokeWidth={1.5} />
+            <h3 className="text-lg font-bold mb-2" style={{ color: '#0F172A' }}>
+              {items.length === 0 ? 'Belum Ada Data Barang' : 'Tidak Ada Barang Ditemukan'}
+            </h3>
+            <p className="text-sm mb-4" style={{ color: '#64748B' }}>
+              {items.length === 0 ? 'Database ini belum memiliki data barang.' : 'Coba gunakan kata kunci yang berbeda.'}
+            </p>
+            {(searchQuery || selectedKind !== 'all') && <button
+              onClick={() => { setSearchQuery(''); setSelectedKind('all'); }}
+              className="px-6 py-2 rounded-lg font-semibold text-white transition-opacity hover:opacity-90"
+              style={{ backgroundColor: '#BE1E2D' }}
+            >
+              Reset Pencarian
+            </button>}
+          </div>
+        ) : (
+          <div className="sl-catalog-grid">
+            {filteredItems.map(item => (
+              <ItemCard key={item.id_barang} mode="catalog" item={item}>
+                <div className="sl-item-actions">
+                  <div>
+                    <label htmlFor={`plan-${item.id_barang}`} className="sr-only">Jumlah {item.nama_barang}</label>
+                    <input
+                      id={`plan-${item.id_barang}`}
+                      type="number" min="1" max={item.stok_total} step="1"
+                      value={quantityDrafts[item.id_barang] ?? plan[item.id_barang] ?? 1}
+                      disabled={item.stok_total === 0}
+                      aria-invalid={!!quantityErrors[item.id_barang]}
+                      aria-describedby={quantityErrors[item.id_barang] ? `plan-error-${item.id_barang}` : undefined}
+                      onChange={event => editQuantity(item.id_barang, event.target.value)}
+                      className="sl-item-quantity"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={event => {
+                      addTrigger.current = event.currentTarget;
+                      saveToPlan(item);
+                    }}
+                    disabled={item.stok_total === 0}
+                    data-plan-add={item.id_barang}
+                    aria-label={`Tambah ke Keranjang ${item.nama_barang}`}
+                    className="sl-item-add"
+                  >
+                    <ShoppingCart
+                      key={addFeedback.itemId === item.id_barang ? addFeedback.sequence : 0}
+                      className={addFeedback.itemId === item.id_barang ? 'sl-item-add-confirmed' : undefined}
+                      size={16}
+                      aria-hidden="true"
+                    /> Tambah
+                  </button>
+                </div>
+                {quantityErrors[item.id_barang] && (
+                  <p id={`plan-error-${item.id_barang}`} role="alert" className="text-xs text-red-700">{quantityErrors[item.id_barang]}</p>
+                )}
+                <button
+                  type="button"
+                  onClick={event => {
+                    toast.dismiss('catalog-plan');
+                    detailTrigger.current = event.currentTarget;
+                    setSelectedItem(item);
+                  }}
+                  aria-label={`Detail ${item.nama_barang}`}
+                  data-item-detail={item.id_barang}
+                  className="sl-item-detail"
+                >
+                  Detail <ChevronRight size={16} aria-hidden="true" />
+                </button>
+              </ItemCard>
+            ))}
+          </div>
+        )}
+        <p role="status" aria-live="polite" className="sr-only">{planMessage}</p>
+      </section>}
+
+      {!focusPlan && (cartCount > 0 || cartOpen) && <Sheet open={cartOpen} onOpenChange={open => {
+        if (open) toast.dismiss('catalog-plan');
+        setCartOpen(open);
+      }}>
+        <SheetTrigger type="button" className="sl-cart-launcher" data-cart-launcher>
+          <ShoppingCart size={19} aria-hidden="true" />
+          Lihat Keranjang <span>({cartCount})</span>
+        </SheetTrigger>
+        <SheetContent className="sl-cart-sheet" onOpenAutoFocus={event => {
+          event.preventDefault();
+          document.querySelector<HTMLElement>('.sl-cart-sheet [data-slot="sheet-title"]')?.focus({ preventScroll: true });
+        }} onCloseAutoFocus={event => {
+          if (cartCount > 0) return;
+          event.preventDefault();
+          const target = addTrigger.current?.isConnected ? addTrigger.current : document.getElementById('catalog-search');
+          target?.focus({ preventScroll: true });
+        }}>
+          <SheetHeader className="sl-cart-sheet-header">
+            <SheetTitle tabIndex={-1}>Ringkasan Keranjang</SheetTitle>
+            <SheetDescription>Periksa pilihanmu sebelum mengisi formulir. Ketersediaan perlu dikonfirmasi.</SheetDescription>
+          </SheetHeader>
+          {cart}
+        </SheetContent>
+      </Sheet>}
 
       {/* Detail read-only menggunakan data katalog asli */}
       <Dialog open={selectedItem !== null} onOpenChange={open => { if (!open) setSelectedItem(null); }}>
@@ -282,15 +298,6 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
         </DialogContent>
       </Dialog>
 
-      {/* Footer */}
-      <div className="px-12 py-4 text-center">
-        <p className="text-xs" style={{ color: '#94A3B8' }}>
-          © 2024 Telkom University
-        </p>
-        <p className="text-xs mt-1" style={{ color: '#94A3B8' }}>
-          SmartLend v1.0.0 - Telkom University Edition
-        </p>
-      </div>
     </div>
   );
 }

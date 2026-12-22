@@ -1,0 +1,166 @@
+import { useRef, useState, type FormEvent } from 'react';
+import { createDemoRoomRental, loanDocumentType, type DemoRoomRentalInput, type LoanDocuments, type SavedLoan } from '../api';
+import type { RoomRequestMode, VenueId } from '../data/campus-venues';
+import { jakartaToUtc, REASON_MAX } from '../loan-validation.mjs';
+import { ACKNOWLEDGEMENT_VERSION, FORM_LIMITS, ROOM_ACKNOWLEDGEMENT_TEXT } from '../loan-form-validation.mjs';
+import { campusTime } from './LoanSummary';
+import { LoanPeriodPicker } from './loans/LoanPeriodPicker';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
+
+export function RoomRentalDemo({ venue, label, mode, available }: {
+  venue: VenueId; label: string; mode: RoomRequestMode; available: boolean | null;
+}) {
+  const [open, setOpen] = useState(false);
+  const [message, setMessage] = useState('');
+  const [pending, setPending] = useState(false);
+  const [receipt, setReceipt] = useState<SavedLoan | null>(null);
+  const [start, setStart] = useState('');
+  const [end, setEnd] = useState('');
+  const inFlight = useRef(false);
+  const attempt = useRef<{ payload: string; key: string; files?: LoanDocuments } | null>(null);
+  const student = mode === 'student';
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (inFlight.current || !available) return;
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const value = (field: string) => String(values.get(field) ?? '').trim();
+    const input: DemoRoomRentalInput = {
+      venue,
+      ...(venue === 'tult' ? { roomCode: value('roomCode') } : {}),
+      mode,
+      participants: Number(value('participants')),
+      borrower: { name: value('name'), email: value('email') },
+      startsAt: jakartaToUtc(value('check-in')),
+      endsAt: jakartaToUtc(value('check-out')),
+      reason: value('reason'),
+      details: {
+        phone: value('phone'),
+        borrowerIdentifier: value('borrowerIdentifier'),
+        unit: value('unit'),
+        activityName: value('activityName'),
+        activityLocation: label,
+        activityDescription: value('activityDescription'),
+        acknowledgement: { version: ACKNOWLEDGEMENT_VERSION, accepted: values.has('acknowledgement') },
+      },
+    };
+    if (!input.startsAt || !input.endsAt || input.endsAt <= input.startsAt) {
+      setMessage('Waktu selesai harus setelah waktu mulai.');
+      return;
+    }
+    if (Date.parse(input.startsAt) < Date.now()) {
+      setMessage('Waktu mulai harus di masa mendatang.');
+      return;
+    }
+    const file = (field: string) => (form.elements.namedItem(field) as HTMLInputElement | null)?.files?.[0];
+    const files = student ? { identity: file('identity'), proposal: file('proposal') } : undefined;
+    if (student && (!files?.identity || !['image/jpeg', 'image/png', 'image/webp'].includes(loanDocumentType(files.identity)) || files.identity.size > 10 * 1024 ** 2)) {
+      setMessage('Unggah foto KTM dalam format JPG, PNG, atau WEBP, maksimal 10 MB.');
+      return;
+    }
+    if (files?.proposal && (loanDocumentType(files.proposal) !== 'application/pdf' || files.proposal.size > 10 * 1024 ** 2)) {
+      setMessage('Proposal harus berupa PDF, maksimal 10 MB.');
+      return;
+    }
+    const payload = JSON.stringify(input);
+    if (attempt.current?.payload !== payload || attempt.current.files?.identity !== files?.identity || attempt.current.files?.proposal !== files?.proposal) {
+      attempt.current = { payload, key: crypto.randomUUID(), files };
+    }
+    inFlight.current = true;
+    setMessage('');
+    setPending(true);
+    try {
+      const documents = files?.identity ? { identity: files.identity, ...(files.proposal ? { proposal: files.proposal } : {}) } : undefined;
+      setReceipt(await createDemoRoomRental(input, attempt.current.key, documents));
+      attempt.current = null;
+    } catch (error) {
+      const detail = error instanceof Error && 'fields' in error ? Object.values(error.fields as Record<string,string>)[0] : '';
+      setMessage(detail || (error instanceof Error ? error.message : 'Pengajuan ruang gagal dikirim. Silakan coba lagi.'));
+    } finally {
+      inFlight.current = false;
+      setPending(false);
+    }
+  }
+
+  return <Dialog open={open} onOpenChange={next => {
+    if (inFlight.current) return;
+    setOpen(next);
+    if (!next) {
+      setMessage('');
+      setReceipt(null);
+      setStart('');
+      setEnd('');
+    }
+  }}>
+    <DialogTrigger className="sl-campus-demo-button">{student ? `Ajukan pinjam ${label}` : `Ajukan sewa ${label}`}</DialogTrigger>
+    <DialogContent className="sl-campus-demo-dialog">
+      <DialogHeader className="pr-8">
+        <DialogTitle>{student ? 'Peminjaman Mahasiswa' : 'Sewa Umum'} · {label}</DialogTitle>
+        <DialogDescription>{student
+          ? 'Lengkapi informasi peminjam, jadwal kegiatan, dan unggahan kartu tanda mahasiswa. Pengelola akan meninjau kelengkapan pengajuan dan mengonfirmasi ketersediaan ruang.'
+          : 'Lengkapi kontak penanggung jawab, informasi kegiatan, dan jadwal penggunaan. Pengelola akan meninjau permohonan serta mengonfirmasi ketersediaan ruang dan tarif sewa.'}</DialogDescription>
+      </DialogHeader>
+      {receipt ? <div role="status" className="sl-campus-demo-success">
+        <p><strong>{receipt.number}</strong> · Menunggu Persetujuan</p>
+        <p>{label} · {campusTime(receipt.startsAt)} → {campusTime(receipt.endsAt)}</p>
+        <p>Simpan nomor pengajuan. Pengelola menggunakan nomor WhatsApp yang Anda isi untuk menyampaikan keputusan.</p>
+        {!student && <p>Tarif dan petunjuk pembayaran dikonfirmasi oleh pengelola setelah pengajuan disetujui.</p>}
+      </div> : <form className="sl-campus-demo-form" onSubmit={submit} onChange={() => setMessage('')}>
+        <fieldset disabled={pending} className="sl-campus-demo-fields">
+          {student && venue === 'tult' && <section className="sl-campus-demo-section" aria-labelledby="tult-rooms"><h3 id="tult-rooms" className="font-bold">Pilih kelas TULT</h3><label>Kelas yang diajukan<select name="roomCode" required defaultValue=""><option value="" disabled>Pilih kelas lantai 6</option><option value="TULT-06-07">TULT-06-07 · Lantai 6</option><option value="TULT-06-09">TULT-06-09 · Lantai 6</option><option value="TULT-06-10">TULT-06-10 · Lantai 6</option></select></label><p className="text-xs text-slate-600">Tiga kelas ini merupakan data prototipe. Jadwal kuliah dan izin penggunaan dikonfirmasi pengelola.</p></section>}
+          <section className="sl-campus-demo-section" aria-labelledby="room-borrower">
+            <h3 id="room-borrower" className="font-bold">Informasi peminjam</h3>
+            <div className="sl-campus-demo-grid">
+              <label>Nama penanggung jawab<input name="name" maxLength={100} autoComplete="name" required /></label>
+              <label>Email<input type="email" name="email" maxLength={100} autoComplete="email" required /></label>
+              <label>Nomor telepon / WhatsApp<input type="tel" name="phone" pattern="[+]?[0-9]{8,15}" maxLength={16} autoComplete="tel" placeholder="08… atau +62…" required /></label>
+              {student && <label>NIM mahasiswa<input name="borrowerIdentifier" maxLength={FORM_LIMITS.borrowerIdentifier} required /></label>}
+              <label>Program studi / unit (opsional)<input name="unit" maxLength={FORM_LIMITS.unit} /></label>
+            </div>
+          </section>
+          {student && <section className="sl-campus-demo-section border-t pt-3" aria-labelledby="room-documents">
+            <h3 id="room-documents" className="font-bold">Upload Dokumen</h3>
+            <div className="sl-campus-demo-grid">
+              <label>Proposal kegiatan (opsional)<input type="file" name="proposal" accept=".pdf,application/pdf" /><small>PDF, maksimal 10 MB.</small></label>
+              <label>Foto KTM<input type="file" name="identity" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" required /><small>JPG, PNG, atau WEBP, maksimal 10 MB.</small></label>
+            </div>
+          </section>}
+          <section className="sl-campus-demo-section border-t pt-3" aria-labelledby="room-activity">
+            <h3 id="room-activity" className="font-bold">Informasi kegiatan</h3>
+            <div className="sl-campus-demo-grid">
+              <label>Nama kegiatan<input name="activityName" maxLength={FORM_LIMITS.activityName} required /></label>
+              <label>Jumlah peserta<input type="number" name="participants" min="1" required /></label>
+            </div>
+            <label>Deskripsi kegiatan<textarea name="activityDescription" maxLength={FORM_LIMITS.activityDescription} rows={3} required /></label>
+            <label>Keperluan<textarea name="reason" maxLength={REASON_MAX} rows={2} required /></label>
+          </section>
+          <section className="sl-campus-demo-section border-t pt-3" aria-labelledby="room-period">
+            <h3 id="room-period" className="font-bold">Jadwal penggunaan ruangan</h3>
+            <details>
+              <summary className="cursor-pointer text-sm font-semibold">Pilih tanggal dari kalender</summary>
+              <LoanPeriodPicker start={start} end={end} disabled={pending} resource="room"
+                onChange={(nextStart, nextEnd) => { setStart(nextStart); setEnd(nextEnd); setMessage(''); }} />
+            </details>
+            <div className="sl-campus-demo-grid">
+              <label>Tanggal dan waktu mulai (WIB)<input type="datetime-local" name="check-in" value={start} onChange={event => setStart(event.target.value)} required /></label>
+              <label>Tanggal dan waktu selesai (WIB)<input type="datetime-local" name="check-out" value={end} onChange={event => setEnd(event.target.value)} required /></label>
+            </div>
+          </section>
+          {!student && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm"><strong>Informasi tarif:</strong> Tarif sewa {label} dikonfirmasi pengelola setelah pengajuan ditinjau. Pengajuan ini belum merupakan tagihan atau pemesanan yang disetujui.</p>}
+          <label className="sl-campus-demo-ack rounded-lg border border-rose-200 bg-rose-50 p-3">
+            <input type="checkbox" name="acknowledgement" required />
+            {ROOM_ACKNOWLEDGEMENT_TEXT}
+          </label>
+          {available !== true && <p role="status">{available === null
+            ? 'Memeriksa layanan pengajuan ruangan…'
+            : 'Layanan pengajuan ruangan sedang tidak tersedia. Silakan coba kembali atau hubungi pengelola gedung.'}</p>}
+          <button type="submit" className="sl-campus-demo-button" disabled={!available}>
+            {pending ? 'Mengirim…' : student ? 'Kirim pengajuan peminjaman' : 'Kirim pengajuan sewa'}
+          </button>
+        </fieldset>
+        {message && <p role="alert">{message}</p>}
+      </form>}
+    </DialogContent>
+  </Dialog>;
+}

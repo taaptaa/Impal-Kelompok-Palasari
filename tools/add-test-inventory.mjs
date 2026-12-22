@@ -18,7 +18,7 @@ export const additionalInventory = Object.freeze([
   ['UJI-HDX-01', 'Extension HDMI (Uji)', 5],
 ].map(([kode_barang, nama_barang, stok_total]) => Object.freeze({ kode_barang, nama_barang, jenis: 'portabel', satuan: 'unit', stok_total })));
 
-const originalInventory = [
+export const originalInventory = [
   ['UJI-PRJ-01', 'Proyektor (Uji)', 3],
   ['UJI-HDM-01', 'Kabel HDMI (Uji)', 5],
   ['UJI-SPK-01', 'Speaker Portable (Uji)', 2],

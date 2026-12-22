@@ -1,0 +1,218 @@
+erDiagram
+    PEMINJAMAN ||--|| SNAPSHOT_PEMOHON : memiliki
+    PEMINJAMAN ||--|| CONSENT : mencatat
+    PEMINJAMAN ||--o{ DOKUMEN : memiliki
+    PEMINJAMAN ||--o{ DETAIL_BARANG : meminta
+    PEMINJAMAN ||--o| DETAIL_RUANGAN : meminta
+    BARANG ||--o{ UNIT_BARANG : memiliki
+    BARANG ||--o{ DETAIL_BARANG : dipilih
+    RUANGAN ||--o{ DETAIL_RUANGAN : dipilih
+    RUANGAN ||--o{ FASILITAS_RUANGAN : memiliki
+    RUANGAN ||--o{ BLOKIR_RUANGAN : diblokir
+    PEMINJAMAN ||--o| KEPUTUSAN : diputuskan
+    AKUN_INTERNAL ||--o{ KEPUTUSAN : admin_memutuskan
+    DETAIL_BARANG ||--o| ALOKASI_BARANG : dialokasikan
+    DETAIL_RUANGAN ||--o| RESERVASI_RUANGAN : direservasi
+    PEMINJAMAN ||--o{ EVENT_BARANG : mencatat
+    AKUN_INTERNAL ||--o{ EVENT_BARANG : petugas_mencatat
+    EVENT_BARANG ||--|{ RINCIAN_EVENT_BARANG : berisi
+    DETAIL_BARANG ||--o{ RINCIAN_EVENT_BARANG : dicatat
+    UNIT_BARANG |o--o{ RINCIAN_EVENT_BARANG : unit_jika_dikenal
+    DETAIL_RUANGAN ||--o{ EVENT_RUANGAN : dicatat
+    AKUN_INTERNAL ||--o{ EVENT_RUANGAN : petugas_mencatat
+    EVENT_RUANGAN ||--o{ ITEM_INSPEKSI_RUANGAN : berisi
+    FASILITAS_RUANGAN |o--o{ ITEM_INSPEKSI_RUANGAN : fasilitas_jika_relevan
+    PEMINJAMAN ||--o{ INSIDEN : memiliki
+    DETAIL_BARANG |o--o{ INSIDEN : terkait_barang
+    DETAIL_RUANGAN |o--o{ INSIDEN : terkait_ruang
+    INSIDEN ||--o{ TINDAK_LANJUT_INSIDEN : ditindaklanjuti
+    AKUN_INTERNAL ||--o{ TINDAK_LANJUT_INSIDEN : mencatat
+    PEMINJAMAN |o--o{ AUDIT_EVENT : diaudit
+    AKUN_INTERNAL |o--o{ AUDIT_EVENT : aktor
+    PEMINJAMAN ||--o{ AKSES_STATUS : melindungi
+    PEMINJAMAN |o--o{ REQUEST_IDEMPOTENSI : hasil_terikat
+    PEMINJAMAN ||--o{ NOTIFIKASI_WHATSAPP : memicu
+    AKUN_INTERNAL |o--o{ NOTIFIKASI_WHATSAPP : admin_konfirmasi
+    AKUN_INTERNAL {
+        int id_akun PK
+        string role
+        boolean aktif
+    }
+    PEMINJAMAN {
+        int id_peminjaman PK
+        string referensi UK
+        int kegiatan_mulai_ms
+        int kegiatan_akhir_ms
+        int dibuat_ms
+        string kesiapan_dokumen
+        string status_induk
+        int versi
+    }
+    SNAPSHOT_PEMOHON {
+        int id_peminjaman PK, FK
+        string kategori
+        string subjenis
+        string nama
+        string whatsapp_internasional
+        string email
+        string provenance
+    }
+    CONSENT {
+        int id_peminjaman PK, FK
+        string versi_syarat
+        string versi_notice
+        int setuju_ms
+    }
+    DOKUMEN {
+        int id_dokumen PK
+        int id_peminjaman FK
+        string jenis
+        string kunci_objek_privat
+        string mime
+        int ukuran_byte
+        string checksum
+        string status
+    }
+    BARANG {
+        int id_barang PK
+        int stok_total
+        string kondisi_umum
+    }
+    UNIT_BARANG {
+        int id_unit PK
+        int id_barang FK
+        string kode_unit UK
+        string kondisi_aktual
+    }
+    RUANGAN {
+        int id_ruang PK
+        int kapasitas
+        string kondisi_umum
+        string status_operasional
+    }
+    FASILITAS_RUANGAN {
+        int id_fasilitas PK
+        int id_ruang FK
+        string nama
+        int jumlah
+    }
+    BLOKIR_RUANGAN {
+        int id_blokir PK
+        int id_ruang FK
+        int mulai_ms
+        int akhir_ms
+        string alasan
+    }
+    DETAIL_BARANG {
+        int id_peminjaman PK, FK
+        int id_barang PK, FK
+        int jumlah
+        int mulai_ms
+        int tenggat_ms
+    }
+    DETAIL_RUANGAN {
+        int id_peminjaman PK, FK
+        int id_ruang FK
+        int jumlah_peserta
+        int mulai_ms
+        int akhir_ms
+    }
+    KEPUTUSAN {
+        int id_peminjaman PK, FK
+        int id_admin FK
+        string pilihan
+        string alasan_penolakan
+        int waktu_ms
+    }
+    ALOKASI_BARANG {
+        int id_peminjaman PK, FK
+        int id_barang PK, FK
+        int jumlah
+        int mulai_ms
+        int akhir_ms
+        int versi
+    }
+    RESERVASI_RUANGAN {
+        int id_peminjaman PK, FK
+        int mulai_ms
+        int akhir_ms
+        int versi
+    }
+    EVENT_BARANG {
+        int id_event PK
+        int id_peminjaman FK
+        int id_petugas FK
+        string tipe
+        int aktual_ms
+        string event_key
+    }
+    RINCIAN_EVENT_BARANG {
+        int id_rincian PK
+        int id_event FK
+        int id_peminjaman FK
+        int id_barang FK
+        int id_unit FK
+        int jumlah
+        string hasil_kondisi
+    }
+    EVENT_RUANGAN {
+        int id_event PK
+        int id_peminjaman FK
+        int id_petugas FK
+        string tipe
+        int aktual_ms
+        string event_key
+    }
+    ITEM_INSPEKSI_RUANGAN {
+        int id_item PK
+        int id_event FK
+        int id_fasilitas FK
+        string komponen
+        string hasil_kondisi
+    }
+    INSIDEN {
+        int id_insiden PK
+        int id_peminjaman FK
+        int id_barang FK
+        int id_detail_ruang FK
+        string tipe
+        string status
+        boolean memblokir
+    }
+    TINDAK_LANJUT_INSIDEN {
+        int id_tindak_lanjut PK
+        int id_insiden FK
+        int id_aktor FK
+        string hasil
+        string bukti_privat
+        int waktu_ms
+    }
+    AUDIT_EVENT {
+        int id_event PK
+        int id_peminjaman FK
+        int id_aktor FK
+        string aksi
+        int waktu_ms
+    }
+    AKSES_STATUS {
+        int id_verifier PK
+        int id_peminjaman FK
+        string verifier_hash
+        int terbit_ms
+        int dicabut_ms
+    }
+    REQUEST_IDEMPOTENSI {
+        int id_aksi PK
+        int id_peminjaman FK
+        string lingkup
+        string request_key
+        string fingerprint
+    }
+    NOTIFIKASI_WHATSAPP {
+        int id_notifikasi PK
+        int id_peminjaman FK
+        int id_admin FK
+        string jenis
+        int revisi_tenggat
+        int dikonfirmasi_ms
+    }

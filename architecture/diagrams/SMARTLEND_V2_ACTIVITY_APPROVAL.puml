@@ -1,0 +1,38 @@
+@startuml
+title B1 — Satu keputusan Admin untuk seluruh paket
+|Admin|
+start
+:Periksa pengajuan, identitas privat, dan semua detail;
+:Pilih Setujui atau Tolak;
+|Backend|
+if (Admin terautentikasi dan berwenang?) then (ya)
+else (tidak)
+  :Tolak akses dan audit seperlunya;
+  stop
+endif
+:Mulai transaksi tulis; periksa versi dan keputusan;
+if (Menunggu dan dokumen siap?) then (ya)
+else (tidak)
+  :Kembalikan hasil idempoten atau konflik;
+  stop
+endif
+if (Admin memilih Tolak?) then (ya)
+  if (Alasan valid?) then (ya)
+    :Simpan penolakan dan audit;
+  else (tidak)
+    :Rollback; minta alasan;
+    stop
+  endif
+else (Setujui)
+  :Periksa kelayakan tiap detail, kondisi, stok dan slot;
+  if (Seluruh detail dapat dialokasikan?) then (ya)
+    :Simpan satu approval, semua alokasi, reservasi dan audit;
+  else (konflik)
+    :Rollback; status pengajuan tetap Menunggu;
+    stop
+  endif
+endif
+:Commit seluruh keputusan;
+:Publikasikan hasil dan pemicu WhatsApp manual;
+stop
+@enduml

@@ -1,3 +1,4 @@
+import { openStudentSession } from './helpers/browser-harness.mjs';
 // Real frontend -> HTTP -> backend -> SQLite. All mutations only in memory.
 import assert from 'node:assert/strict';
 import { randomBytes,randomUUID } from 'node:crypto';
@@ -14,10 +15,12 @@ const db=openDb(':memory:'),passwords=Object.fromEntries(['student','admin','war
 seed(db,passwords);
 for(const [id,code,name,stock] of [[9001,'UJI-PRJ-01','Proyektor (Uji)',3],[9002,'UJI-HDM-01','Kabel HDMI (Uji)',5],[9003,'UJI-SPK-01','Speaker Portable (Uji)',2]])db.prepare('INSERT INTO barang VALUES(?,?,?,?,?,?)').run(id,code,name,'portabel','unit',stock);
 appendInventory(db);db.exec('BEGIN');migrateLoanSchema(db);db.exec('COMMIT');
+db.prepare('INSERT INTO ruangan VALUES(?,?,?,?,?,?)').run(1,'UJI-RNG-01','Ruang Rapat (Uji)',12,'Lokasi Uji','aktif');
 const service=new LoanService(db),start='2030-12-31T16:00:00.000Z',end='2031-01-01T02:00:00.000Z';
 for(let i=0;i<15;i++){
   const loan=service.create(1,randomUUID(),{items:i===0?[{itemId:9001,quantity:1},{itemId:9004,quantity:2}]:[{itemId:i===1?9001:9002,quantity:i===1?2:1}],startsAt:start,endsAt:end,reason:`PRIVATE-SYNTHETIC-REASON-${i}`}).loan;
   if(i<2)db.prepare('UPDATE peminjaman SET status=?,id_admin=2 WHERE id_peminjaman=?').run(i===0?'disetujui':'dipinjam',loan.id);
+  if(i===0)db.prepare('INSERT INTO detail_ruangan VALUES(?,?,?)').run(loan.id,1,4);
 }
 const before=fingerprint(db),requests=[],held=[];
 let scheduleMode='normal',adminMode='normal',detailMode='normal';
@@ -45,15 +48,43 @@ try {
   const waitHeld=async()=>{for(let i=0;i<100&&!held.length;i++)await delay(50);assert.ok(held.length);};
   const release=async()=>{for(const [req,res] of held.splice(0))if(!res.destroyed)await backend(req,res);};
   const login=async(role,label,email)=>{await click(label);await until("!!document.querySelector('input[type=email]')",'email');await fill('input[type=email]',email);await click('Lanjutkan');await until("!!document.querySelector('input[type=password]')",'password');await fill('input[type=password]',passwords[role]);await click('Masuk');};
-  await until("document.body.innerText.includes('Masuk Sebagai')",'anonim');
-  await click('Lihat Katalog & Keranjang (tanpa login)');await until("document.querySelectorAll('[data-catalog-item]').length===12",'12 dari API');
-  assert.equal(await evaluate("[...document.querySelectorAll('button')].some(b=>b.textContent.includes('Kembali ke pemilihan role'))"),true);
+  await until("document.querySelectorAll('[data-catalog-item]').length===12",'katalog awal langsung dari API');
+  assert.equal(await evaluate("document.body.innerText.includes('Masuk Sebagai')"),false);
+  await fill('#catalog-search','Proyektor');
+  await click('Masuk Pengelola');
+  await until("!!document.querySelector('[role=dialog]')",'pilihan pengelola dalam dialog');
+  assert.deepEqual(await evaluate("[...document.querySelectorAll('button h3')].map(heading=>heading.textContent.trim())"),['Admin','Petugas Gudang']);
+  assert.equal(await evaluate("document.querySelector('#catalog-search').value"),'Proyektor');
+  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape'});
+  await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape'});
+  await until("!document.querySelector('[role=dialog]') && document.activeElement.id==='staff-login-trigger'",'Escape menutup dialog dan mengembalikan fokus');
+  assert.equal(await evaluate("document.querySelector('#catalog-search').value"),'Proyektor');
+  await fill('#catalog-search','');
+  await until("document.querySelectorAll('[data-catalog-item]').length===12",'kembali ke katalog');
+  await navigate('plan');
+  await until("!!document.querySelector('#catalog-search') && !document.querySelector('#plan-heading')",'empty public cart stays on catalog');
+  await evaluate(`document.querySelector('[data-plan-add="9001"]').click()`);
+  await navigate('plan');
+  await until("!!document.querySelector('#loan-form')",'keranjang pengunjung langsung membuka draf');
+  assert.equal(await evaluate("!!document.querySelector('#loan-submit')"),false);
+  await fill('#loan-reason','Draf pengunjung');
+  assert.equal(await evaluate("document.querySelector('.sl-checkout-heading').textContent.includes('Kembali ke Katalog')"),false);
+  await navigate('catalog');
+  await navigate('plan');
+  await until("document.querySelector('#loan-reason')?.value==='Draf pengunjung'",'draf bertahan saat kembali dari keranjang');
+  await click('Hapus dari Keranjang Proyektor (Uji)');
+  await until("!!document.querySelector('#catalog-search') && !document.querySelector('#loan-form')",'removing the last item returns to catalog');
+  assert.ok(!requests.some(request=>request.method==='POST'&&request.path==='/api/loans'));
+  await navigate('catalog');
+  await until("document.querySelectorAll('[data-catalog-item]').length===12",'katalog sesudah draf');
+  assert.equal(await evaluate(`!!document.querySelector('.sl-site-footer img[alt="Telkom University"]')`),true);
   await evaluate("document.querySelectorAll('[data-catalog-item] img').forEach(e=>e.loading='eager')");
   await until("document.querySelectorAll('[data-catalog-item] img').length===12&&[...document.querySelectorAll('[data-catalog-item] img')].every(e=>e.complete&&e.naturalWidth>0)",'12 foto lokal dimuat');
   assert.equal(await evaluate("[...document.querySelectorAll('[data-catalog-item] img')].every(e=>new URL(e.src).origin===location.origin)"),true);
   await click('Jadwal Peminjaman');await until("!!document.querySelector('#schedule-item')",'resource picker');
   // Only the test delays reads and ignores AbortSignal, to force late responses.
-  await evaluate(`(()=>{const original=window.fetch;window.__completedReads=[];window.fetch=async(input,init={})=>{const url=String(input),read=url.startsWith('/api/schedule')||url.startsWith('/api/admin/loans');const options=read?{...init,signal:undefined}:init;const response=await original(input,options);if(read){await response.clone().text();window.__completedReads.push(url);}return response;};})()`);
+  const recordReads = () => evaluate(`(()=>{const original=window.fetch;window.__completedReads=[];window.fetch=async(input,init={})=>{const url=String(input),read=url.startsWith('/api/schedule')||url.startsWith('/api/admin/loans');const options=read?{...init,signal:undefined}:init;const response=await original(input,options);if(read){await response.clone().text();window.__completedReads.push(url);}return response;};})()`);
+  await recordReads();
   await send('Emulation.setTimezoneOverride',{timezoneId:'Pacific/Kiritimati'});
   const scope='[aria-label="Kalender Jadwal Peminjaman"]';
   for(const size of [{width:1440,height:900},{width:768,height:1024},{width:390,height:844},{width:320,height:568}]){
@@ -76,11 +107,19 @@ try {
   scheduleMode='hold';await fill('#schedule-item','9002');await waitHeld();assert.ok(await evaluate(`document.querySelector('${scope} [role=status]')?.textContent.includes('Memuat')`));
   await fill('#schedule-item','9001');await until("document.querySelector('[data-recorded-peak]')?.textContent==='3'",'filter baru mendahului respons lama');scheduleMode='normal';await release();
   await until("window.__completedReads.some(url=>url.includes('itemId=9002'))",'respons lama selesai');assert.equal(await evaluate("document.querySelector('[data-recorded-peak]').textContent"),'3','Respons lama tidak menimpa filter baru');
-  await click('Kembali ke Katalog');await click('Masuk');await until("document.body.innerText.includes('Masuk Sebagai')",'role');await login('student','Mahasiswa','mahasiswa@smartlend.test');await until("!!document.querySelector('#home-search')",'Home');
+  await navigate('rooms');
+  await until("document.querySelector('.sl-map-pin')?.style.visibility==='visible'", 'penanda TUCH');
+  await click('Seluruh kampus');
+  await click('Pilih Telkom University Convention Hall');
+  await until("document.querySelector('.sl-campus-venue-detail')?.innerText.includes('belum dipublikasikan')", 'status ruang publik');
+  assert.doesNotMatch(await evaluate("document.querySelector('#main-content').innerText"), /Ruang Rapat \(Uji\)/);
+  await noOverflow();
+  await navigate('catalog');await openStudentSession(evaluate, passwords.student);await until("!!document.querySelector('#home-search')",'Home');await recordReads();
   assert.equal(await evaluate("!!document.querySelector('button a')"),false,'Tidak ada link atribusi di dalam tombol Home');
   await evaluate("document.querySelectorAll('#main-content img').forEach(e=>e.loading='eager')");await until("document.querySelectorAll('#main-content figure img').length===4&&[...document.querySelectorAll('#main-content figure img')].every(e=>e.complete&&e.naturalWidth>0)",'Home foto API');
   await navigate('catalog');assert.equal(await evaluate("[...document.querySelectorAll('#main-content button')].some(b=>b.textContent.trim()==='Kembali')"),false);
-  await fill('#plan-9001','1');await evaluate("document.querySelector('[data-plan-add="+'"9001"'+"]').click()");await click('Ajukan Peminjaman');await until("!!document.querySelector('#loan-form')",'form existing');
+  await fill('#plan-9001','1');await evaluate("document.querySelector('[data-plan-add="+'"9001"'+"]').click()");
+  await click('Lihat Keranjang (1)');await click('Ajukan Peminjaman');await until("!!document.querySelector('#loan-form')",'form existing');
   const formScope='[aria-label="Kalender pemilihan periode"]';await fill(`${formScope} [aria-label="Tahun kalender"]`,'2030');await fill(`${formScope} [aria-label="Bulan kalender"]`,'11');
   await until(`!!document.querySelector('${formScope} button[aria-label^="Selasa, 31 Desember 2030"]')`,'tanggal mulai tersedia');
   await evaluate(`document.querySelector('${formScope} button[aria-label^="Selasa, 31 Desember 2030"]').click()`);
@@ -92,7 +131,7 @@ try {
   await evaluate(`[...document.querySelectorAll('${formScope} button[aria-label]')].find(e=>e.getAttribute('aria-label').startsWith(${JSON.stringify(returnLabel)})).click()`);
   assert.equal(await evaluate("document.querySelector('#loan-start').value"),'2030-12-31T08:00');assert.equal(await evaluate("document.querySelector('#loan-end').value"),'2031-01-01T17:00');
   await fill('#loan-start','2030-12-31T10:30');await fill('#loan-end','2031-01-01T12:30');await click('Kembali ke Keranjang');await click('Ajukan Peminjaman');assert.equal(await evaluate("document.querySelector('#loan-start').value"),'2030-12-31T10:30');
-  await click('Logout');await until("document.body.innerText.includes('Masuk Sebagai')",'logout student');await login('admin','Admin','admin@smartlend.test');await until("document.querySelectorAll('[data-admin-request]').length===10",'10 header pertama');
+  await click('Logout');await until("!!document.querySelector('#catalog-search')",'katalog publik');await click('Masuk Pengelola');await login('admin','Admin','admin@smartlend.test');await until("document.querySelectorAll('[data-admin-request]').length===10",'10 header pertama');
   const adminScope='[aria-label="Pengajuan dan statistik Admin"]';
   assert.equal(await evaluate("document.querySelector('[data-admin-stat=total] strong').textContent"),'15','15 header, bukan 16 detail');assert.equal(await evaluate("document.querySelector('[data-admin-stat=waiting] strong').textContent"),'13');assert.equal(await evaluate("document.querySelector('[data-admin-stat=active] strong').textContent"),'1');
   for(const [key,value] of [['approved','1'],['completed','0'],['rejected','0'],['cancelled','0']])assert.equal(await evaluate(`document.querySelector('[data-admin-stat=${key}] strong').textContent`),value);
@@ -117,8 +156,11 @@ try {
   adminMode='malformed';await fill('[aria-label="Status pengajuan"]','menunggu');await until("document.querySelector('[role=alert]')?.textContent.includes('Respons pembacaan tidak valid')",'malformed response tidak menjadi empty');adminMode='normal';await click('Coba Muat Lagi');await until("document.querySelectorAll('[data-admin-request]').length===10",'recover malformed');
   assert.equal(await evaluate("[...document.querySelectorAll('[data-admin-request] button')].filter(e=>e.textContent==='Setujui').every(e=>e.disabled)"),true);
   assert.equal(await evaluate("[...document.querySelectorAll('[data-admin-request] button')].filter(e=>e.textContent==='Tolak').every(e=>e.disabled)"),true);
+  await evaluate("document.querySelector('.sl-admin-readiness summary').click()");
   assert.ok(await evaluate("document.querySelector('[aria-label="+'"Prasyarat keputusan Admin"'+"]').innerText.includes('Baseline stok layak pinjam belum diverifikasi')"));
-  await click('Lihat Katalog Database');await until("document.querySelectorAll('[data-catalog-item]').length===12",'katalog Admin API');
+  assert.equal(await evaluate("document.querySelectorAll('button[aria-label=Logout]').length"),1);
+  assert.deepEqual(await evaluate("[...document.querySelectorAll('.sl-admin-tabs [data-nav]')].map(button=>button.dataset.nav)"),['dashboard','profile']);
+  assert.equal(await evaluate("!!document.querySelector('[data-nav=catalog], [data-nav=plan], .sl-site-footer')"),false);
   const after=fingerprint(db);assert.equal(after.schemaHash,before.schemaHash);
   for(const [table,value] of Object.entries(before.tables))if(!['sesi','percobaan_login'].includes(table))assert.deepEqual(after.tables[table],value,table);
   assert.ok(requests.some(r=>r.path==='/api/admin/loans/readiness'));assert.ok(requests.some(r=>r.path==='/api/schedule'));
