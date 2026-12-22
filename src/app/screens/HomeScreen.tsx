@@ -42,21 +42,21 @@ export function HomeScreen({ user, items, userLoans, onNavigate, onRequestReturn
   };
 
   return (
-    <div className="min-h-screen" style={{ backgroundColor: '#F4F6F8' }}>
+    <div className="sl-home-page min-h-screen">
       {/* Header - Telkom Red Gradient */}
-      <div className="pt-8 pb-6" style={{ background: 'linear-gradient(135deg, #BE1E2D 0%, #9a1823 100%)' }}>
+      <div className="sl-home-header pt-8 pb-6">
         <div className="sl-shell" data-home-header>
         <div className="flex items-center justify-between mb-8">
           <div>
-            <p className="text-sm mb-1" style={{ color: '#FEE2E2' }}>
-              Selamat Datang 👋
+            <p className="sl-home-eyebrow text-sm mb-1">
+              SmartLend · Telkom University
             </p>
-            <h1 className="text-2xl font-bold" style={{ color: '#FFFFFF' }}>
-              {user?.name ?? 'SmartLend'}
+            <h1 className="sl-home-title text-2xl font-bold">
+              Selamat datang, {user?.name ?? 'Mahasiswa'}
             </h1>
           </div>
-          <button type="button" onClick={() => onNavigate('profile')} aria-label="Buka akun atau profil" className="w-12 h-12 rounded-full overflow-hidden flex items-center justify-center shrink-0 focus-visible:outline-2 focus-visible:outline-white" style={{ backgroundColor: '#BE1E2D' }}>
-            {user?.avatar ? <img src={user.avatar} alt={user.name} className="w-full h-full object-cover" /> : <UserCircle className="w-8 h-8 text-white" />}
+          <button type="button" onClick={() => onNavigate('profile')} aria-label="Buka akun atau profil" className="sl-home-avatar w-12 h-12 rounded-full overflow-hidden flex items-center justify-center shrink-0">
+            {user?.avatar ? <img src={user.avatar} alt={user.name} className="w-full h-full object-cover" /> : <UserCircle className="w-8 h-8" />}
           </button>
         </div>
 
@@ -69,11 +69,9 @@ export function HomeScreen({ user, items, userLoans, onNavigate, onRequestReturn
             type="text"
             value={query} onChange={event => setQuery(event.target.value)}
             placeholder="Cari barang inventaris..."
-            className="min-w-0 flex-1 pl-12 pr-4 py-4 rounded-2xl border-0 focus:outline-none focus:ring-2 transition-all"
-            style={{ backgroundColor: '#FFFFFF', color: '#333333' }}
-            onFocus={(e) => e.target.style.borderColor = '#BE1E2D'}
+            className="sl-home-search-input min-w-0 flex-1 pl-12 pr-4 py-4 rounded-xl"
           />
-          <button type="submit" className="px-4 py-3 rounded-xl bg-white font-semibold text-[#9A1823] focus-visible:outline-2 focus-visible:outline-white">Cari</button>
+          <button type="submit" className="sl-home-search-button px-4 py-3 rounded-xl font-semibold">Cari</button>
         </form>
         </div>
       </div>
@@ -84,7 +82,7 @@ export function HomeScreen({ user, items, userLoans, onNavigate, onRequestReturn
         {liveCatalog?.error && <p role="alert" className="mb-4 text-red-700">Katalog Home gagal dimuat: {liveCatalog.error}</p>}
         {/* Stats Cards */}
         <div className="sl-home-stats mb-8">
-          <div className="bg-white rounded-2xl p-4 shadow-sm">
+          <div className="sl-home-stat bg-white rounded-2xl p-4">
             <div className="w-10 h-10 rounded-xl flex items-center justify-center mb-3" style={{ backgroundColor: '#FEF3C7' }}>
               <Clock className="w-5 h-5" style={{ color: '#F59E0B' }} strokeWidth={1.5} />
             </div>
@@ -96,7 +94,7 @@ export function HomeScreen({ user, items, userLoans, onNavigate, onRequestReturn
             </p>
           </div>
 
-          <div className="bg-white rounded-2xl p-4 shadow-sm">
+          <div className="sl-home-stat bg-white rounded-2xl p-4">
             <div className="w-10 h-10 rounded-xl flex items-center justify-center mb-3" style={{ backgroundColor: '#D1FAE5' }}>
               <Package className="w-5 h-5" style={{ color: '#10B981' }} strokeWidth={1.5} />
             </div>
@@ -108,7 +106,7 @@ export function HomeScreen({ user, items, userLoans, onNavigate, onRequestReturn
             </p>
           </div>
 
-          <div className="bg-white rounded-2xl p-4 shadow-sm">
+          <div className="sl-home-stat bg-white rounded-2xl p-4">
             <div className="w-10 h-10 rounded-xl flex items-center justify-center mb-3" style={{ backgroundColor: '#FEE2E2' }}>
               <TrendingUp className="w-5 h-5" style={{ color: '#BE1E2D' }} strokeWidth={1.5} />
             </div>
@@ -122,7 +120,7 @@ export function HomeScreen({ user, items, userLoans, onNavigate, onRequestReturn
         </div>
 
         {/* Quick Actions - Telkom Red Gradient */}
-        <div className="rounded-3xl p-6 mb-8 shadow-lg" style={{ background: 'linear-gradient(135deg, #BE1E2D 0%, #9a1823 100%)' }}>
+        <div className="sl-home-feature rounded-2xl p-6 mb-8">
           <div className="flex items-start justify-between mb-4">
             <div>
               <div className="flex items-center gap-2 mb-2">

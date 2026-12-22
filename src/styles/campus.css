@@ -66,6 +66,8 @@
 .sl-campus-room-detail h4 { font-weight: 700; }
 @media (max-width: 760px) {
   .sl-campus { grid-template-columns: minmax(0,1fr); gap: 10px; }
+  .sl-campus-panel { order: -1; }
+  .sl-map-scene, .sl-map-message { height: clamp(280px, 72vw, 390px); }
   .sl-campus-panel-toggle { display: flex; width: 100%; justify-content: space-between; padding: 8px 16px; text-align: left; }
   .sl-campus-panel-toggle[aria-expanded='true'] svg { transform: rotate(180deg); }
   .sl-campus-panel-content { padding-top: 6px; }

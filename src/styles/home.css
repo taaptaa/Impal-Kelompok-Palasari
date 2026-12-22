@@ -1,0 +1,22 @@
+.sl-home-page { background: #f8f7f5; color: #272326; }
+.sl-home-header { background: #fff; border-bottom: 1px solid #e8e2df; }
+.sl-home-header .sl-shell { max-width: 1240px; }
+.sl-home-eyebrow { color: #a51d2e; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.sl-home-title { max-width: 18ch; color: #272326; font-size: clamp(28px, 3.8vw, 44px); line-height: 1.14; letter-spacing: -.04em; }
+.sl-home-avatar { background: #f9ecee; color: #a51d2e; border: 1px solid #eed7dc; }
+.sl-home-search-input { min-height: 48px; border: 1px solid #ded7d4; background: #f9f8f6; color: #272326; font-size: 16px; }
+.sl-home-search-input:focus-visible { outline: 2px solid #a51d2e; outline-offset: 2px; }
+.sl-home-search-button { min-height: 48px; background: #a51d2e; color: white; }
+.sl-home-search-button:hover { background: #831726; }
+.sl-home-page [data-home-content] { max-width: 1240px; }
+.sl-home-stat { border: 1px solid #e8e2df; box-shadow: none; }
+.sl-home-stat > div:first-child { width: 36px; height: 36px; margin-bottom: 9px; }
+.sl-home-stat > p:first-of-type { font-size: 27px; font-variant-numeric: tabular-nums; }
+.sl-home-feature { background: #772032; box-shadow: none; }
+.sl-home-page [data-home-content] article { border: 1px solid #e8e2df; box-shadow: none; }
+@media (max-width: 599px) {
+  .sl-home-header { padding-top: 22px; }
+  .sl-home-header [data-home-header] > div:first-child { margin-bottom: 22px; }
+  .sl-home-title { font-size: 28px; }
+  .sl-home-feature { padding: 20px; }
+}

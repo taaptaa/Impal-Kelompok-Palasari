@@ -1,77 +1,53 @@
+/* Motion explains an action or a changed state; content stays stable while reading. */
+:where(button, a, input, select, textarea, summary):focus-visible {
+  outline: 2px solid #a51d2e;
+  outline-offset: 3px;
+}
+:where(button, input, select, textarea):disabled { cursor: not-allowed; }
+
 @media (prefers-reduced-motion: no-preference) {
   :where(.sl-site-nav, .sl-mobile-nav, .sl-site-footer, .sl-catalog-page, .sl-checkout, .sl-staff-workspace, [data-slot='dialog-content']) button {
-    transition-property: background-color, border-color, color, box-shadow, scale;
-    transition-duration: 160ms;
-    transition-timing-function: ease-out;
+    transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out, box-shadow 150ms ease-out, scale 150ms ease-out;
   }
-  :where(.sl-site-nav, .sl-mobile-nav, .sl-site-footer, .sl-catalog-page, .sl-checkout, .sl-staff-workspace, [data-slot='dialog-content']) button:not(:disabled, [aria-disabled='true']):active {
-    scale: .97;
-  }
-
-  .sl-mobile-nav button > svg { transition: translate 160ms ease-out, color 160ms ease-out; }
+  :where(.sl-site-nav, .sl-mobile-nav, .sl-site-footer, .sl-catalog-page, .sl-checkout, .sl-staff-workspace, [data-slot='dialog-content']) button:not(:disabled, [aria-disabled='true']):active { scale: .98; }
+  .sl-staff-tabs button, .sl-room-modes button, .sl-site-link { transition: background-color 210ms ease, color 210ms ease, box-shadow 210ms ease; }
+  .sl-mobile-nav button > svg { transition: translate 180ms ease, color 180ms ease; }
   .sl-mobile-nav button[aria-current='page'] > svg { translate: 0 -2px; }
-
-  :is(.sl-inventory-hero, .sl-page-title, .sl-checkout-heading, .sl-admin-heading, .sl-campus-venue-detail) {
-    animation: sl-content-enter 260ms cubic-bezier(.2, .75, .25, 1) backwards;
-  }
-
-  .sl-catalog-grid { isolation: isolate; }
-  .sl-inventory-card {
-    transition-property: translate, scale, opacity, box-shadow, border-color;
-    transition-duration: 280ms;
-    transition-timing-function: cubic-bezier(.2, .75, .25, 1);
-  }
-  .sl-inventory-photo img { transition: scale 320ms cubic-bezier(.2, .75, .25, 1); }
-  .sl-inventory-card:has(:focus-visible) {
-    z-index: 1;
-    translate: 0 -4px;
-    border-color: #d59da6;
-    box-shadow: 0 12px 24px #2b17211c;
-  }
-  .sl-catalog-page :is(.sl-item-add, .sl-item-detail):not(:disabled):active {
-    scale: .94;
-    transition-duration: 90ms;
-  }
-  .sl-item-add-confirmed { animation: sl-cart-icon-pop 420ms cubic-bezier(.2, .75, .25, 1); }
-  .sl-item-detail svg, .sl-staff-action svg { transition: translate 160ms ease-out; }
-
+  .sl-inventory-card { transition: translate 220ms cubic-bezier(.2,.75,.25,1), box-shadow 220ms ease, border-color 220ms ease; }
+  .sl-inventory-card:focus-within { translate: 0 -3px; border-color: #c78d98; box-shadow: 0 9px 22px #2b172114; }
+  .sl-item-detail svg, .sl-staff-action svg { transition: translate 150ms ease; }
+  .sl-item-add-confirmed { animation: sl-cart-feedback 240ms ease-out; }
+  .sl-campus-panel-toggle svg { transition: rotate 200ms ease; }
+  [data-slot='dialog-overlay'][data-state='open'], [data-slot='sheet-overlay'][data-state='open'] { animation-duration: 240ms; }
+  [data-slot='dialog-content'][data-state='open'] { animation: sl-dialog-in 320ms cubic-bezier(.2,.75,.25,1) both; }
+  [data-slot='dialog-content'][data-state='closed'] { animation: sl-dialog-out 200ms ease-in both; }
+  [data-slot='sheet-content'][data-state='open'] { animation-duration: 320ms; }
+  [data-slot='sheet-content'][data-state='closed'] { animation-duration: 220ms; }
   @media (hover: hover) and (pointer: fine) {
-    .sl-inventory-card:hover {
-      z-index: 2;
-      translate: 0 -6px;
-      border-color: #d59da6;
-      box-shadow: 0 16px 32px #2b172129;
-    }
-    .sl-inventory-card:hover .sl-inventory-photo img { scale: 1.055; }
+    .sl-inventory-card:hover { translate: 0 -3px; border-color: #d8bac0; box-shadow: 0 10px 23px #2b172116; }
     .sl-item-detail:hover svg, [data-admin-detail]:hover svg { translate: 3px 0; }
-    .sl-campus-map-switch button:hover { background: #fff2f4; }
-    .sl-campus-venue:hover { border-color: #d396a0; background: #fff7f8; }
-  }
-
-  @media (min-width: 600px) and (hover: hover) and (pointer: fine) {
-    .sl-inventory-card:hover { scale: 1.04; }
-    .sl-catalog-grid:has(> .sl-inventory-card:hover) > .sl-inventory-card:not(:hover, :focus-within) {
-      opacity: .8;
-    }
+    .sl-campus-venue:hover { border-color: #d7aab2; background: #fff9f9; }
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :where(.sl-site-nav, .sl-mobile-nav, .sl-site-footer, .sl-staff-workspace) button,
-  :is([data-slot='dialog-overlay'], [data-slot='dialog-content'], [data-slot='sheet-overlay'], [data-slot='sheet-content']) {
-    animation-duration: .01ms !important;
-    transition-duration: .01ms !important;
-  }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
 
-@keyframes sl-content-enter {
-  from { opacity: .78; translate: 0 7px; }
-  to { opacity: 1; translate: 0 0; }
+@keyframes sl-dialog-in {
+  from { opacity: 0; scale: .985; translate: 0 8px; }
+  to { opacity: 1; scale: 1; translate: 0 0; }
 }
-
-@keyframes sl-cart-icon-pop {
-  0% { scale: .8; }
-  45% { scale: 1.26; translate: 0 -2px; }
-  72% { scale: .97; }
+@keyframes sl-dialog-out {
+  from { opacity: 1; scale: 1; translate: 0 0; }
+  to { opacity: 0; scale: .99; translate: 0 5px; }
+}
+@keyframes sl-cart-feedback {
+  0% { scale: .9; }
+  55% { scale: 1.12; }
   100% { scale: 1; }
+}
+@keyframes sl-content-enter {
+  from { opacity: .75; translate: 0 6px; }
+  to { opacity: 1; translate: 0 0; }
 }

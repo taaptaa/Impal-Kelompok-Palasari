@@ -111,7 +111,7 @@ export function MainApp({ user, onLogout, catalog, rooms, initialView, onLogin, 
     {staff.role === 'admin' ? <AdminDashboardContainer /> : <ReadOnlyWarehouseDashboard stage={isWarehouseScreen(screen)?warehouseStages[screen]:'dashboard'} />}
   </StaffWorkspace>;
 
-  return <div className="min-h-screen bg-[#F8FAFC] pb-24 lg:pb-0">
+  return <div className="min-h-screen bg-[#F8F7F5] pb-24 lg:pb-0">
     <Navbar user={user} onLogout={onLogout} onLogin={onLogin} currentScreen={screen} onNavigate={next => navigate(next, true)} planCount={planCount} />
     <main id="main-content">
       {!user && trackingToken && <PublicLoanTracking key={trackingToken} token={trackingToken} onClose={()=>{

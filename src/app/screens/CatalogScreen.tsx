@@ -91,9 +91,8 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
     <div className="sl-catalog-page">
       <div className="sl-shell sl-catalog-intro">
         <header className="sl-inventory-hero" data-catalog-header>
-          <img src={telkomBg} className="sl-hero-campus" alt="" fetchPriority="high" />
           <div className="sl-inventory-hero-copy">
-            <img src={telkomLogo} className="sl-hero-logo" alt="Telkom University" />
+            <span className="sl-hero-eyebrow">SmartLend / Layanan kampus</span>
             {(focusPlan || (accessMode !== 'public' && !onApply)) && <button type="button" onClick={onBack} className="sl-hero-back">
               <ArrowLeft size={17} aria-hidden="true" />
               {focusPlan ? 'Kembali ke Katalog' : 'Kembali'}
@@ -104,6 +103,10 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
               <CalendarDays size={18} aria-hidden="true" />
               Jadwal Peminjaman
             </button>}
+          </div>
+          <div className="sl-inventory-hero-media">
+            <img src={telkomBg} className="sl-hero-campus" alt="" fetchPriority="high" />
+            <img src={telkomLogo} className="sl-hero-logo" alt="Telkom University" />
           </div>
         </header>
       </div>

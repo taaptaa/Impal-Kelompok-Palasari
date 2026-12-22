@@ -87,7 +87,7 @@ export default function CampusMap3D({ cameraCommand, onSelect, onCampusOverview 
     const start = displayed.current;
     const started = performance.now();
     const crossCampus = Math.hypot(camera.x - start.x, camera.y - start.y) > 250;
-    const duration = drag.current || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : crossCampus ? 540 : 320;
+    const duration = drag.current || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : crossCampus ? 400 : 320;
     const pullback = crossCampus ? Math.min(start.zoom, camera.zoom) * .3 : 0;
     const baseScale = Math.min(width / 1510, height / 1050);
     let frame = 0;

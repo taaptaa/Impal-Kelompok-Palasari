@@ -1,7 +1,8 @@
-import { Boxes, ClipboardCheck, ClipboardList, Handshake, Layers3, LogOut, RotateCcw, UserRound } from 'lucide-react';
+import { Boxes, ClipboardCheck, ClipboardList, Handshake, LogOut, RotateCcw, UserRound } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { User } from '../types';
 import type { WarehouseScreen } from '../navigation';
+import smartLendLogo from '../../assets/smartlend-logo.svg';
 
 type StaffScreen = 'dashboard' | 'profile' | WarehouseScreen;
 export function StaffWorkspace({ user, screen, onNavigate, onLogout, children }: {
@@ -27,8 +28,7 @@ export function StaffWorkspace({ user, screen, onNavigate, onLogout, children }:
   return <div className="sl-staff-workspace" data-workspace={user.role}>
     <header className="sl-staff-rail">
       <div className="sl-staff-brand">
-        <span className="sl-staff-mark"><Layers3 size={21} aria-hidden="true" /></span>
-        <div><strong>SmartLend</strong><small>{role}</small></div>
+        <div><img src={smartLendLogo} alt="SmartLend" width={142} height={32} /><small>Telkom University · {role}</small></div>
       </div>
       <nav className="sl-admin-tabs sl-staff-tabs" aria-label={'Navigasi ' + role}>
         {links.map(({ screen: target, label, icon: Icon }) => (

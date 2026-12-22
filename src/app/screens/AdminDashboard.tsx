@@ -30,7 +30,7 @@ export function ReadOnlyAdminDashboard({ onLogout, onBrowse, ...panel }: {
 } & AdminRequestsPanelProps) {
   return <div className="sl-admin-shell sl-admin-dashboard">
     <header className="sl-admin-heading">
-      <div><h1>Admin Dashboard</h1><p>Tinjau pengajuan peminjaman yang masuk.</p></div>
+      <div><h1>Pengajuan</h1><p>Tinjau permintaan barang dan ruangan dari data SmartLend.</p></div>
       {onLogout && <button type="button" onClick={onLogout} className="min-h-11 px-3 border rounded-lg">Keluar</button>}
     </header>
     <AdminRequestsPanel {...panel} />

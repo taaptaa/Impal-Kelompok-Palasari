@@ -18,6 +18,8 @@ function figmaAssetResolver() {
 
 export default defineConfig({
   server: {
+    port: 4181,
+    strictPort: true,
     proxy: { '/api': 'http://127.0.0.1:3000' },
   },
   plugins: [

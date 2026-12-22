@@ -43,8 +43,8 @@ export function BottomNav({ currentScreen, onNavigate, publicOnly, showLoans, pl
               className="flex flex-col items-center justify-center transition-all flex-1 min-w-0 focus-visible:outline-2 focus-visible:outline-[#BE1E2D]"
               style={{
                 maxWidth: '80px',
-                paddingTop: '6px',
-                paddingBottom: '2px',
+                  paddingTop: '7px',
+                  paddingBottom: '4px',
                 WebkitTapHighlightColor: 'transparent'
               }}
             >
@@ -60,8 +60,6 @@ export function BottomNav({ currentScreen, onNavigate, publicOnly, showLoans, pl
               {/* Label */}
               <span className="sl-mobile-nav-label"
                 style={{ 
-                  fontSize: '10px',
-                  fontWeight: 500,
                   color: isActive ? '#BE1E2D' : '#64748B',
                   letterSpacing: '-0.08px',
                   whiteSpace: 'nowrap',
