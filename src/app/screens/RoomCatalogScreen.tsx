@@ -1,5 +1,5 @@
-import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
-import { ArrowUpRight, Building2, ChevronDown, LocateFixed, MapPin, Search } from 'lucide-react';
+import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ArrowUpRight, Building2, ChevronDown, ChevronLeft, ChevronRight, LocateFixed, MapPin, Search } from 'lucide-react';
 import { getRoomRentalDemo, type CatalogRoom } from '../api';
 import { campusMap, campusVenues, tuch, type RoomRequestMode, type VenueId } from '../data/campus-venues';
 import type { CampusCameraCommand } from '../components/CampusMap3D';
@@ -49,6 +49,7 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
   const [roomId, setRoomId] = useState<number | null>(null);
   const [mode, setMode] = useState<RoomRequestMode>('public');
   const [cameraCommand, setCameraCommand] = useState<CampusCameraCommand>({ venue: null, revision: 0 });
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const selected = campusVenues.find(venue => venue.id === cameraCommand.venue);
   const mapVenue = selected ?? tuch;
   const normalized = query.trim().toLowerCase();
@@ -63,6 +64,8 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
     return { venue, publicRooms, matches, visible: venueMatches || matches.length > 0 };
   });
   const visibleBuildings = results.filter(result => result.visible && result.venue.modes.includes(mode));
+  const activeVenueIndex = Math.max(0, visibleBuildings.findIndex(result => result.venue.id === selected?.id));
+  const activeBuilding = visibleBuildings[activeVenueIndex];
   const selectedResult = visibleBuildings.find(result => result.venue.id === selected?.id);
   const selectedRoom = selectedResult?.matches.find(room => room.id_ruangan === roomId);
   const facilities = selectedRoom?.fasilitas ?? activeRooms.find(room => room.id_ruangan === selected?.requestRoomId)?.fasilitas;
@@ -83,6 +86,12 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
       setQuery('');
       setMinimum('');
     }
+  }
+
+  function stepVenue(direction: number) {
+    if (visibleBuildings.length < 2) return;
+    const nextIndex = (activeVenueIndex + direction + visibleBuildings.length) % visibleBuildings.length;
+    changeCamera(visibleBuildings[nextIndex].venue.id);
   }
 
   return <div className="sl-catalog-page sl-rooms-page">
@@ -139,14 +148,31 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
               <label htmlFor="room-capacity">Kapasitas minimum</label>
               <input id="room-capacity" type="number" min="0" className="sl-catalog-kind" value={minimum} onChange={event => setMinimum(event.target.value)} />
             </div>}
-            <div className="sl-campus-venue-list">
-            {visibleBuildings.map(({ venue }) => <button key={venue.id} type="button" className="sl-campus-venue"
-              data-venue-option={venue.id} aria-pressed={selected?.id === venue.id} onClick={() => changeCamera(venue.id)}>
+            {activeBuilding && <div className="sl-campus-venue-toolbar">
+              <span id="campus-venue-position" aria-live="polite">Gedung {activeVenueIndex + 1} dari {visibleBuildings.length}</span>
+              <div className="sl-campus-venue-controls">
+                <button type="button" aria-label="Gedung sebelumnya" aria-describedby="campus-venue-position" disabled={visibleBuildings.length < 2} onClick={() => stepVenue(-1)}><ChevronLeft size={19} aria-hidden="true" /></button>
+                <button type="button" aria-label="Gedung berikutnya" aria-describedby="campus-venue-position" disabled={visibleBuildings.length < 2} onClick={() => stepVenue(1)}><ChevronRight size={19} aria-hidden="true" /></button>
+              </div>
+            </div>}
+            <div className="sl-campus-venue-list" onTouchStart={event => { swipeStart.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }}
+              onTouchEnd={event => {
+                if (!swipeStart.current) return;
+                const deltaX = event.changedTouches[0].clientX - swipeStart.current.x;
+                const deltaY = event.changedTouches[0].clientY - swipeStart.current.y;
+                swipeStart.current = null;
+                if (Math.abs(deltaX) > 45 && Math.abs(deltaX) > Math.abs(deltaY) * 1.3) {
+                  event.preventDefault();
+                  stepVenue(deltaX < 0 ? 1 : -1);
+                }
+              }} onTouchCancel={() => { swipeStart.current = null; }}>
+            {activeBuilding && <button key={activeBuilding.venue.id} type="button" className="sl-campus-venue"
+              data-venue-option={activeBuilding.venue.id} aria-pressed={selected?.id === activeBuilding.venue.id} onClick={() => changeCamera(activeBuilding.venue.id)}>
               <Building2 size={22} aria-hidden="true" />
-              <span><strong>{venue.name} ({venue.abbreviation})</strong>
-                <small>{venue.building}</small>
-                {mode === 'public' && <small>{['sport','studentcenter','tennis'].includes(venue.id) ? 'Jadwal dan izin melalui TERRAS' : venue.id === 'btp' ? 'Paket tertentu mulai Rp2.700.000/hari' : 'Tarif dikonfirmasi pengelola'}</small>}</span>
-            </button>)}
+              <span><strong>{activeBuilding.venue.name} ({activeBuilding.venue.abbreviation})</strong>
+                <small>{activeBuilding.venue.building}</small>
+                {mode === 'public' && <small>{['sport','studentcenter','tennis'].includes(activeBuilding.venue.id) ? 'Jadwal dan izin melalui TERRAS' : activeBuilding.venue.id === 'btp' ? 'Paket tertentu mulai Rp2.700.000/hari' : 'Tarif dikonfirmasi pengelola'}</small>}</span>
+            </button>}
             {visibleBuildings.length === 0 && <p role="status" className="sl-campus-empty">Tidak ada gedung atau ruangan yang cocok.</p>}
             </div>
             <a className="sl-campus-official-map" href={campusMap} target="_blank" rel="noreferrer">Denah resmi kampus <ArrowUpRight size={16} aria-hidden="true" /></a>

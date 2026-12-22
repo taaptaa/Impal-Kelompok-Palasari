@@ -6,7 +6,7 @@
   gap: 16px;
 }
 .sl-campus-map { grid-area: map; }
-.sl-campus-panel { grid-area: panel; max-height: min(760px, calc(100dvh - 110px)); overflow-y: auto; overscroll-behavior: contain; }
+.sl-campus-panel { grid-area: panel; }
 .sl-campus-venue-detail { grid-area: detail; }
 .sl-campus-map, .sl-campus-panel {
   min-width: 0;
@@ -53,9 +53,14 @@
 .sl-campus-attribution a { display: inline-flex; align-items: center; text-decoration: underline; }
 .sl-campus-panel-toggle { display: none; }
 .sl-campus-panel-content { display: grid; gap: 12px; padding: 16px; }
-.sl-campus-venue-list { display: grid; gap: 8px; min-width: 0; }
+.sl-campus-venue-list { min-width: 0; touch-action: pan-y; }
+.sl-campus-venue-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--inventory-muted); font-size: 13px; font-weight: 700; }
+.sl-campus-venue-controls { display: flex; gap: 6px; }
+.sl-campus-venue-controls button { display: grid; place-items: center; width: 40px; height: 40px; min-height: 40px; border: 1px solid var(--inventory-line); border-radius: 9px; color: var(--inventory-red); background: #fff; }
+.sl-campus-venue-controls button:hover:not(:disabled) { border-color: #d396a0; background: #fff4f5; }
+.sl-campus-venue-controls button:disabled { opacity: .4; cursor: not-allowed; }
 .sl-campus-panel-content label { display: block; font-weight: 700; font-size: 14px; }
-.sl-campus-venue { display: flex; gap: 9px; align-items: flex-start; padding: 11px; text-align: left; border: 1px solid var(--inventory-line); border-radius: 9px; }
+.sl-campus-venue { display: flex; width: 100%; gap: 11px; align-items: flex-start; padding: 15px; text-align: left; border: 1px solid var(--inventory-line); border-radius: 11px; background: #fff; }
 .sl-campus-venue[aria-pressed='true'] { border-color: #d396a0; background: #fff2f4; }
 .sl-campus-venue > svg { flex: none; color: var(--inventory-red); }
 .sl-campus-venue strong, .sl-campus-venue small { display: block; }
@@ -71,15 +76,12 @@
 .sl-campus-room-detail h4 { font-weight: 700; }
 @media (max-width: 760px) {
   .sl-campus { grid-template-columns: minmax(0,1fr); grid-template-areas: 'panel' 'map' 'detail'; gap: 10px; }
-  .sl-campus-panel { max-height: none; }
-  .sl-campus-venue-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sl-map-scene, .sl-map-message { height: clamp(280px, 72vw, 390px); }
   .sl-campus-panel-toggle { display: flex; width: 100%; justify-content: space-between; padding: 8px 16px; text-align: left; }
   .sl-campus-panel-toggle[aria-expanded='true'] svg { transform: rotate(180deg); }
   .sl-campus-panel-content { padding-top: 6px; }
   .sl-campus-panel-collapsed { display: none; }
 }
-@media (max-width: 520px) { .sl-campus-venue-list { grid-template-columns: minmax(0, 1fr); } }
 .sl-campus-schedule { margin-top: 6px; color: var(--inventory-red); text-decoration: underline; font-size: 14px; }
 .sl-campus-map-switch { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px 0; }
 .sl-campus-open-maps { display: inline-flex; align-items: center; gap: 6px; padding-inline: 12px; border: 1px solid #d396a0; border-radius: 8px; background: #fff2f4; color: var(--inventory-red); font-size: 13px; font-weight: 700; }
