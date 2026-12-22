@@ -175,9 +175,6 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
             </button>}
             {visibleBuildings.length === 0 && <p role="status" className="sl-campus-empty">Tidak ada gedung atau ruangan yang cocok.</p>}
             </div>
-            <a className="sl-campus-official-map" href={campusMap} target="_blank" rel="noreferrer">Denah resmi kampus <ArrowUpRight size={16} aria-hidden="true" /></a>
-          </div>
-        </aside>
             {selectedResult && <div className="sl-campus-venue-detail" data-venue-detail={selectedResult.venue.id}>
                 <div className="sl-campus-venue-links">
                   <a href={selectedResult.venue.information} target="_blank" rel="noreferrer">
@@ -233,6 +230,9 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
                   </Dialog>
                 </div>}
             </div>}
+            <a className="sl-campus-official-map" href={campusMap} target="_blank" rel="noreferrer">Denah resmi kampus <ArrowUpRight size={16} aria-hidden="true" /></a>
+          </div>
+        </aside>
       </section>
     </div>
   </div>;
