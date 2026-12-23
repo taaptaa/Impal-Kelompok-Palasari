@@ -1,18 +1,23 @@
-# Skill desain SmartLend
+# Panduan desain SmartLend
 
-Saya memeriksa jumlah bintang dan lokasi `SKILL.md` lewat GitHub pada 27 November 2026. Bintang berlaku untuk repo sumber dan dapat berubah. Workspace pengembangan menggunakan **17 skill dari 8 repo** di `.agents/skills/`. Untuk menyiapkan workspace lain, gunakan tautan dan commit pada tabel, lalu pasang skill sesuai panduan masing-masing sumber. Direktori instalasi lokal bersifat opsional dan aplikasi SmartLend berjalan tanpanya.
+Skill di `.agents/skills/` adalah panduan kerja untuk pengembang dan agen; aplikasi tidak memuatnya saat runtime. Saat mengubah UI, pakai panduan yang sesuai dan selalu periksa hasilnya di browser. Sumber di bawah diambil dari GitHub pada 23 Desember 2026. Jumlah bintang tidak dicantumkan karena berubah dan tidak mengukur kecocokan skill untuk proyek ini.
 
-| Repo sumber | Bintang | Skill yang terpasang | Kegunaan |
-| --- | ---: | --- | --- |
-| [anthropics/skills](https://github.com/anthropics/skills) · [commit](https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba) | 201.257 | `frontend-design` | Arah visual, tipografi, dan hierarki |
-| [nextlevelbuilder/ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) · [commit](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/tree/11ca2b3bdd555649f278ee348c32a9302b24dcf1) | 154.831 | `ui-ux-pro-max` | Pilihan sistem visual dan panduan UX |
-| [shadcn-ui/ui](https://github.com/shadcn-ui/ui) · [commit](https://github.com/shadcn-ui/ui/tree/0e5b2e621a9ee4cf6a604bbe6c5c0d5b70561eb4) | 129.223 | `shadcn` | Penggunaan dan penyesuaian komponen shadcn |
-| [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill) · [commit](https://github.com/Leonxlnx/taste-skill/tree/952435f63acece7d2fcb4b4d3c1786c1c43603e0) | 122.146 | `design-taste-frontend` | Kritik komposisi dan pola visual generik |
-| [pbakaus/impeccable](https://github.com/pbakaus/impeccable) · [commit](https://github.com/pbakaus/impeccable/tree/2fc5e1459efbbf06d92c7306517c286bf12490cf) | 117.767 | `impeccable` | Kritik, audit, dan penyempurnaan antarmuka |
-| [wshobson/agents](https://github.com/wshobson/agents) · [commit](https://github.com/wshobson/agents/tree/c96b5f6552dba32e4492307493ee613581430715) | 42.969 | `design-system-patterns`, `responsive-design`, `visual-design-foundations`, `interaction-design`, `wcag-audit-patterns` | Sistem desain, responsivitas, interaksi, dan audit WCAG |
-| [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills) · [commit](https://github.com/vercel-labs/agent-skills/tree/5a37a6329fbad3666c3207392a6a7c0110e92efb) | 35.009 | `web-design-guidelines`, `vercel-composition-patterns`, `vercel-react-best-practices` | Audit UI, komposisi komponen, dan kualitas React |
-| [ibelick/ui-skills](https://github.com/ibelick/ui-skills) · [commit](https://github.com/ibelick/ui-skills/tree/49289efa4ce27c3c174f9c90731c6ce4013830eb) | 11.458 | `baseline-ui`, `fixing-accessibility`, `fixing-motion-performance`, `improve-ui` | Perapian UI, aksesibilitas, dan performa animasi |
+| Sumber | Skill terpasang | Pemakaian di SmartLend |
+| --- | --- | --- |
+| [Anthropic](https://github.com/anthropics/skills/tree/main/skills/frontend-design) | `frontend-design` | Arah visual, tipografi, dan hierarki yang khas |
+| [Vercel](https://github.com/vercel-labs/agent-skills/tree/main/skills) | `web-design-guidelines`, `react-best-practices`, `composition-patterns`, `writing-guidelines` | Audit UI, React, komposisi, dan teks antarmuka |
+| [ibelick/skills](https://github.com/ibelick/skills/tree/main/skills) | `baseline-ui`, `fixing-accessibility`, `fixing-motion-performance`, `improve-ui`, `find-references`, `refine-taste` | Kerapian dasar, aksesibilitas, performa motion, dan referensi |
+| [wshobson/agents](https://github.com/wshobson/agents) | `design-system-patterns`, `responsive-design`, `visual-design-foundations`, `interaction-design`, `wcag-audit-patterns`, `kpi-dashboard-design` | Sistem desain, layar kecil, interaksi, WCAG, dan dashboard admin |
+| [shadcn-ui/ui](https://github.com/shadcn-ui/ui/tree/main/skills/shadcn) | `shadcn` | Konsistensi komponen yang sudah dipakai |
+| [pbakaus/impeccable](https://github.com/pbakaus/impeccable/tree/main/.agents/skills/impeccable) | `impeccable` | Kritik dan penyempurnaan layar |
+| [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill/tree/main/skills/taste-copywriting) | `taste-copywriting` | Teks singkat yang spesifik dan mudah dipahami |
+| [nextlevelbuilder/ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/tree/main/.claude/skills/ui-ux-pro-max) | `ui-ux-pro-max` | Referensi pola UI dan pilihan visual |
 
-Mulai dengan `frontend-design` atau `design-taste-frontend` untuk memilih arah visual. Tinjau hasil dengan `impeccable` atau `web-design-guidelines`. Gunakan `fixing-accessibility` dan `wcag-audit-patterns` untuk pemeriksaan aksesibilitas khusus. Judul, warna, dan fitur produk mengikuti kebutuhan SmartLend.
+## Penerapan di seluruh peran
 
-Sebagai pembanding, skills.sh menampilkan sekitar 1,2 juta instalasi untuk `frontend-design` dan 913 ribu untuk `web-design-guidelines` saat pengecekan. [Leaderboard skills.sh](https://skills.sh/)
+- **Pengguna:** katalog, pencarian, peta, galeri, formulir, keranjang, dan status pengajuan harus mudah dipindai dan dipakai di ponsel.
+- **Admin:** dahulukan keterbacaan tabel, filter, status, tindakan massal, dan konfirmasi tindakan penting. Angka harus berasal dari data nyata.
+- **Petugas:** prioritaskan urutan kerja, kejelasan status, formulir, dan umpan balik setelah tindakan.
+- **Semua layar:** pertahankan merah Telkom University, ukuran teks yang layak, kontras, fokus keyboard, target sentuh, reduced motion, dan istilah yang konsisten. Uji pada desktop serta mobile sebelum mengirim perubahan.
+
+Pilih beberapa skill yang cocok dengan tugas, bukan semuanya sekaligus. Skill tidak mengubah UI tanpa perubahan kode dan pengujian. Jangan menambah statistik, harga, atau ketersediaan yang tidak didukung data.

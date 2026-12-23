@@ -6,6 +6,7 @@ import type { CampusCameraCommand } from '../components/CampusMap3D';
 import { RoomRentalDemo } from '../components/RoomRentalDemo';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
 import { ScheduleContainer } from '../integrations/ScheduleContainer';
+import telkomAerial from 'figma:asset/0e86c95630b818072ace687907edb996034e5029.png';
 
 const CampusMap3D = lazy(() => import('../components/CampusMap3D'));
 const campusPhotoSource = 'https://telkomuniversity.ac.id/wp-content/uploads/2024/08/Buku-Saku-Mahasiswa-Baru-2023_compressed.pdf';
@@ -18,6 +19,16 @@ const venuePhotos: Record<VenueId, { src: string; source: string; credit: string
   sport: { src: '/images/venues/sport-photo.jpg', source: campusPhotoSource, credit: 'Foto: Telkom University', alt: 'Bangunan Sport Center Telkom University' },
   studentcenter: { src: '/images/venues/studentcenter-photo.jpg', source: campusPhotoSource, credit: 'Foto: Telkom University', alt: 'Lapangan bulu tangkis dalam Student Center' },
   tennis: { src: '/images/venues/tennis-photo.jpg', source: campusPhotoSource, credit: 'Foto: Telkom University', alt: 'Lapangan tenis Telkom University' },
+};
+const additionalPhotos: Partial<typeof venuePhotos> = {
+  tuch: { src: '/images/venues/tuch-photo-2.jpg', source: 'https://telkomuniversity.ac.id/telkom-university-gelar-wisuda-ramah-difabel-hadirkan-penerjemah-bahasa-isyarat/', credit: 'Kegiatan di TUCH · Telkom University', alt: 'Kegiatan wisuda di dalam Telkom University Convention Hall' },
+  tult: { src: telkomAerial, source: 'https://telkomuniversity.ac.id/', credit: 'Telkom University', alt: 'Kawasan kampus Telkom University dan Landmark Tower dari udara' },
+  btp: { src: '/images/venues/btp-photo-2.jpg', source: 'https://commons.wikimedia.org/wiki/File:Bandung_Techno_Park_Telkom_University_View.jpg', credit: 'Wikimedia Commons', alt: 'Kawasan Bandung Techno Park dari udara' },
+  damar: { src: '/images/venues/damar-photo-2.jpg', source: 'https://smb.telkomuniversity.ac.id/fasilitas', credit: 'Telkom University', alt: 'Auditorium Damar dilihat dari area tempat duduk' },
+  gsg: { src: '/images/venues/gsg-photo-2.jpg', source: 'https://telkomuniversity.ac.id/telkom-university-terima-kontribusi-endowment-fund-dari-alumni-asrama-c109-plus-elektro91/', credit: 'Kegiatan di GSG · Telkom University', alt: 'Kegiatan di panggung GSG Telkom University' },
+  sport: { src: '/images/venues/sport-photo-2.jpg', source: 'https://smb.telkomuniversity.ac.id/fasilitas', credit: 'Telkom University', alt: 'Lapangan futsal di Sport Center Telkom University' },
+  studentcenter: { src: '/images/venues/studentcenter-photo-2.jpg', source: 'https://smb.telkomuniversity.ac.id/fasilitas', credit: 'Telkom University', alt: 'Lapangan bulu tangkis Student Center Telkom University' },
+  tennis: { src: '/images/venues/tennis-photo-2.jpg', source: 'https://smb.telkomuniversity.ac.id/fasilitas', credit: 'Telkom University', alt: 'Lapangan tenis Telkom University dari sudut lain' },
 };
 const mapUnavailable = <p className="sl-map-message" role="status">Peta 3D belum dapat ditampilkan. Daftar gedung tetap tersedia.</p>;
 
@@ -61,6 +72,10 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
   const [mobileView, setMobileView] = useState<'list' | 'map'>('list');
   const [cameraCommand, setCameraCommand] = useState<CampusCameraCommand>({ venue: null, revision: 0 });
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  const photoSwipeStart = useRef<{ x: number; y: number } | null>(null);
+  const detailRef = useRef<HTMLDivElement | null>(null);
+  const [photoIndex, setPhotoIndex] = useState(0);
+  const [photoPaused, setPhotoPaused] = useState(false);
   const selected = campusVenues.find(venue => venue.id === cameraCommand.venue);
   const mapVenue = selected ?? tuch;
   const normalized = query.trim().toLowerCase();
@@ -78,6 +93,17 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
   const activeVenueIndex = Math.max(0, visibleBuildings.findIndex(result => result.venue.id === selected?.id));
   const activeBuilding = visibleBuildings[activeVenueIndex];
   const selectedResult = visibleBuildings.find(result => result.venue.id === selected?.id);
+  const photos = selectedResult ? [venuePhotos[selectedResult.venue.id], additionalPhotos[selectedResult.venue.id]].filter((photo): photo is (typeof venuePhotos)[VenueId] => !!photo) : [];
+  const activePhoto = photos[photoIndex] ?? photos[0];
+  useEffect(() => {
+    setPhotoIndex(0);
+    if (detailRef.current) detailRef.current.scrollTop = 0;
+  }, [selectedResult?.venue.id]);
+  useEffect(() => {
+    if (photos.length < 2 || photoPaused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const timer = window.setInterval(() => { if (!document.hidden) setPhotoIndex(index => (index + 1) % photos.length); }, 5000);
+    return () => window.clearInterval(timer);
+  }, [photos.length, selectedResult?.venue.id, photoPaused]);
   const selectedRoom = selectedResult?.matches.find(room => room.id_ruangan === roomId);
   const facilities = selectedRoom?.fasilitas ?? activeRooms.find(room => room.id_ruangan === selected?.requestRoomId)?.fasilitas;
   const mappedTerrasBuilding = selected?.id === 'btp' ? 'BATEK (BTP)' : selected?.id === 'sport' ? 'SPORT CENTER' : selected?.id === 'studentcenter' ? 'STUDENT CENTER' : selected?.id === 'tennis' ? 'TENNIS HALL' : selected?.abbreviation;
@@ -192,21 +218,41 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
             {visibleBuildings.length === 0 && <p role="status" className="sl-campus-empty">Tidak ada gedung atau ruangan yang cocok.</p>}
             </div>
             {!selectedResult && <p className="sl-campus-select-hint">Pilih gedung dari daftar atau pin pada peta untuk melihat fasilitas dan cara pengajuan.</p>}
-            {selectedResult && <div className="sl-campus-venue-detail" data-venue-detail={selectedResult.venue.id}>
-                <figure className="sl-campus-venue-photo">
-                  <img src={venuePhotos[selectedResult.venue.id].src} alt={venuePhotos[selectedResult.venue.id].alt} loading="lazy" />
-                  <figcaption><span>{selectedResult.venue.name}</span><a href={venuePhotos[selectedResult.venue.id].source} target="_blank" rel="noreferrer">{venuePhotos[selectedResult.venue.id].credit}</a></figcaption>
+            {selectedResult && <div className="sl-campus-venue-detail" ref={detailRef} data-venue-detail={selectedResult.venue.id}>
+                <figure className="sl-campus-venue-photo" onMouseEnter={() => setPhotoPaused(true)} onMouseLeave={() => setPhotoPaused(false)} onFocusCapture={() => setPhotoPaused(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setPhotoPaused(false); }}
+                  onTouchStart={event => { photoSwipeStart.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }}
+                  onTouchEnd={event => { if (!photoSwipeStart.current || photos.length < 2) return; const dx = event.changedTouches[0].clientX - photoSwipeStart.current.x; const dy = event.changedTouches[0].clientY - photoSwipeStart.current.y; photoSwipeStart.current = null; if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) setPhotoIndex(index => (index + (dx < 0 ? 1 : photos.length - 1)) % photos.length); }}>
+                  <div className="sl-campus-photo-frame">
+                    <img key={activePhoto.src} src={activePhoto.src} alt={activePhoto.alt} loading="eager" />
+                    {photos.length > 1 && <div className="sl-campus-photo-controls">
+                      <button type="button" aria-label="Foto sebelumnya" onClick={() => setPhotoIndex(index => (index + photos.length - 1) % photos.length)}><ChevronLeft size={22} aria-hidden="true" /></button>
+                      <span aria-live="polite">{photoIndex + 1} / {photos.length}</span>
+                      <button type="button" aria-label="Foto berikutnya" onClick={() => setPhotoIndex(index => (index + 1) % photos.length)}><ChevronRight size={22} aria-hidden="true" /></button>
+                    </div>}
+                  </div>
+                  <figcaption><a href={activePhoto.source} target="_blank" rel="noreferrer">Foto: {activePhoto.credit.replace(/^Foto:\s*/, '')}</a></figcaption>
                 </figure>
+                <div className="sl-campus-detail-summary">
+                  <p><strong>{mappedTerrasRooms.length ? `${mappedTerrasRooms.length} ruang tercatat di TERRAS.` : 'Daftar fasilitas belum tersedia di TERRAS.'}</strong> {referenceOnly ? 'Periksa jadwal dan izin melalui TERRAS.' : mode === 'student' ? 'Peminjaman mahasiswa tanpa pembayaran.' : selectedResult.venue.id === 'btp' ? 'Paket tertentu mulai Rp2.700.000/hari.' : 'Tarif dan jadwal dikonfirmasi pengelola.'}</p>
+                  <Dialog>
+                    <DialogTrigger className="sl-campus-detail-open">Lihat fasilitas dan ketentuan <ArrowUpRight size={17} aria-hidden="true" /></DialogTrigger>
+                    <DialogContent className="sl-campus-info-dialog" style={{ width: 'min(720px, calc(100vw - 32px))', maxWidth: 'none', maxHeight: 'calc(100dvh - 32px)' }}>
+                      <DialogHeader>
+                        <DialogTitle>{selectedResult.venue.name}</DialogTitle>
+                        <DialogDescription>Fasilitas dan ketentuan {mode === 'student' ? 'peminjaman mahasiswa' : 'sewa umum'}.</DialogDescription>
+                      </DialogHeader>
+                      <div className="sl-campus-info-content">
                 <div className="sl-campus-venue-links">
                   <a href={selectedResult.venue.information} target="_blank" rel="noreferrer">
                     Informasi resmi {selectedResult.venue.abbreviation} <ArrowUpRight size={16} aria-hidden="true" />
                   </a>
                 </div>
                 {mappedTerrasRooms.length > 0 && <section className="sl-campus-facilities" aria-label={`Fasilitas ${selectedResult.venue.abbreviation}`}>
-                  <div className="sl-campus-facilities-heading"><div><span>REFERENSI FASILITAS</span><h3>Fasilitas di {selectedResult.venue.abbreviation}</h3></div><strong>{mappedTerrasRooms.length} ruang</strong></div>
-                  <ul className="sl-campus-facility-list">{mappedTerrasRooms.map(room => <li key={room.id}><span>{room.name}</span><small>{room.capacity.toLocaleString('id-ID')} orang</small></li>)}</ul>
-                  <p>Data dari TERRAS. Izin penggunaan dan jadwal perlu dikonfirmasi.</p>
+                  <div className="sl-campus-facilities-heading"><div><span>Data fasilitas dari TERRAS</span><h3>Fasilitas di {selectedResult.venue.abbreviation}</h3></div><strong>{mappedTerrasRooms.length} ruang</strong></div>
+                  <ul className="sl-campus-facility-list">{mappedTerrasRooms.map(room => <li key={room.id}><span>{room.name}</span><small><strong>{room.capacity.toLocaleString('id-ID')}</strong> orang</small></li>)}</ul>
+                  <p className="sl-campus-facility-note">Izin penggunaan dan jadwal perlu dikonfirmasi kepada pengelola.</p>
                 </section>}
+                {!mappedTerrasRooms.length && <p>Daftar fasilitas belum tersedia di TERRAS. Periksa informasi resmi gedung.</p>}
                 {referenceOnly ? <><h3>{selectedResult.venue.name}</h3><p>Fasilitas di atas adalah referensi dari TERRAS. Periksa jadwal dan tata cara peminjaman di sana; pengajuan fasilitas olahraga belum diproses melalui formulir SmartLend.</p></> : mode === 'student' ? <>
                   <h3>Peminjaman untuk mahasiswa</h3>
                   <p>Ajukan kegiatan kampus tanpa pembayaran. Siapkan KTM dan proposal kegiatan jika ada.</p>
@@ -249,6 +295,10 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
                     </DialogContent>
                   </Dialog>
                 </div>}
+                      </div>
+                    </DialogContent>
+                  </Dialog>
+                </div>
             </div>}
             {selectedResult && <div className="sl-campus-panel-action">
               {referenceOnly ? <a className="sl-campus-demo-button" href="https://logas.id/booking/guest" target="_blank" rel="noopener noreferrer">Lihat jadwal di TERRAS</a>

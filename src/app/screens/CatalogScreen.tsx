@@ -92,13 +92,13 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
       <div className="sl-shell sl-catalog-intro">
         <header className="sl-inventory-hero" data-catalog-header>
           <div className="sl-inventory-hero-copy">
-            <span className="sl-hero-eyebrow">SmartLend / Layanan kampus</span>
+            <span className="sl-hero-eyebrow">SmartLend <span aria-hidden="true">/</span> Layanan kampus</span>
             {(focusPlan || (accessMode !== 'public' && !onApply)) && <button type="button" onClick={onBack} className="sl-hero-back">
               <ArrowLeft size={17} aria-hidden="true" />
               {focusPlan ? 'Kembali ke Katalog' : 'Kembali'}
             </button>}
             <h1>{focusPlan ? 'Keranjang' : 'Inventaris kampus'}</h1>
-            <p>{focusPlan ? 'Periksa barang dan jumlah yang kamu pilih.' : 'Temukan perlengkapan untuk kegiatanmu dan lihat jadwal peminjaman.'}</p>
+            <p>{focusPlan ? 'Periksa barang dan jumlah yang kamu pilih.' : 'Pilih perlengkapan yang kamu butuhkan. Cek jadwal, lalu ajukan peminjaman.'}</p>
             {onSchedule && !focusPlan && <button type="button" onClick={onSchedule} className="sl-hero-action">
               <CalendarDays size={18} aria-hidden="true" />
               Jadwal Peminjaman

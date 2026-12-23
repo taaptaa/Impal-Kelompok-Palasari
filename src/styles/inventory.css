@@ -265,6 +265,11 @@
 .sl-catalog-intro .sl-hero-action { min-height: 48px; padding-inline: 20px; background: #fff; color: #89172b; font-size: 15px; }
 .sl-catalog-intro .sl-hero-action:hover { background: #f9e7eb; }
 .sl-catalog-intro .sl-hero-back { color: #fff; }
+.sl-catalog-intro .sl-hero-eyebrow { display: inline-flex; align-items: center; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid #ffffff78; color: #f5d8dd; font-family: 'Segoe UI', sans-serif; font-size: 14px; font-weight: 600; letter-spacing: .015em; text-transform: none; }
+.sl-catalog-intro .sl-hero-eyebrow span { color: #ffffff80; }
+.sl-catalog-intro .sl-inventory-hero h1 { max-width: 12ch; margin-top: 22px; font-family: 'Sora', 'Segoe UI', sans-serif; font-size: clamp(48px, 5.7vw, 76px); font-weight: 650; letter-spacing: -.06em; line-height: 1.08; text-wrap: balance; }
+.sl-catalog-intro .sl-inventory-hero p { max-width: 39ch; margin-top: 20px; font-size: clamp(17px, 1.55vw, 21px); line-height: 1.55; text-wrap: pretty; }
+.sl-catalog-intro .sl-hero-action { margin-top: 30px; padding-inline: 22px; font-size: 16px; font-weight: 700; }
 .sl-catalog-page .sl-catalog-heading { padding-top: 8px; }
 .sl-catalog-page .sl-catalog-toolbar { gap: 12px; padding: 12px; border-radius: 18px; box-shadow: 0 12px 28px #2b17200d; }
 .sl-catalog-page .sl-catalog-toolbar > div:first-child input,
