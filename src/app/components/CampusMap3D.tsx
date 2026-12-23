@@ -13,7 +13,7 @@ const minZoom = 1.15;
 const campusPinPosition = [88, -125];
 // Approximate location from the campus map reference supplied for Gedung Tokong Nanas.
 // Clearing west of Gedung Bangkit, between Sport Center and Damar.
-const tokongNanasPosition: [number, number] = [55, -38];
+const tokongNanasPosition: [number, number] = [83, -38];
 const tokongNanasPinHeight = 25;
 export type MapSelectionId = VenueId | 'tokongnanas';
 const campusTrees: Array<[number, number, number]> = [
