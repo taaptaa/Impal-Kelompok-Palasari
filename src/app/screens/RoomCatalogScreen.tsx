@@ -11,7 +11,7 @@ import telkomAerial from 'figma:asset/0e86c95630b818072ace687907edb996034e5029.p
 const CampusMap3D = lazy(() => import('../components/CampusMap3D'));
 const campusPhotoSource = 'https://telkomuniversity.ac.id/wp-content/uploads/2024/08/Buku-Saku-Mahasiswa-Baru-2023_compressed.pdf';
 const venuePhotos: Record<VenueId, { src: string; source: string; credit: string; alt: string }> = {
-  tuch: { src: '/images/venues/tuch-photo.jpg', source: campusPhotoSource, credit: 'Foto: Telkom University', alt: 'Tampak depan Telkom University Convention Hall' },
+  tuch: { src: '/images/venues/tuch-photo.png', source: '', credit: 'TUCH · Telkom University', alt: 'Suasana wisuda di dalam Telkom University Convention Hall' },
   tult: { src: '/images/venues/tult-photo.jpg', source: 'https://smb.telkomuniversity.ac.id/wp-content/uploads/2023/03/Brosur-Magister-Telkom-University-2023.pdf', credit: 'Foto: Telkom University', alt: 'Gedung Telkom University Landmark Tower dilihat dari udara' },
   btp: { src: '/images/venues/btp-photo.jpg', source: 'https://commons.wikimedia.org/wiki/File:Gedung_Bandung_Techno_Park_Telkom_University.jpg', credit: 'Foto: Wikimedia Commons', alt: 'Gedung Bandung Techno Park' },
   damar: { src: '/images/venues/damar-photo.png', source: '', credit: 'Gedung Damar', alt: 'Auditorium Gedung Damar dengan kursi merah' },
@@ -21,7 +21,7 @@ const venuePhotos: Record<VenueId, { src: string; source: string; credit: string
   tennis: { src: '/images/venues/tennis-photo.jpg', source: campusPhotoSource, credit: 'Foto: Telkom University', alt: 'Lapangan tenis Telkom University' },
 };
 const additionalPhotos: Partial<typeof venuePhotos> = {
-  tuch: { src: '/images/venues/tuch-photo-2.jpg', source: 'https://telkomuniversity.ac.id/telkom-university-gelar-wisuda-ramah-difabel-hadirkan-penerjemah-bahasa-isyarat/', credit: 'Kegiatan di TUCH · Telkom University', alt: 'Kegiatan wisuda di dalam Telkom University Convention Hall' },
+  tuch: { src: '/images/venues/tuch-photo-2.png', source: '', credit: 'TUCH · Telkom University', alt: 'Panggung acara di dalam Telkom University Convention Hall' },
   tult: { src: telkomAerial, source: 'https://telkomuniversity.ac.id/', credit: 'Telkom University', alt: 'Kawasan kampus Telkom University dan Landmark Tower dari udara' },
   btp: { src: '/images/venues/btp-photo-2.jpg', source: 'https://commons.wikimedia.org/wiki/File:Bandung_Techno_Park_Telkom_University_View.jpg', credit: 'Wikimedia Commons', alt: 'Kawasan Bandung Techno Park dari udara' },
   damar: { src: '/images/venues/damar-photo-2.jpg', source: 'https://smb.telkomuniversity.ac.id/fasilitas', credit: 'Telkom University', alt: 'Auditorium Damar dilihat dari area tempat duduk' },
@@ -31,6 +31,7 @@ const additionalPhotos: Partial<typeof venuePhotos> = {
   tennis: { src: '/images/venues/tennis-photo-2.jpg', source: 'https://smb.telkomuniversity.ac.id/fasilitas', credit: 'Telkom University', alt: 'Lapangan tenis Telkom University dari sudut lain' },
 };
 const thirdPhotos: Partial<typeof venuePhotos> = {
+  tuch: { src: '/images/venues/tuch-photo-3.png', source: '', credit: 'TUCH · Telkom University', alt: 'Tampak luar Telkom University Convention Hall' },
   gsg: { src: '/images/venues/gsg-photo-3.png', source: '', credit: 'GSG · Telkom University', alt: 'Interior lobi Gedung Serba Guna Telkom University' },
 };
 const mapUnavailable = <p className="sl-map-message" role="status">Peta 3D belum dapat ditampilkan. Daftar gedung tetap tersedia.</p>;

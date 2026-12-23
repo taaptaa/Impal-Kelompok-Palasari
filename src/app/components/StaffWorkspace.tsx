@@ -2,7 +2,7 @@ import { Boxes, ClipboardCheck, ClipboardList, Handshake, LogOut, RotateCcw, Use
 import type { ReactNode } from 'react';
 import type { User } from '../types';
 import type { WarehouseScreen } from '../navigation';
-import smartLendLogo from '../../assets/smartlend-logo.svg';
+import telkomLogo from '../../assets/623803f2801f48df421c6a73b102830c97d7f2c1.png';
 
 type StaffScreen = 'dashboard' | 'profile' | WarehouseScreen;
 export function StaffWorkspace({ user, screen, onNavigate, onLogout, children }: {
@@ -28,7 +28,7 @@ export function StaffWorkspace({ user, screen, onNavigate, onLogout, children }:
   return <div className="sl-staff-workspace" data-workspace={user.role}>
     <header className="sl-staff-rail">
       <div className="sl-staff-brand">
-        <div><img src={smartLendLogo} alt="SmartLend" width={142} height={32} /><small>Telkom University · {role}</small></div>
+        <div><span className="sl-staff-brand"><span className="sl-telkom-icon-crop"><img src={telkomLogo} alt="" /></span><strong>SmartLend</strong></span><small>Telkom University · {role}</small></div>
       </div>
       <nav className="sl-admin-tabs sl-staff-tabs" aria-label={'Navigasi ' + role}>
         {links.map(({ screen: target, label, icon: Icon }) => (

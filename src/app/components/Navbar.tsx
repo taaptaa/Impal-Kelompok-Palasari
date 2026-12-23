@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { User, LogOut, LogIn, ShoppingCart } from 'lucide-react';
 import { User as UserType } from '../types';
 import type { MainScreen } from '../navigation';
-import smartLendLogo from '../../assets/smartlend-logo.svg';
+import telkomLogo from '../../assets/623803f2801f48df421c6a73b102830c97d7f2c1.png';
 
 interface NavbarProps {
   user: UserType | null;
@@ -39,7 +39,7 @@ export function Navbar({ user, onLogout, onLogin, currentScreen = 'home', onNavi
             <button type="button" disabled={!onNavigate} onClick={() => onNavigate?.(user ? 'home' : 'catalog')} aria-label={user ? 'SmartLend Home' : 'SmartLend Katalog'}
               className="sl-site-wordmark"
             >
-              <img src={smartLendLogo} alt="" width={163} height={36} />
+              <span className="sl-site-brand"><span className="sl-telkom-icon-crop"><img src={telkomLogo} alt="" /></span><span>SmartLend</span></span>
             </button>
             <div className="hidden lg:flex items-center gap-4">
               {onNavigate && links.map(link => <button key={link.id} type="button" data-nav={link.id} onClick={() => navigate(link.id)} aria-current={currentScreen === link.id ? 'page' : undefined}

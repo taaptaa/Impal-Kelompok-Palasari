@@ -106,7 +106,7 @@
 .sl-hero-eyebrow { color: #8f2534; font-size: 12px; font-weight: 800; letter-spacing: .11em; text-transform: uppercase; }
 .sl-hero-logo { width: clamp(120px, 12vw, 160px); height: auto; }
 .sl-hero-telkom-mark { display: block; width: 64px; height: 42px; overflow: hidden; }
-.sl-hero-telkom-mark img { display: block; width: 163px; max-width: none; height: 36px; }
+.sl-hero-telkom-mark img { display: block; width: auto; max-width: none; height: 36px; filter: brightness(0) saturate(100%) invert(16%) sepia(87%) saturate(2227%) hue-rotate(328deg) brightness(78%) contrast(96%); }
 .sl-inventory-hero h1, .sl-page-title h1 {
   font-weight: 760;
   font-size: clamp(34px, 4.7vw, 66px);
@@ -234,7 +234,11 @@
 .sl-footer-logo { display: grid; place-items: center; background: var(--inventory-red); border-radius: 7px; padding: 9px 12px; }
 .sl-footer-logo img { width: 86px; height: auto; }
 .sl-footer-telkom-mark { width: 42px; height: 42px; overflow: hidden; padding: 4px; }
-.sl-footer-telkom-mark img { width: 163px; max-width: none; height: 36px; }
+.sl-footer-telkom-mark img { width: auto; max-width: none; height: 32px; filter: brightness(0) saturate(100%) invert(16%) sepia(87%) saturate(2227%) hue-rotate(328deg) brightness(78%) contrast(96%); }
+.sl-site-brand, .sl-staff-brand { display: inline-flex; align-items: center; gap: 7px; color: var(--inventory-red); font-weight: 750; letter-spacing: -.03em; }
+.sl-site-brand { font-size: 21px; }
+.sl-telkom-icon-crop { display: inline-block; width: 36px; height: 34px; overflow: hidden; flex: none; }
+.sl-telkom-icon-crop img { display: block; width: auto; max-width: none; height: 34px; filter: brightness(0) saturate(100%) invert(16%) sepia(87%) saturate(2227%) hue-rotate(328deg) brightness(78%) contrast(96%); }
 .sl-site-footer address, .sl-site-footer p { color: var(--inventory-muted); font-size: 13px; line-height: 1.5; }
 .sl-site-footer address { margin-top: 12px; font-style: normal; }
 .sl-site-footer nav { display: flex; flex-direction: column; align-items: flex-start; }
