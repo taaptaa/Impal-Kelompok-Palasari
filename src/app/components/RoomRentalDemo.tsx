@@ -7,8 +7,8 @@ import { campusTime } from './LoanSummary';
 import { LoanPeriodPicker } from './loans/LoanPeriodPicker';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 
-export function RoomRentalDemo({ venue, label, mode, available }: {
-  venue: VenueId; label: string; mode: RoomRequestMode; available: boolean | null;
+export function RoomRentalDemo({ venue, label, mode, available, actionLabel }: {
+  venue: VenueId; label: string; mode: RoomRequestMode; available: boolean | null; actionLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState('');
@@ -93,7 +93,7 @@ export function RoomRentalDemo({ venue, label, mode, available }: {
       setEnd('');
     }
   }}>
-    <DialogTrigger className="sl-campus-demo-button">{student ? `Ajukan pinjam ${label}` : `Ajukan sewa ${label}`}</DialogTrigger>
+    <DialogTrigger className="sl-campus-demo-button">{actionLabel ?? (student ? 'Ajukan pinjam' : 'Ajukan sewa')}</DialogTrigger>
     <DialogContent className="sl-campus-demo-dialog">
       <DialogHeader className="pr-8">
         <DialogTitle>{student ? 'Peminjaman Mahasiswa' : 'Sewa Umum'} · {label}</DialogTitle>

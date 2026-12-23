@@ -1,4 +1,4 @@
-import telkomLogo from 'figma:asset/623803f2801f48df421c6a73b102830c97d7f2c1.png';
+import telkomMark from '../../assets/smartlend-logo.svg';
 import { Instagram, Linkedin, Youtube } from 'lucide-react';
 import type { MainScreen } from '../navigation';
 
@@ -13,7 +13,7 @@ export function SiteFooter({ onNavigate, showLoans }: SiteFooterProps) {
       <div className="sl-shell sl-footer-grid">
         <div className="sl-footer-brand">
           <div>
-            <span className="sl-footer-logo"><img src={telkomLogo} alt="Telkom University" /></span>
+            <span className="sl-footer-logo sl-footer-telkom-mark"><img src={telkomMark} alt="Logo Telkom University" /></span>
             <strong>SmartLend</strong>
           </div>
           <address>Jl. Telekomunikasi No. 1<br />Terusan Buah Batu, Bandung 40257</address>

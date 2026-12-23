@@ -14,8 +14,8 @@ const venuePhotos: Record<VenueId, { src: string; source: string; credit: string
   tuch: { src: '/images/venues/tuch-photo.jpg', source: campusPhotoSource, credit: 'Foto: Telkom University', alt: 'Tampak depan Telkom University Convention Hall' },
   tult: { src: '/images/venues/tult-photo.jpg', source: 'https://smb.telkomuniversity.ac.id/wp-content/uploads/2023/03/Brosur-Magister-Telkom-University-2023.pdf', credit: 'Foto: Telkom University', alt: 'Gedung Telkom University Landmark Tower dilihat dari udara' },
   btp: { src: '/images/venues/btp-photo.jpg', source: 'https://commons.wikimedia.org/wiki/File:Gedung_Bandung_Techno_Park_Telkom_University.jpg', credit: 'Foto: Wikimedia Commons', alt: 'Gedung Bandung Techno Park' },
-  damar: { src: '/images/venues/damar-photo.jpg', source: campusPhotoSource, credit: 'Foto: Telkom University', alt: 'Interior Auditorium Gedung Damar' },
-  gsg: { src: '/images/venues/gsg-photo.jpg', source: 'https://telkomuniversity.ac.id/en/telkom-university-gelar-halal-bihalal-1446-h-momentum-mempererat-tali-silaturahmi-dan-semangat-kolaborasi/', credit: 'Kegiatan di GSG · Telkom University', alt: 'Kegiatan di dalam Gedung Serba Guna Telkom University' },
+  damar: { src: '/images/venues/damar-photo.png', source: '', credit: 'Gedung Damar', alt: 'Auditorium Gedung Damar dengan kursi merah' },
+  gsg: { src: '/images/venues/gsg-photo.png', source: '', credit: 'GSG · Telkom University', alt: 'Panggung di dalam Gedung Serba Guna Telkom University' },
   sport: { src: '/images/venues/sport-photo.jpg', source: campusPhotoSource, credit: 'Foto: Telkom University', alt: 'Bangunan Sport Center Telkom University' },
   studentcenter: { src: '/images/venues/studentcenter-photo.jpg', source: campusPhotoSource, credit: 'Foto: Telkom University', alt: 'Lapangan bulu tangkis dalam Student Center' },
   tennis: { src: '/images/venues/tennis-photo.jpg', source: campusPhotoSource, credit: 'Foto: Telkom University', alt: 'Lapangan tenis Telkom University' },
@@ -25,10 +25,13 @@ const additionalPhotos: Partial<typeof venuePhotos> = {
   tult: { src: telkomAerial, source: 'https://telkomuniversity.ac.id/', credit: 'Telkom University', alt: 'Kawasan kampus Telkom University dan Landmark Tower dari udara' },
   btp: { src: '/images/venues/btp-photo-2.jpg', source: 'https://commons.wikimedia.org/wiki/File:Bandung_Techno_Park_Telkom_University_View.jpg', credit: 'Wikimedia Commons', alt: 'Kawasan Bandung Techno Park dari udara' },
   damar: { src: '/images/venues/damar-photo-2.jpg', source: 'https://smb.telkomuniversity.ac.id/fasilitas', credit: 'Telkom University', alt: 'Auditorium Damar dilihat dari area tempat duduk' },
-  gsg: { src: '/images/venues/gsg-photo-2.jpg', source: 'https://telkomuniversity.ac.id/telkom-university-terima-kontribusi-endowment-fund-dari-alumni-asrama-c109-plus-elektro91/', credit: 'Kegiatan di GSG · Telkom University', alt: 'Kegiatan di panggung GSG Telkom University' },
+  gsg: { src: '/images/venues/gsg-photo-2.png', source: '', credit: 'GSG · Telkom University', alt: 'Tampak depan Gedung Serba Guna Telkom University' },
   sport: { src: '/images/venues/sport-photo-2.jpg', source: 'https://smb.telkomuniversity.ac.id/fasilitas', credit: 'Telkom University', alt: 'Lapangan futsal di Sport Center Telkom University' },
   studentcenter: { src: '/images/venues/studentcenter-photo-2.jpg', source: 'https://smb.telkomuniversity.ac.id/fasilitas', credit: 'Telkom University', alt: 'Lapangan bulu tangkis Student Center Telkom University' },
   tennis: { src: '/images/venues/tennis-photo-2.jpg', source: 'https://smb.telkomuniversity.ac.id/fasilitas', credit: 'Telkom University', alt: 'Lapangan tenis Telkom University dari sudut lain' },
+};
+const thirdPhotos: Partial<typeof venuePhotos> = {
+  gsg: { src: '/images/venues/gsg-photo-3.png', source: '', credit: 'GSG · Telkom University', alt: 'Interior lobi Gedung Serba Guna Telkom University' },
 };
 const mapUnavailable = <p className="sl-map-message" role="status">Peta 3D belum dapat ditampilkan. Daftar gedung tetap tersedia.</p>;
 
@@ -93,7 +96,7 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
   const activeVenueIndex = Math.max(0, visibleBuildings.findIndex(result => result.venue.id === selected?.id));
   const activeBuilding = visibleBuildings[activeVenueIndex];
   const selectedResult = visibleBuildings.find(result => result.venue.id === selected?.id);
-  const photos = selectedResult ? [venuePhotos[selectedResult.venue.id], additionalPhotos[selectedResult.venue.id]].filter((photo): photo is (typeof venuePhotos)[VenueId] => !!photo) : [];
+  const photos = selectedResult ? [venuePhotos[selectedResult.venue.id], additionalPhotos[selectedResult.venue.id], thirdPhotos[selectedResult.venue.id]].filter((photo): photo is (typeof venuePhotos)[VenueId] => !!photo) : [];
   const activePhoto = photos[photoIndex] ?? photos[0];
   useEffect(() => {
     setPhotoIndex(0);
@@ -110,6 +113,7 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
   const mappedTerrasRooms = terrasRooms.filter(room => room.building === mappedTerrasBuilding &&
     (selected?.id !== 'sport' || ['Lapangan Futsal','Lapangan Basket','Lapangan Volley'].includes(room.name)));
   const referenceOnly = selectedResult && ['sport','studentcenter','tennis'].includes(selectedResult.venue.id);
+  const actionLabel = mode === 'student' ? 'Ajukan pinjam' : 'Ajukan sewa';
 
   function changeCamera(venue: VenueId | null, clearFilters = false, view?: CampusCameraCommand['view'], nextMode = mode) {
     setCameraCommand(previous => ({ venue, view, revision: previous.revision + 1 }));
@@ -230,7 +234,6 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
                       <button type="button" aria-label="Foto berikutnya" onClick={() => setPhotoIndex(index => (index + 1) % photos.length)}><ChevronRight size={22} aria-hidden="true" /></button>
                     </div>}
                   </div>
-                  <figcaption><a href={activePhoto.source} target="_blank" rel="noreferrer">Foto: {activePhoto.credit.replace(/^Foto:\s*/, '')}</a></figcaption>
                 </figure>
                 <div className="sl-campus-detail-summary">
                   <p><strong>{mappedTerrasRooms.length ? `${mappedTerrasRooms.length} ruang tercatat di TERRAS.` : 'Daftar fasilitas belum tersedia di TERRAS.'}</strong> {referenceOnly ? 'Periksa jadwal dan izin melalui TERRAS.' : mode === 'student' ? 'Peminjaman mahasiswa tanpa pembayaran.' : selectedResult.venue.id === 'btp' ? 'Paket tertentu mulai Rp2.700.000/hari.' : 'Tarif dan jadwal dikonfirmasi pengelola.'}</p>
@@ -301,9 +304,10 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
                 </div>
             </div>}
             {selectedResult && <div className="sl-campus-panel-action">
-              {referenceOnly ? <a className="sl-campus-demo-button" href="https://logas.id/booking/guest" target="_blank" rel="noopener noreferrer">Lihat jadwal di TERRAS</a>
-                : selectedResult.venue.id === 'btp' ? <a className="sl-campus-demo-button" href={selectedResult.venue.information} target="_blank" rel="noopener noreferrer">Lihat pilihan sewa di BTP</a>
+              {referenceOnly ? <a className="sl-campus-demo-button" href="https://logas.id/booking/guest" target="_blank" rel="noopener noreferrer">{actionLabel}</a>
+                : selectedResult.venue.id === 'btp' ? <a className="sl-campus-demo-button" href={selectedResult.venue.information} target="_blank" rel="noopener noreferrer">{actionLabel}</a>
                 : <RoomRentalDemo key={selectedResult.venue.id + ':' + mode} venue={selectedResult.venue.id} label={selectedResult.venue.abbreviation}
+                    actionLabel={actionLabel}
                     mode={mode} available={intake && intake.enabled && (mode === 'student' ? intake.studentDocuments
                       : selectedResult.venue.id === 'tuch' || intake.sharedVenues)} />}
             </div>}

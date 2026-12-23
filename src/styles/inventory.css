@@ -231,6 +231,8 @@
 .sl-footer-brand strong { font-size: 19px; letter-spacing: -.03em; }
 .sl-footer-logo { display: grid; place-items: center; background: var(--inventory-red); border-radius: 7px; padding: 9px 12px; }
 .sl-footer-logo img { width: 86px; height: auto; }
+.sl-footer-telkom-mark { width: 42px; height: 42px; overflow: hidden; padding: 4px; }
+.sl-footer-telkom-mark img { width: 163px; max-width: none; height: 36px; }
 .sl-site-footer address, .sl-site-footer p { color: var(--inventory-muted); font-size: 13px; line-height: 1.5; }
 .sl-site-footer address { margin-top: 12px; font-style: normal; }
 .sl-site-footer nav { display: flex; flex-direction: column; align-items: flex-start; }

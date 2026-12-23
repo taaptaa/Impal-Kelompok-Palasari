@@ -74,10 +74,10 @@
 .sl-campus-venue strong { font-size: 16px; line-height: 1.35; }
 .sl-campus-venue small { margin-top: 4px; color: var(--inventory-muted); font-size: 14px; line-height: 1.4; }
 .sl-campus-venue-detail { display: flex; flex-direction: column; gap: 10px; flex: 1 1 130px; min-height: 0; min-width: 0; overflow: hidden; padding: 12px 2px 4px; border-top: 1px solid var(--inventory-line); }
-.sl-campus-detail-summary { display: grid; align-content: start; gap: 8px; min-height: 0; }
+.sl-campus-detail-summary { display: grid; align-content: start; gap: 8px; flex: 0 0 auto; min-height: 0; }
 .sl-campus-detail-summary p { font-size: 14px; line-height: 1.45; }
 .sl-campus-detail-summary strong { color: var(--inventory-ink); }
-.sl-campus-detail-open { display: inline-flex; align-items: center; gap: 6px; justify-self: start; color: var(--inventory-red); font-size: 14px; font-weight: 750; text-decoration: underline; text-underline-offset: 3px; }
+.sl-campus-detail-open { display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 44px; color: var(--inventory-red); font-size: 14px; font-weight: 750; text-decoration: underline; text-underline-offset: 3px; }
 .sl-campus-info-dialog { overflow-y: auto; background: #fff; padding: 24px; }
 .sl-campus-info-content { display: grid; gap: 16px; margin-top: 16px; }
 .sl-campus-select-hint { flex: 1 1 auto; padding-top: 14px; border-top: 1px solid var(--inventory-line); color: var(--inventory-muted); font-size: 15px; line-height: 1.5; }
@@ -87,7 +87,7 @@
 .sl-campus-facilities { position: relative; padding-block: 16px; border-block: 1px solid var(--inventory-line); }
 .sl-campus-venue-photo { flex: none; min-width: 0; overflow: hidden; border-radius: 12px; background: #f7f5f4; }
 .sl-campus-photo-frame { position: relative; }
-.sl-campus-venue-photo img { display: block; width: 100%; height: clamp(190px, 20vw, 230px); object-fit: cover; }
+.sl-campus-venue-photo img { display: block; width: 100%; height: clamp(180px, 17vw, 200px); object-fit: cover; }
 .sl-campus-photo-controls { position: absolute; right: 10px; bottom: 10px; left: 10px; display: flex; align-items: center; justify-content: space-between; color: #fff; font-size: 13px; font-weight: 700; pointer-events: none; }
 .sl-campus-photo-controls button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #271f22c9; color: #fff; pointer-events: auto; }
 .sl-campus-photo-controls button:hover { background: #aa142b; }
