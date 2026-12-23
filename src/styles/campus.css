@@ -46,6 +46,7 @@
 }
 .sl-map-pin[aria-pressed='true'] { background: #9c1830; color: #fff; }
 .sl-map-campus-pin { background: #9c1830; color: #fff; }
+.sl-map-landmark-pin { background: #355d4c; color: #fff; border-color: #fff; }
 .sl-map-pin::after { content: ''; position: absolute; bottom: -7px; left: 50%; width: 11px; height: 11px; background: inherit; border-right: 2px solid #fff; border-bottom: 2px solid #fff; transform: translateX(-50%) rotate(45deg); }
 .sl-map-controls { position: absolute; bottom: 12px; right: 12px; display: grid; grid-template-columns: repeat(4,44px); gap: 3px; padding: 3px; border-radius: 10px; background: #fff; box-shadow: 0 2px 9px #30342e26; }
 .sl-map-controls button { display: grid; place-items: center; border-radius: 7px; color: #333a35; }
@@ -75,11 +76,21 @@
 .sl-campus-venue small { margin-top: 4px; color: var(--inventory-muted); font-size: 14px; line-height: 1.4; }
 .sl-campus-venue-detail { display: flex; flex-direction: column; gap: 10px; flex: 1 1 130px; min-height: 0; min-width: 0; overflow: hidden; padding: 12px 2px 4px; border-top: 1px solid var(--inventory-line); }
 .sl-campus-detail-summary { display: grid; align-content: start; gap: 8px; flex: 0 0 auto; min-height: 0; }
-.sl-campus-detail-summary p { font-size: 14px; line-height: 1.45; }
+.sl-campus-detail-summary p { font-size: 15px; line-height: 1.5; }
 .sl-campus-detail-summary strong { color: var(--inventory-ink); }
 .sl-campus-detail-open { display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 44px; color: var(--inventory-red); font-size: 14px; font-weight: 750; text-decoration: underline; text-underline-offset: 3px; }
 .sl-campus-info-dialog { overflow-y: auto; background: #fff; padding: 24px; }
 .sl-campus-info-content { display: grid; gap: 16px; margin-top: 16px; }
+.sl-campus-next-steps { display: grid; gap: 10px; padding: 14px; border: 1px solid #ead8dc; border-radius: 12px; background: linear-gradient(135deg, #fff8f8, #fff); }
+.sl-campus-next-steps-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.sl-campus-next-steps-heading span { color: var(--inventory-muted); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.sl-campus-next-steps-heading strong { color: var(--inventory-red); font-size: 13px; }
+.sl-campus-next-steps ol { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.sl-campus-next-steps li { display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: start; gap: 8px; }
+.sl-campus-next-steps li > b { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #f8e7ea; color: var(--inventory-red); font-size: 13px; }
+.sl-campus-next-steps li span { display: grid; gap: 1px; }
+.sl-campus-next-steps li strong { color: var(--inventory-ink); font-size: 14px; line-height: 1.35; }
+.sl-campus-next-steps li small { color: var(--inventory-muted); font-size: 13px; line-height: 1.4; }
 .sl-campus-select-hint { flex: 1 1 auto; padding-top: 14px; border-top: 1px solid var(--inventory-line); color: var(--inventory-muted); font-size: 15px; line-height: 1.5; }
 .sl-campus-panel-action { flex: none; padding-top: 10px; border-top: 1px solid var(--inventory-line); }
 .sl-campus-panel-action .sl-campus-demo-button { display: flex; justify-content: center; align-items: center; width: 100%; font-size: 16px; }
@@ -87,7 +98,7 @@
 .sl-campus-facilities { position: relative; padding-block: 16px; border-block: 1px solid var(--inventory-line); }
 .sl-campus-venue-photo { flex: none; min-width: 0; overflow: hidden; border-radius: 12px; background: #f7f5f4; }
 .sl-campus-photo-frame { position: relative; }
-.sl-campus-venue-photo img { display: block; width: 100%; height: clamp(180px, 17vw, 200px); object-fit: cover; }
+.sl-campus-venue-photo img { display: block; width: 100%; height: clamp(190px, 20vw, 220px); object-fit: cover; }
 .sl-campus-photo-controls { position: absolute; right: 10px; bottom: 10px; left: 10px; display: flex; align-items: center; justify-content: space-between; color: #fff; font-size: 13px; font-weight: 700; pointer-events: none; }
 .sl-campus-photo-controls button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #271f22c9; color: #fff; pointer-events: auto; }
 .sl-campus-photo-controls button:hover { background: #aa142b; }

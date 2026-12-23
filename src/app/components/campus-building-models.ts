@@ -4,6 +4,55 @@ type Vertex = [number, number, number];
 type Footprint = number[][];
 type Project = (point: number[], height?: number) => number[];
 
+/** A small landmark model used for the Tokong Nanas location pin. */
+export const tokongNanasFootprint: Footprint = [[-8, -8], [42, -8], [42, 31], [-8, 31]];
+
+export function paintTokongNanas(
+  context: CanvasRenderingContext2D,
+  footprint: Footprint,
+  project: Project,
+  selected: boolean,
+): Path2D[] {
+  const hits: Path2D[] = [];
+  const paint = (vertices: Vertex[], fill: string, stroke = '#728078', width = .8) => {
+    const shape = new Path2D();
+    vertices.forEach(([x, y, z], index) => {
+      const [px, py] = project([x, y], z);
+      if (index) shape.lineTo(px, py); else shape.moveTo(px, py);
+    });
+    shape.closePath();
+    context.fillStyle = fill;
+    context.fill(shape);
+    context.strokeStyle = stroke;
+    context.lineWidth = width;
+    context.stroke(shape);
+    hits.push(shape);
+  };
+  const [left, top, right, bottom] = [
+    Math.min(...footprint.map(point => point[0])),
+    Math.min(...footprint.map(point => point[1])),
+    Math.max(...footprint.map(point => point[0])),
+    Math.max(...footprint.map(point => point[1])),
+  ];
+  const wallHeight = 17;
+  paint(elevation(footprint, 0), '#8d9690', selected ? '#9c1830' : '#6e7971', 1.5);
+  footprint.forEach((a, index) => {
+    const b = footprint[(index + 1) % footprint.length];
+    paint([[a[0], a[1], 0], [b[0], b[1], 0], [b[0], b[1], wallHeight], [a[0], a[1], wallHeight]],
+      index % 2 ? '#d6d9d1' : '#c2cbc3', selected ? '#9c1830' : '#8b958e', 1);
+  });
+  paint([[left, top, wallHeight], [right, top, wallHeight], [right, bottom, wallHeight], [left, bottom, wallHeight]],
+    selected ? '#e7b8bf' : '#e5e9e1', selected ? '#9c1830' : '#7d8880', 1.2);
+  // A raised central roof gives the otherwise simple footprint a readable 3D silhouette.
+  const roof = [[left + 5, top + 4, wallHeight], [right - 5, top + 4, wallHeight], [right - 5, bottom - 4, wallHeight], [left + 5, bottom - 4, wallHeight]];
+  const ridge = [[left + 5, (top + bottom) / 2, wallHeight + 7], [right - 5, (top + bottom) / 2, wallHeight + 7]];
+  paint([roof[0], roof[1], ridge[1], ridge[0]], selected ? '#a51c37' : '#9b5548', selected ? '#9c1830' : '#764239');
+  paint([roof[1], roof[2], ridge[1]], selected ? '#8e1730' : '#7e423a', selected ? '#9c1830' : '#6d3834');
+  paint([roof[2], roof[3], ridge[0], ridge[1]], selected ? '#a51c37' : '#8f4a40', selected ? '#9c1830' : '#703b35');
+  paint([roof[3], roof[0], ridge[0]], selected ? '#b96154' : '#a35c4e', selected ? '#9c1830' : '#7a443b');
+  return hits;
+}
+
 function elevation(points: Footprint, height: number): Vertex[] {
   return points.map(([x, y]) => [x, y, height]);
 }

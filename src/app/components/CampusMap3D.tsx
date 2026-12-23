@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Minus, Plus, RotateCcw, RotateCw } from 'lucide-react';
 import { campusLandmarks, campusVenues, type VenueId } from '../data/campus-venues';
-import { paintVenue } from './campus-building-models';
+import { paintTokongNanas, paintVenue, tokongNanasFootprint } from './campus-building-models';
 import { drawBandungContext, loadBandungContext } from './campus-context';
 import geometry from '../data/tuch-map-geometry.json';
 
@@ -11,24 +11,36 @@ const venuesByOsmId = new Map(campusVenues.map(venue => [venue.osmId, venue.id])
 const maxZoom = 10;
 const minZoom = 1.15;
 const campusPinPosition = [88, -125];
+// Approximate location from the campus map reference supplied for Gedung Tokong Nanas.
+const tokongNanasPosition: [number, number] = [35, 24];
+const tokongNanasPinHeight = 25;
+export type MapSelectionId = VenueId | 'tokongnanas';
+const campusTrees: Array<[number, number, number]> = [
+  [-35, -2, 11], [5, -26, 10], [72, -8, 12], [86, 54, 9],
+  [-22, 72, 10], [10, 115, 12], [186, 92, 10], [204, 242, 11],
+];
 const entranceViewAngle = Math.PI - .48;
 const keyboardPan: Record<string, [number, number]> = {
   ArrowUp: [0,34], ArrowDown: [0,-34], ArrowLeft: [34,0], ArrowRight: [-34,0],
 };
 
 export interface CampusCameraCommand {
-  venue: VenueId | null;
+  venue: MapSelectionId | null;
   revision: number;
   view?: 'bandung';
 }
 
 interface Props {
   cameraCommand: CampusCameraCommand;
-  onSelect: (id: VenueId) => void;
+  onSelect: (id: MapSelectionId) => void;
   onCampusOverview: () => void;
 }
 
 function focus(command: CampusCameraCommand, angle: number) {
+  if (command.venue === 'tokongnanas') {
+    return { x: tokongNanasPosition[0], y: tokongNanasPosition[1] - tokongNanasPinHeight * .42, angle,
+      zoom: 3.25, tilt: .68 };
+  }
   const venue = campusVenues.find(entry => entry.id === command.venue);
   if (!venue) return command.view === 'bandung' ? bandungOverview : overview;
   const [x, y] = venue.position;
@@ -39,8 +51,9 @@ function focus(command: CampusCameraCommand, angle: number) {
 export default function CampusMap3D({ cameraCommand, onSelect, onCampusOverview }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const markers = useRef<Partial<Record<VenueId, HTMLButtonElement | null>>>({});
+  const tokongNanasMarker = useRef<HTMLButtonElement>(null);
   const campusMarker = useRef<HTMLButtonElement>(null);
-  const hitTest = useRef<(x: number, y: number) => VenueId | undefined>(() => undefined);
+  const hitTest = useRef<(x: number, y: number) => MapSelectionId | undefined>(() => undefined);
   const [camera, setCamera] = useState(() => focus(cameraCommand, overview.angle));
   const displayed = useRef(camera);
   const drag = useRef<{ id: number; x: number; y: number; moved: number } | null>(null);
@@ -159,7 +172,7 @@ export default function CampusMap3D({ cameraCommand, onSelect, onCampusOverview 
           building,
           depth: building.points.reduce((sum,[x,y]) => sum + depth(x,y), 0) / building.points.length,
         })).sort((a,b) => a.depth - b.depth);
-        const selectable: { id: VenueId; paths: Path2D[] }[] = [];
+        const selectable: { id: MapSelectionId; paths: Path2D[] }[] = [];
         for (const { building } of sorted) {
           const { points, height } = building;
           const venue = venuesByOsmId.get(building.id);
@@ -188,6 +201,28 @@ export default function CampusMap3D({ cameraCommand, onSelect, onCampusOverview 
         }
         const tennisFootprint = [[80,425],[112,425],[112,463],[80,463]];
         selectable.push({ id: 'tennis', paths: paintVenue(ctx, 'tennis', tennisFootprint, point, cameraCommand.venue === 'tennis') });
+        // Render the requested Tokong Nanas landmark and a restrained set of campus trees.
+        for (const [x, y, size] of campusTrees) {
+          const [baseX, baseY] = point([x, y]);
+          const [topX, topY] = point([x, y], size * 1.25);
+          const [sideX, sideY] = point([x + size, y], size * 1.25);
+          const [crossX, crossY] = point([x, y + size * .7], size * 1.25);
+          ctx.strokeStyle = '#76624d';
+          ctx.lineWidth = Math.max(1.2, scale * 1.8);
+          ctx.beginPath(); ctx.moveTo(baseX, baseY); ctx.lineTo(topX, topY); ctx.stroke();
+          ctx.fillStyle = '#3f7e58';
+          ctx.beginPath();
+          ctx.ellipse(topX, topY, Math.max(4, Math.abs(sideX - topX)), Math.max(3, Math.abs(crossY - topY)), 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#6fa16a';
+          ctx.beginPath();
+          ctx.ellipse(topX - Math.abs(sideX - topX) * .28, topY - Math.abs(crossY - topY) * .25,
+            Math.max(2, Math.abs(sideX - topX) * .48), Math.max(2, Math.abs(crossY - topY) * .42), 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        const tokongPaths = paintTokongNanas(ctx, tokongNanasFootprint.map(([x, y]) => [x + tokongNanasPosition[0], y + tokongNanasPosition[1]]), point,
+          cameraCommand.venue === 'tokongnanas');
+        selectable.push({ id: 'tokongnanas', paths: tokongPaths });
         ctx.font = '600 11px system-ui';
         ctx.textAlign = 'center';
         for (const label of campusLandmarks) {
@@ -218,6 +253,13 @@ export default function CampusMap3D({ cameraCommand, onSelect, onCampusOverview 
         pin.style.left = x + 'px';
         pin.style.top = y + 'px';
         pin.style.visibility = regionalView || x < 32 || x > width - 32 || y < 52 || y > height ? 'hidden' : 'visible';
+      }
+      const tokongMarker = tokongNanasMarker.current;
+      if (tokongMarker) {
+        const [x, y] = point(tokongNanasPosition, tokongNanasPinHeight);
+        tokongMarker.style.left = x + 'px';
+        tokongMarker.style.top = y + 'px';
+        tokongMarker.style.visibility = regionalView || x < 32 || x > width - 32 || y < 52 || y > height ? 'hidden' : 'visible';
       }
       const pin = campusMarker.current;
       if (pin) {
@@ -290,6 +332,11 @@ export default function CampusMap3D({ cameraCommand, onSelect, onCampusOverview 
       aria-pressed={cameraCommand.venue === venue.id} aria-label={'Pilih ' + venue.name + ', ' + venue.building} title={venue.name + ' · ' + venue.building}>
       {venue.abbreviation} <span aria-hidden="true">{cameraCommand.venue === venue.id ? '✓' : '↗'}</span>
     </button>)}
+    <button ref={tokongNanasMarker} type="button" className="sl-map-pin sl-map-landmark-pin" data-venue-pin="tokongnanas"
+      onClick={() => onSelect('tokongnanas')} aria-pressed={cameraCommand.venue === 'tokongnanas'}
+      aria-label="Pilih Gedung Tokong Nanas Telkom University" title="Gedung Tokong Nanas Telkom University">
+      Tokong Nanas <span aria-hidden="true">{cameraCommand.venue === 'tokongnanas' ? '✓' : '↗'}</span>
+    </button>
     <button ref={campusMarker} type="button" className="sl-map-pin sl-map-campus-pin" data-campus-pin onClick={onCampusOverview}>
       Telkom University
     </button>

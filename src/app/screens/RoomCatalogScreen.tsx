@@ -2,7 +2,7 @@ import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode 
 import { ArrowUpRight, Building2, ChevronLeft, ChevronRight, LocateFixed, MapPin, Search } from 'lucide-react';
 import { getRoomRentalDemo, type CatalogRoom } from '../api';
 import { campusMap, campusVenues, tuch, type RoomRequestMode, type VenueId } from '../data/campus-venues';
-import type { CampusCameraCommand } from '../components/CampusMap3D';
+import type { CampusCameraCommand, MapSelectionId } from '../components/CampusMap3D';
 import { RoomRentalDemo } from '../components/RoomRentalDemo';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
 import { ScheduleContainer } from '../integrations/ScheduleContainer';
@@ -35,6 +35,12 @@ const thirdPhotos: Partial<typeof venuePhotos> = {
   gsg: { src: '/images/venues/gsg-photo-3.png', source: '', credit: 'GSG · Telkom University', alt: 'Interior lobi Gedung Serba Guna Telkom University' },
 };
 const mapUnavailable = <p className="sl-map-message" role="status">Peta 3D belum dapat ditampilkan. Daftar gedung tetap tersedia.</p>;
+const tokongNanasMapInfo = {
+  abbreviation: 'Tokong Nanas',
+  name: 'Gedung Tokong Nanas Telkom University',
+  building: 'Landmark kampus · model 3D ilustratif',
+  googleMaps: 'https://www.google.com/maps/search/?api=1&query=Gedung+Tokong+Nanas+Telkom+University',
+};
 
 class MapBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -81,7 +87,8 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
   const [photoIndex, setPhotoIndex] = useState(0);
   const [photoPaused, setPhotoPaused] = useState(false);
   const selected = campusVenues.find(venue => venue.id === cameraCommand.venue);
-  const mapVenue = selected ?? tuch;
+  const selectedMapInfo = cameraCommand.venue === 'tokongnanas' ? tokongNanasMapInfo : selected;
+  const mapVenue = selectedMapInfo ?? tuch;
   const normalized = query.trim().toLowerCase();
   const activeRooms = rooms.filter(room => room.status_operasional === 'aktif');
   const results = campusVenues.map(venue => {
@@ -116,7 +123,7 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
   const referenceOnly = selectedResult && ['sport','studentcenter','tennis'].includes(selectedResult.venue.id);
   const actionLabel = mode === 'student' ? 'Ajukan pinjam' : 'Ajukan sewa';
 
-  function changeCamera(venue: VenueId | null, clearFilters = false, view?: CampusCameraCommand['view'], nextMode = mode) {
+  function changeCamera(venue: MapSelectionId | null, clearFilters = false, view?: CampusCameraCommand['view'], nextMode = mode) {
     setCameraCommand(previous => ({ venue, view, revision: previous.revision + 1 }));
     setRoomId(null);
     const next = campusVenues.find(entry => entry.id === venue);
@@ -135,7 +142,7 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
     changeCamera(visibleBuildings[nextIndex].venue.id);
   }
 
-  function selectFromMap(id: VenueId) {
+  function selectFromMap(id: MapSelectionId) {
     changeCamera(id, true);
     setMobileView('list');
   }
@@ -302,6 +309,17 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
                       </div>
                     </DialogContent>
                   </Dialog>
+                  <section className="sl-campus-next-steps" aria-label="Langkah pengajuan">
+                    <div className="sl-campus-next-steps-heading">
+                      <span>Langkah berikutnya</span>
+                      <strong>{mode === 'student' ? 'Pinjam mahasiswa' : 'Sewa umum'}</strong>
+                    </div>
+                    <ol>
+                      <li><b>1</b><span><strong>Lengkapi pengajuan</strong><small>Isi kontak, kegiatan, dan jadwal penggunaan.</small></span></li>
+                      <li><b>2</b><span><strong>Menunggu pemeriksaan</strong><small>Pengelola memeriksa data dan ketersediaan ruang.</small></span></li>
+                      <li><b>3</b><span><strong>Terima konfirmasi</strong><small>{referenceOnly ? 'Jadwal dan izin dilanjutkan melalui TERRAS.' : 'Tarif dan keputusan disampaikan melalui kontak Anda.'}</small></span></li>
+                    </ol>
+                  </section>
                 </div>
             </div>}
             {selectedResult && <div className="sl-campus-panel-action">
