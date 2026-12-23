@@ -5,7 +5,7 @@ type Footprint = number[][];
 type Project = (point: number[], height?: number) => number[];
 
 /** A small landmark model used for the Tokong Nanas location pin. */
-export const tokongNanasFootprint: Footprint = [[-8, -8], [42, -8], [42, 31], [-8, 31]];
+export const tokongNanasFootprint: Footprint = [[-34, -24], [34, -24], [34, 24], [-34, 24]];
 
 export function paintTokongNanas(
   context: CanvasRenderingContext2D,

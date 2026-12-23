@@ -12,7 +12,8 @@ const maxZoom = 10;
 const minZoom = 1.15;
 const campusPinPosition = [88, -125];
 // Approximate location from the campus map reference supplied for Gedung Tokong Nanas.
-const tokongNanasPosition: [number, number] = [35, 24];
+// The red-marked clearing sits north-west of Damar on the campus map.
+const tokongNanasPosition: [number, number] = [84, 54];
 const tokongNanasPinHeight = 25;
 export type MapSelectionId = VenueId | 'tokongnanas';
 const campusTrees: Array<[number, number, number]> = [
