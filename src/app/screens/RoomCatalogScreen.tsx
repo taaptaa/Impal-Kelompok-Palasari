@@ -8,6 +8,10 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { ScheduleContainer } from '../integrations/ScheduleContainer';
 
 const CampusMap3D = lazy(() => import('../components/CampusMap3D'));
+const venuePhotos: Partial<Record<VenueId, { src: string; source: string; credit: string }>> = {
+  tult: { src: '/images/venues/tult-photo.jpg', source: 'https://smb.telkomuniversity.ac.id/wp-content/uploads/2023/03/Brosur-Magister-Telkom-University-2023.pdf', credit: 'Foto: Telkom University' },
+  btp: { src: '/images/venues/btp-photo.jpg', source: 'https://commons.wikimedia.org/wiki/File:Gedung_Bandung_Techno_Park_Telkom_University.jpg', credit: 'Foto: Wikimedia Commons' },
+};
 const mapUnavailable = <p className="sl-map-message" role="status">Peta 3D belum dapat ditampilkan. Daftar gedung tetap tersedia.</p>;
 
 class MapBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -65,6 +69,7 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
   });
   const visibleBuildings = results.filter(result => result.visible && result.venue.modes.includes(mode));
   const activeVenueIndex = Math.max(0, visibleBuildings.findIndex(result => result.venue.id === selected?.id));
+  const activeBuilding = visibleBuildings[activeVenueIndex];
   const selectedResult = visibleBuildings.find(result => result.venue.id === selected?.id);
   const selectedRoom = selectedResult?.matches.find(room => room.id_ruangan === roomId);
   const facilities = selectedRoom?.fasilitas ?? activeRooms.find(room => room.id_ruangan === selected?.requestRoomId)?.fasilitas;
@@ -170,23 +175,32 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
                   stepVenue(deltaX < 0 ? 1 : -1);
                 }
               }} onTouchCancel={() => { swipeStart.current = null; }}>
-            {visibleBuildings.map(({ venue }) => <button key={venue.id} type="button" className="sl-campus-venue"
-              data-venue-option={venue.id} aria-pressed={selected?.id === venue.id} onClick={() => changeCamera(venue.id)}>
+            {activeBuilding && <button key={activeBuilding.venue.id} type="button" className="sl-campus-venue"
+              data-venue-option={activeBuilding.venue.id} aria-pressed={selected?.id === activeBuilding.venue.id} onClick={() => changeCamera(activeBuilding.venue.id)}>
               <Building2 size={22} aria-hidden="true" />
-              <span><strong>{venue.name} ({venue.abbreviation})</strong>
-                <small>{venue.building}</small>
-                {mode === 'public' && <small>{['sport','studentcenter','tennis'].includes(venue.id) ? 'Jadwal dan izin melalui TERRAS' : venue.id === 'btp' ? 'Paket tertentu mulai Rp2.700.000/hari' : 'Tarif dikonfirmasi pengelola'}</small>}</span>
-            </button>)}
+              <span><strong>{activeBuilding.venue.name} ({activeBuilding.venue.abbreviation})</strong>
+                <small>{activeBuilding.venue.building}</small>
+                {mode === 'public' && <small>{['sport','studentcenter','tennis'].includes(activeBuilding.venue.id) ? 'Jadwal dan izin melalui TERRAS' : activeBuilding.venue.id === 'btp' ? 'Paket tertentu mulai Rp2.700.000/hari' : 'Tarif dikonfirmasi pengelola'}</small>}</span>
+            </button>}
             {visibleBuildings.length === 0 && <p role="status" className="sl-campus-empty">Tidak ada gedung atau ruangan yang cocok.</p>}
             </div>
             {!selectedResult && <p className="sl-campus-select-hint">Pilih gedung dari daftar atau pin pada peta untuk melihat fasilitas dan cara pengajuan.</p>}
             {selectedResult && <div className="sl-campus-venue-detail" data-venue-detail={selectedResult.venue.id}>
+                {venuePhotos[selectedResult.venue.id] && <figure className="sl-campus-venue-photo">
+                  <img src={venuePhotos[selectedResult.venue.id]!.src} alt={`Foto gedung ${selectedResult.venue.name}`} loading="lazy" />
+                  <figcaption><span>{selectedResult.venue.name}</span><a href={venuePhotos[selectedResult.venue.id]!.source} target="_blank" rel="noreferrer">{venuePhotos[selectedResult.venue.id]!.credit}</a></figcaption>
+                </figure>}
+                {!venuePhotos[selectedResult.venue.id] && <p className="sl-campus-photo-note">Foto gedung ini belum tersedia. <a href={selectedResult.venue.googleMaps} target="_blank" rel="noreferrer">Lihat lokasi di Google Maps ↗</a></p>}
                 <div className="sl-campus-venue-links">
                   <a href={selectedResult.venue.information} target="_blank" rel="noreferrer">
                     Informasi resmi {selectedResult.venue.abbreviation} <ArrowUpRight size={16} aria-hidden="true" />
                   </a>
                 </div>
-                {mappedTerrasRooms.length > 0 && <div className="sl-campus-facilities"><h3>Fasilitas di {selectedResult.venue.abbreviation} menurut TERRAS</h3><ul className="mt-2 space-y-1 text-sm">{mappedTerrasRooms.map(room => <li key={room.id} className="flex justify-between gap-2"><span>{room.name}</span><span className="shrink-0 text-slate-500">{room.capacity.toLocaleString('id-ID')} orang</span></li>)}</ul><p className="mt-2 text-xs text-slate-500">Daftar referensi; izin penggunaan dan jadwal perlu dikonfirmasi.</p></div>}
+                {mappedTerrasRooms.length > 0 && <section className="sl-campus-facilities" aria-label={`Fasilitas ${selectedResult.venue.abbreviation}`}>
+                  <div className="sl-campus-facilities-heading"><div><span>REFERENSI FASILITAS</span><h3>Fasilitas di {selectedResult.venue.abbreviation}</h3></div><strong>{mappedTerrasRooms.length} ruang</strong></div>
+                  <ul className="sl-campus-facility-list">{mappedTerrasRooms.map(room => <li key={room.id}><span>{room.name}</span><small>{room.capacity.toLocaleString('id-ID')} orang</small></li>)}</ul>
+                  <p>Data dari TERRAS. Izin penggunaan dan jadwal perlu dikonfirmasi.</p>
+                </section>}
                 {referenceOnly ? <><h3>{selectedResult.venue.name}</h3><p>Fasilitas di atas adalah referensi dari TERRAS. Periksa jadwal dan tata cara peminjaman di sana; pengajuan fasilitas olahraga belum diproses melalui formulir SmartLend.</p></> : mode === 'student' ? <>
                   <h3>Peminjaman untuk mahasiswa</h3>
                   <p>Ajukan kegiatan kampus tanpa pembayaran. Siapkan KTM dan proposal kegiatan jika ada.</p>

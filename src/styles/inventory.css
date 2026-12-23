@@ -251,3 +251,30 @@
   .sl-footer-brand { grid-column: 1 / -1; }
   .sl-site-footer nav button { min-height: 44px; }
 }
+
+/* Catalog landing: keep the campus image as a full-width visual anchor. */
+.sl-catalog-intro .sl-inventory-hero { position: relative; display: flex; align-items: center; min-height: clamp(350px, 38vw, 440px); border: 0; border-radius: 20px; background: #35131a; isolation: isolate; }
+.sl-catalog-intro .sl-inventory-hero-media { position: absolute; inset: 0; z-index: -1; min-height: 0; padding: 0; }
+.sl-catalog-intro .sl-hero-campus { object-position: center 47%; }
+.sl-catalog-intro .sl-inventory-hero-media::before { z-index: -1; background: linear-gradient(90deg, #200d18e8 0%, #4a1724bc 48%, #55162578 100%); }
+.sl-catalog-intro .sl-inventory-hero-copy { position: relative; z-index: 1; max-width: 690px; padding: clamp(30px, 5vw, 66px); }
+.sl-catalog-intro .sl-hero-eyebrow { color: #ffccd2; }
+.sl-catalog-intro .sl-inventory-hero h1 { color: #fff; font-size: clamp(42px, 5.2vw, 68px); }
+.sl-catalog-intro .sl-inventory-hero p { color: #f5e6e9; font-size: clamp(16px, 1.6vw, 20px); }
+.sl-catalog-intro .sl-hero-logo { position: absolute; right: 28px; bottom: 25px; width: 140px; }
+.sl-catalog-intro .sl-hero-action { min-height: 48px; padding-inline: 20px; background: #fff; color: #89172b; font-size: 15px; }
+.sl-catalog-intro .sl-hero-action:hover { background: #f9e7eb; }
+.sl-catalog-intro .sl-hero-back { color: #fff; }
+.sl-catalog-page .sl-catalog-heading { padding-top: 8px; }
+.sl-catalog-page .sl-catalog-toolbar { gap: 12px; padding: 12px; border-radius: 18px; box-shadow: 0 12px 28px #2b17200d; }
+.sl-catalog-page .sl-catalog-toolbar > div:first-child input,
+.sl-catalog-page .sl-catalog-toolbar select { min-height: 52px; border-radius: 999px; border-color: #e2d8dc; background: #faf8f8; }
+.sl-catalog-page .sl-catalog-toolbar > div:first-child input:focus,
+.sl-catalog-page .sl-catalog-toolbar select:focus { background: #fff; border-color: #ba485b; }
+.sl-catalog-page .sl-catalog-count { padding-inline: 12px; }
+@media (max-width: 700px) {
+  .sl-catalog-intro .sl-inventory-hero { min-height: 390px; }
+  .sl-catalog-intro .sl-inventory-hero-copy { padding: 28px; padding-bottom: 85px; }
+  .sl-catalog-intro .sl-inventory-hero h1 { font-size: clamp(38px, 10vw, 52px); }
+  .sl-catalog-intro .sl-hero-logo { right: 22px; bottom: 18px; width: 105px; }
+}

@@ -56,7 +56,7 @@
 .sl-campus-attribution { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: center; justify-content: space-between; padding: 0 12px; font-size: 11px; color: var(--inventory-muted); }
 .sl-campus-attribution a { display: inline-flex; align-items: center; text-decoration: underline; }
 .sl-campus-panel-content { display: flex; flex-direction: column; gap: 10px; width: 100%; height: 100%; min-height: 0; padding: 18px; font-size: 15px; }
-.sl-campus-venue-list { flex: 0 1 220px; min-height: 110px; min-width: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-gutter: stable; padding-right: 5px; touch-action: pan-y; }
+.sl-campus-venue-list { flex: none; min-width: 0; touch-action: pan-y; }
 .sl-campus-venue-list:has(.sl-campus-empty) { flex: 0 0 auto; min-height: 0; }
 .sl-campus-venue-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--inventory-muted); font-size: 14px; font-weight: 700; }
 .sl-campus-venue-controls { display: flex; gap: 6px; }
@@ -78,10 +78,26 @@
 .sl-campus-panel-action { flex: none; padding-top: 10px; border-top: 1px solid var(--inventory-line); }
 .sl-campus-panel-action .sl-campus-demo-button { display: flex; justify-content: center; align-items: center; width: 100%; font-size: 16px; }
 .sl-campus-official-map { flex: none; }
-.sl-campus-facilities { padding-block: 10px; border-block: 1px solid var(--inventory-line); }
+.sl-campus-facilities { position: relative; padding-block: 10px; border-block: 1px solid var(--inventory-line); }
+.sl-campus-venue-photo { overflow: hidden; border-radius: 12px; background: #f3f0ef; }
+.sl-campus-venue-photo img { display: block; width: 100%; height: 190px; object-fit: cover; }
+.sl-campus-venue-photo figcaption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 10px 12px; font-size: 13px; }
+.sl-campus-venue-photo figcaption span { font-weight: 750; }
+.sl-campus-venue-photo figcaption a, .sl-campus-photo-note a { color: var(--inventory-red); text-decoration: underline; }
+.sl-campus-photo-note { padding: 14px; border-radius: 10px; background: #f7f4f3; }
 .sl-campus-venue-detail h3 { font-weight: 750; font-size: 17px; }
 .sl-campus-venue-detail p, .sl-campus-empty { color: var(--inventory-muted); font-size: 15px; line-height: 1.5; }
 .sl-campus-facilities ul { font-size: 15px; line-height: 1.5; }
+
+.sl-campus-facilities-heading { display: flex; justify-content: space-between; align-items: end; gap: 12px; margin-bottom: 10px; }
+.sl-campus-facilities-heading span { color: var(--inventory-red); font-size: 11px; font-weight: 800; letter-spacing: .09em; }
+.sl-campus-facilities-heading h3 { margin-top: 3px; }
+.sl-campus-facilities-heading > strong { flex: none; padding: 5px 9px; border-radius: 999px; background: #f6e9ec; color: #8d1830; font-size: 12px; }
+.sl-campus-facility-list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.sl-campus-facility-list li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 9px 0; border-top: 1px solid var(--inventory-line); }
+.sl-campus-facility-list li span { min-width: 0; font-size: 15px; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
+.sl-campus-facility-list li small { flex: none; color: #615960; font-size: 13px; }
+.sl-campus-facilities > p { margin-top: 10px; font-size: 13px; line-height: 1.45; }
 .sl-campus-venue-links { display: flex; flex-wrap: wrap; gap: 2px 12px; }
 .sl-campus-venue-links a, .sl-campus-official-map { display: inline-flex; align-items: center; gap: 5px; width: fit-content; color: var(--inventory-red); font-size: 14px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .sl-campus-room-list button { text-align: left; color: var(--inventory-red); font-size: 15px; }
@@ -96,7 +112,7 @@
   .sl-campus-map { min-height: 0; }
   .sl-map-scene, .sl-map-message { flex: none; height: clamp(360px, 62dvh, 570px); }
   .sl-campus-panel-content { height: auto; min-height: 0; }
-  .sl-campus-venue-list { flex: none; max-height: 230px; min-height: 0; }
+  .sl-campus-venue-list { flex: none; }
   .sl-campus-venue-detail { flex: none; min-height: 0; max-height: none; overflow: visible; }
   .sl-rooms-page .sl-catalog-content { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 }
