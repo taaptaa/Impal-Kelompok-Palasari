@@ -278,3 +278,32 @@
   .sl-catalog-intro .sl-inventory-hero h1 { font-size: clamp(38px, 10vw, 52px); }
   .sl-catalog-intro .sl-hero-logo { right: 22px; bottom: 18px; width: 105px; }
 }
+
+.sl-catalog-intro.sl-shell { width: 100%; max-width: none; padding: 0; }
+.sl-catalog-intro .sl-inventory-hero { min-height: clamp(420px, 57vw, 620px); border-radius: 0; }
+.sl-catalog-intro .sl-hero-campus { object-position: center 42%; }
+.sl-catalog-intro .sl-inventory-hero-copy { padding-left: max(32px, calc((100vw - 1376px) / 2)); }
+
+.sl-site-footer { border-top: 0; background: #aa142b; color: #fff; }
+.sl-footer-grid { grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); gap: clamp(24px, 4vw, 72px); padding-block: clamp(38px, 5vw, 70px); }
+.sl-footer-brand > div { gap: 16px; }
+.sl-footer-brand strong { color: #fff; font-size: 24px; }
+.sl-footer-logo { background: #fff; }
+.sl-footer-logo img { filter: brightness(0) saturate(100%) invert(16%) sepia(87%) saturate(2227%) hue-rotate(328deg) brightness(78%) contrast(96%); }
+.sl-footer-brand address, .sl-footer-brand p { max-width: 32ch; margin-top: 14px; color: #ffe3e8; font-size: 14px; line-height: 1.6; }
+.sl-site-footer nav h2, .sl-footer-connect h2 { margin-bottom: 14px; color: #fff; font-size: 17px; font-weight: 750; }
+.sl-site-footer nav button { min-height: 40px; color: #fff; font-size: 15px; }
+.sl-site-footer nav button:hover, .sl-footer-campus-link:hover { color: #fff; text-decoration: underline; }
+.sl-site-footer nav p { max-width: 22ch; color: #ffe3e8; font-size: 13px; line-height: 1.5; }
+.sl-footer-social { display: flex; gap: 10px; }
+.sl-footer-social a { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid #ffffff80; border-radius: 50%; color: #fff; }
+.sl-footer-social a:hover { background: #ffffff25; }
+.sl-footer-campus-link { display: inline-block; margin-top: 19px; color: #fff; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.sl-footer-note { border-top: 1px solid #ffffff40; color: #ffe3e8; font-size: 13px; }
+@media (max-width: 900px) { .sl-footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) {
+  .sl-catalog-intro .sl-inventory-hero { min-height: 430px; }
+  .sl-catalog-intro .sl-inventory-hero-copy { padding-inline: 24px; }
+  .sl-footer-grid { gap: 30px 18px; }
+  .sl-footer-brand { grid-column: 1 / -1; }
+}

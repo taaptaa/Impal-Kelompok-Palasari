@@ -13,8 +13,10 @@
   .sl-staff-tabs button, .sl-room-modes button, .sl-site-link { transition: background-color 210ms ease, color 210ms ease, box-shadow 210ms ease; }
   .sl-mobile-nav button > svg { transition: translate 180ms ease, color 180ms ease; }
   .sl-mobile-nav button[aria-current='page'] > svg { translate: 0 -2px; }
-  .sl-inventory-card { transition: translate 220ms cubic-bezier(.2,.75,.25,1), box-shadow 220ms ease, border-color 220ms ease; }
-  .sl-inventory-card:focus-within { translate: 0 -3px; border-color: #c78d98; box-shadow: 0 9px 22px #2b172114; }
+  .sl-inventory-card { transition: translate 260ms cubic-bezier(.2,.75,.25,1), box-shadow 260ms ease, border-color 260ms ease, background-color 260ms ease; }
+  .sl-inventory-photo img, .sl-campus-venue-photo img { transition: scale 420ms cubic-bezier(.2,.75,.25,1), filter 420ms ease; }
+  .sl-inventory-card:focus-within { translate: 0 -6px; border-color: #c78d98; box-shadow: 0 15px 30px #2b172120; background: #fffafa; }
+  .sl-inventory-card:focus-within .sl-inventory-photo img { scale: 1.045; }
   .sl-item-detail svg, .sl-staff-action svg { transition: translate 150ms ease; }
   .sl-item-add-confirmed { animation: sl-cart-feedback 240ms ease-out; }
   .sl-campus-panel-toggle svg { transition: rotate 200ms ease; }
@@ -24,7 +26,10 @@
   [data-slot='sheet-content'][data-state='open'] { animation-duration: 320ms; }
   [data-slot='sheet-content'][data-state='closed'] { animation-duration: 220ms; }
   @media (hover: hover) and (pointer: fine) {
-    .sl-inventory-card:hover { translate: 0 -3px; border-color: #d8bac0; box-shadow: 0 10px 23px #2b172116; }
+    .sl-inventory-card:hover { translate: 0 -6px; border-color: #cc8997; box-shadow: 0 15px 30px #2b172120; background: #fffafa; }
+    .sl-inventory-card:hover .sl-inventory-photo img, .sl-campus-venue-photo:hover img { scale: 1.045; filter: saturate(1.08); }
+    .sl-campus-venue-photo:hover { box-shadow: 0 12px 26px #2b17211d; }
+    .sl-campus-venue-photo { transition: box-shadow 260ms ease; }
     .sl-item-detail:hover svg, [data-admin-detail]:hover svg { translate: 3px 0; }
     .sl-campus-venue:hover { border-color: #d7aab2; background: #fff9f9; }
   }

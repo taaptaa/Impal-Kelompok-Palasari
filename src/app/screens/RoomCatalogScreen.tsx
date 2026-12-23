@@ -8,9 +8,16 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { ScheduleContainer } from '../integrations/ScheduleContainer';
 
 const CampusMap3D = lazy(() => import('../components/CampusMap3D'));
-const venuePhotos: Partial<Record<VenueId, { src: string; source: string; credit: string }>> = {
-  tult: { src: '/images/venues/tult-photo.jpg', source: 'https://smb.telkomuniversity.ac.id/wp-content/uploads/2023/03/Brosur-Magister-Telkom-University-2023.pdf', credit: 'Foto: Telkom University' },
-  btp: { src: '/images/venues/btp-photo.jpg', source: 'https://commons.wikimedia.org/wiki/File:Gedung_Bandung_Techno_Park_Telkom_University.jpg', credit: 'Foto: Wikimedia Commons' },
+const campusPhotoSource = 'https://telkomuniversity.ac.id/wp-content/uploads/2024/08/Buku-Saku-Mahasiswa-Baru-2023_compressed.pdf';
+const venuePhotos: Record<VenueId, { src: string; source: string; credit: string; alt: string }> = {
+  tuch: { src: '/images/venues/tuch-photo.jpg', source: campusPhotoSource, credit: 'Foto: Telkom University', alt: 'Tampak depan Telkom University Convention Hall' },
+  tult: { src: '/images/venues/tult-photo.jpg', source: 'https://smb.telkomuniversity.ac.id/wp-content/uploads/2023/03/Brosur-Magister-Telkom-University-2023.pdf', credit: 'Foto: Telkom University', alt: 'Gedung Telkom University Landmark Tower dilihat dari udara' },
+  btp: { src: '/images/venues/btp-photo.jpg', source: 'https://commons.wikimedia.org/wiki/File:Gedung_Bandung_Techno_Park_Telkom_University.jpg', credit: 'Foto: Wikimedia Commons', alt: 'Gedung Bandung Techno Park' },
+  damar: { src: '/images/venues/damar-photo.jpg', source: campusPhotoSource, credit: 'Foto: Telkom University', alt: 'Interior Auditorium Gedung Damar' },
+  gsg: { src: '/images/venues/gsg-photo.jpg', source: 'https://telkomuniversity.ac.id/en/telkom-university-gelar-halal-bihalal-1446-h-momentum-mempererat-tali-silaturahmi-dan-semangat-kolaborasi/', credit: 'Kegiatan di GSG · Telkom University', alt: 'Kegiatan di dalam Gedung Serba Guna Telkom University' },
+  sport: { src: '/images/venues/sport-photo.jpg', source: campusPhotoSource, credit: 'Foto: Telkom University', alt: 'Bangunan Sport Center Telkom University' },
+  studentcenter: { src: '/images/venues/studentcenter-photo.jpg', source: campusPhotoSource, credit: 'Foto: Telkom University', alt: 'Lapangan bulu tangkis dalam Student Center' },
+  tennis: { src: '/images/venues/tennis-photo.jpg', source: campusPhotoSource, credit: 'Foto: Telkom University', alt: 'Lapangan tenis Telkom University' },
 };
 const mapUnavailable = <p className="sl-map-message" role="status">Peta 3D belum dapat ditampilkan. Daftar gedung tetap tersedia.</p>;
 
@@ -186,11 +193,10 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
             </div>
             {!selectedResult && <p className="sl-campus-select-hint">Pilih gedung dari daftar atau pin pada peta untuk melihat fasilitas dan cara pengajuan.</p>}
             {selectedResult && <div className="sl-campus-venue-detail" data-venue-detail={selectedResult.venue.id}>
-                {venuePhotos[selectedResult.venue.id] && <figure className="sl-campus-venue-photo">
-                  <img src={venuePhotos[selectedResult.venue.id]!.src} alt={`Foto gedung ${selectedResult.venue.name}`} loading="lazy" />
-                  <figcaption><span>{selectedResult.venue.name}</span><a href={venuePhotos[selectedResult.venue.id]!.source} target="_blank" rel="noreferrer">{venuePhotos[selectedResult.venue.id]!.credit}</a></figcaption>
-                </figure>}
-                {!venuePhotos[selectedResult.venue.id] && <p className="sl-campus-photo-note">Foto gedung ini belum tersedia. <a href={selectedResult.venue.googleMaps} target="_blank" rel="noreferrer">Lihat lokasi di Google Maps ↗</a></p>}
+                <figure className="sl-campus-venue-photo">
+                  <img src={venuePhotos[selectedResult.venue.id].src} alt={venuePhotos[selectedResult.venue.id].alt} loading="lazy" />
+                  <figcaption><span>{selectedResult.venue.name}</span><a href={venuePhotos[selectedResult.venue.id].source} target="_blank" rel="noreferrer">{venuePhotos[selectedResult.venue.id].credit}</a></figcaption>
+                </figure>
                 <div className="sl-campus-venue-links">
                   <a href={selectedResult.venue.information} target="_blank" rel="noreferrer">
                     Informasi resmi {selectedResult.venue.abbreviation} <ArrowUpRight size={16} aria-hidden="true" />

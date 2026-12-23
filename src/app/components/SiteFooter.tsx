@@ -1,4 +1,5 @@
 import telkomLogo from 'figma:asset/623803f2801f48df421c6a73b102830c97d7f2c1.png';
+import { Instagram, Linkedin, Youtube } from 'lucide-react';
 import type { MainScreen } from '../navigation';
 
 interface SiteFooterProps {
@@ -16,6 +17,7 @@ export function SiteFooter({ onNavigate, showLoans }: SiteFooterProps) {
             <strong>SmartLend</strong>
           </div>
           <address>Jl. Telekomunikasi No. 1<br />Terusan Buah Batu, Bandung 40257</address>
+          <p>Temukan perlengkapan kampus dan ajukan peminjaman ruangan dengan alur yang jelas.</p>
         </div>
         <nav aria-label="Navigasi footer">
           <h2>Inventaris</h2>
@@ -30,6 +32,15 @@ export function SiteFooter({ onNavigate, showLoans }: SiteFooterProps) {
           <button type="button" onClick={() => onNavigate('credits')}>Kredit Gambar</button>
           <p>Keranjang dan draf tersimpan sementara di tab ini.</p>
         </nav>
+        <div className="sl-footer-connect">
+          <h2>Terhubung</h2>
+          <div className="sl-footer-social" aria-label="Media sosial Telkom University">
+            <a href="https://www.instagram.com/telkomuniversity/" target="_blank" rel="noreferrer" aria-label="Instagram Telkom University"><Instagram size={22} aria-hidden="true" /></a>
+            <a href="https://www.youtube.com/c/TelkomUniversityOfficial" target="_blank" rel="noreferrer" aria-label="YouTube Telkom University"><Youtube size={23} aria-hidden="true" /></a>
+            <a href="https://www.linkedin.com/school/telkom-university/" target="_blank" rel="noreferrer" aria-label="LinkedIn Telkom University"><Linkedin size={21} aria-hidden="true" /></a>
+          </div>
+          <a className="sl-footer-campus-link" href="https://telkomuniversity.ac.id/" target="_blank" rel="noreferrer">Situs resmi Telkom University ↗</a>
+        </div>
       </div>
       <div className="sl-shell sl-footer-note">SmartLend · Sistem Peminjaman Inventaris Kampus</div>
     </footer>
