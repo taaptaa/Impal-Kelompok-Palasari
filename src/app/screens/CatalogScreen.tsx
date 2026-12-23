@@ -5,7 +5,7 @@ import type { CatalogItem } from '../api';
 import { ItemCard } from '../components/ItemCard';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '../components/ui/sheet';
-import telkomMark from '../assets/smartlend-logo.svg';
+import telkomMark from '../../assets/smartlend-logo.svg';
 import telkomBg from 'figma:asset/0e86c95630b818072ace687907edb996034e5029.png';
 import { CartSummary } from '../components/CartSummary';
 import { InventoryVisual } from '../components/InventoryVisual';
