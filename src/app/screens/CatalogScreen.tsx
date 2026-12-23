@@ -5,7 +5,7 @@ import type { CatalogItem } from '../api';
 import { ItemCard } from '../components/ItemCard';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '../components/ui/sheet';
-import telkomLogo from 'figma:asset/623803f2801f48df421c6a73b102830c97d7f2c1.png';
+import telkomMark from '../assets/smartlend-logo.svg';
 import telkomBg from 'figma:asset/0e86c95630b818072ace687907edb996034e5029.png';
 import { CartSummary } from '../components/CartSummary';
 import { InventoryVisual } from '../components/InventoryVisual';
@@ -106,7 +106,7 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
           </div>
           <div className="sl-inventory-hero-media">
             <img src={telkomBg} className="sl-hero-campus" alt="" fetchPriority="high" />
-            <img src={telkomLogo} className="sl-hero-logo" alt="Telkom University" />
+            <span className="sl-hero-logo sl-hero-telkom-mark" aria-label="Logo Telkom University"><img src={telkomMark} alt="" /></span>
           </div>
         </header>
       </div>

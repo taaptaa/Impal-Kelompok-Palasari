@@ -105,6 +105,8 @@
 .sl-inventory-hero-copy { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: clamp(25px, 4vw, 55px); min-width: 0; }
 .sl-hero-eyebrow { color: #8f2534; font-size: 12px; font-weight: 800; letter-spacing: .11em; text-transform: uppercase; }
 .sl-hero-logo { width: clamp(120px, 12vw, 160px); height: auto; }
+.sl-hero-telkom-mark { display: block; width: 64px; height: 42px; overflow: hidden; }
+.sl-hero-telkom-mark img { display: block; width: 163px; max-width: none; height: 36px; }
 .sl-inventory-hero h1, .sl-page-title h1 {
   font-weight: 760;
   font-size: clamp(34px, 4.7vw, 66px);
@@ -263,7 +265,7 @@
 .sl-catalog-intro .sl-hero-eyebrow { color: #ffccd2; }
 .sl-catalog-intro .sl-inventory-hero h1 { color: #fff; font-size: clamp(42px, 5.2vw, 68px); }
 .sl-catalog-intro .sl-inventory-hero p { color: #f5e6e9; font-size: clamp(16px, 1.6vw, 20px); }
-.sl-catalog-intro .sl-hero-logo { position: absolute; right: 28px; bottom: 25px; width: 140px; }
+.sl-catalog-intro .sl-hero-telkom-mark { position: absolute; right: 28px; bottom: 25px; width: 64px; }
 .sl-catalog-intro .sl-hero-action { min-height: 48px; padding-inline: 20px; background: #fff; color: #89172b; font-size: 15px; }
 .sl-catalog-intro .sl-hero-action:hover { background: #f9e7eb; }
 .sl-catalog-intro .sl-hero-back { color: #fff; }
@@ -283,7 +285,7 @@
   .sl-catalog-intro .sl-inventory-hero { min-height: 390px; }
   .sl-catalog-intro .sl-inventory-hero-copy { padding: 28px; padding-bottom: 85px; }
   .sl-catalog-intro .sl-inventory-hero h1 { font-size: clamp(38px, 10vw, 52px); }
-  .sl-catalog-intro .sl-hero-logo { right: 22px; bottom: 18px; width: 105px; }
+  .sl-catalog-intro .sl-hero-telkom-mark { right: 22px; bottom: 18px; width: 54px; }
 }
 
 .sl-catalog-intro.sl-shell { width: 100%; max-width: none; padding: 0; }
