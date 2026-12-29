@@ -15,7 +15,7 @@ export function SiteFooter({ onNavigate, showLoans }: SiteFooterProps) {
       <div className="sl-shell sl-footer-grid">
         <div className="sl-footer-brand">
           <div>
-            <span className="sl-footer-logo sl-footer-telkom-mark"><img src={telkomMark} alt="Logo Telkom University" /></span>
+            <span className="sl-footer-logo sl-footer-telkom-mark"><img src={telkomMark} alt="Logo Telkom" /></span>
             <strong>SmartLend</strong>
           </div>
           <address>Jl. Telekomunikasi No. 1<br />Terusan Buah Batu, Bandung 40257</address>
