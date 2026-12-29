@@ -6,6 +6,7 @@ import { Toaster, toast } from 'sonner';
 import { currentSession, getCatalog, logout, type CatalogItem, type CatalogRoom } from './api';
 import type { MainScreen } from './navigation';
 import { changePlan, removeSubmittedPlan } from './plan.mjs';
+import { LanguageProvider } from './i18n/LanguageProvider';
 
 export default function App() {
   const [loginOpen, setLoginOpen] = useState(false);
@@ -91,7 +92,8 @@ export default function App() {
 
   if (checking) return <p role="status" className="p-8">Memeriksa sesi...</p>;
   return (
-    <>
+    <LanguageProvider>
+      <>
       <Toaster position="top-center" richColors />
       {sessionError && <div className="p-4 bg-red-50 text-red-800"><p role="alert">{sessionError}</p><button type="button" onClick={() => { setChecking(true); setSessionAttempt(value => value + 1); }} className="mt-2 font-semibold underline focus-visible:outline-2">Coba periksa sesi lagi</button></div>}
       {loggingOut && <p role="status" className="p-3 text-sm text-slate-700">Mengakhiri sesi...</p>}
@@ -99,6 +101,7 @@ export default function App() {
         rooms={rooms} initialView={initialView} onLogin={() => setLoginOpen(true)}
         onSubmitted={submitted => setPlan(previous => removeSubmittedPlan(previous, submitted))} />
       {!currentUser && <StaffLoginDialog open={loginOpen} onOpenChange={setLoginOpen} onLogin={handleLogin} />}
-    </>
+      </>
+    </LanguageProvider>
   );
 }
