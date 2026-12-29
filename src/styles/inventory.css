@@ -237,8 +237,8 @@
 .sl-footer-brand strong { font-size: 19px; letter-spacing: -.03em; }
 .sl-footer-logo { display: grid; place-items: center; background: var(--inventory-red); border-radius: 7px; padding: 9px 12px; }
 .sl-footer-logo img { width: 86px; height: auto; }
-.sl-footer-telkom-mark { width: 27px; height: 42px; overflow: hidden; padding: 4px 0; }
-.sl-footer-telkom-mark img { width: auto; max-width: none; height: 32px; filter: brightness(0) saturate(100%) invert(16%) sepia(87%) saturate(2227%) hue-rotate(328deg) brightness(78%) contrast(96%); }
+.sl-footer-telkom-mark { width: 66px; height: 72px; overflow: hidden; padding: 0; }
+.sl-footer-telkom-mark img { display: block; width: 66px; height: 95px; object-fit: contain; object-position: center top; }
 .sl-site-brand, .sl-staff-brand { display: inline-flex; align-items: center; gap: 7px; color: var(--inventory-red); font-weight: 750; letter-spacing: -.03em; }
 .sl-site-brand { font-size: 21px; }
 .sl-telkom-icon-crop { display: inline-block; width: 29px; height: 34px; overflow: hidden; flex: none; }
@@ -306,7 +306,7 @@
 .sl-footer-brand > div { gap: 6px; }
 .sl-footer-brand strong { color: #fff; font-size: 24px; }
 .sl-footer-logo { background: transparent; padding: 0; }
-.sl-footer-logo img { filter: brightness(0) invert(1); }
+.sl-footer-logo img { filter: none; }
 .sl-footer-brand address, .sl-footer-brand p { max-width: 32ch; margin-top: 14px; color: #ffe3e8; font-size: 14px; line-height: 1.6; }
 .sl-site-footer nav h2, .sl-footer-connect h2 { margin-bottom: 14px; color: #fff; font-size: 17px; font-weight: 750; }
 .sl-site-footer nav button { min-height: 40px; color: #fff; font-size: 15px; }
