@@ -159,6 +159,9 @@
 .sl-campus-demo-form { display: grid; gap: 12px; min-width: 0; }
 .sl-campus-demo-form label { display: grid; gap: 5px; font-size: 15px; font-weight: 700; }
 .sl-campus-demo-form input:not([type='checkbox']) { display: block; width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; border: 1px solid #b6b9bd; border-radius: 8px; font-size: 16px; }
+.sl-campus-demo-form input[type='file'] { padding: 5px; background: #faf9fa; }
+.sl-campus-demo-form input[type='file']::file-selector-button { margin-right: 9px; border: 0; border-radius: 7px; padding: 9px 12px; background: var(--inventory-red); color: #fff; font: inherit; font-size: 13px; font-weight: 750; cursor: pointer; }
+.sl-campus-demo-form input[type='file']::file-selector-button:hover { background: var(--inventory-red-hover); }
 .sl-campus-demo-form [role='alert'] { color: #9c1830; font-size: 14px; }
 .sl-campus-demo-success { padding: 12px; border-radius: 8px; background: #edf8ef; color: #245f37; }
 .sl-campus-demo-fields { display: grid; gap: 10px; min-width: 0; }
