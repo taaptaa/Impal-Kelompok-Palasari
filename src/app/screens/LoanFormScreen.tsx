@@ -223,11 +223,11 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onHis
             })}
           </div>
         </section>
-        {!signedIn && <section className="sl-form-section space-y-3 text-sm" aria-labelledby="loan-documents">
+        <section className="sl-form-section space-y-3 text-sm" aria-labelledby="loan-documents">
           <h3 id="loan-documents" className="sl-checkout-section-title flex items-center gap-2"><FileUp size={18} aria-hidden="true"/> {tr('Upload Dokumen', 'Upload Documents')}</h3>
           {!uploadsEnabled && <p role="status" className="sl-checkout-draft-note">{publicIntake
             ? 'Server ini belum mendukung unggahan. Buka versi SmartLend terbaru untuk melampirkan dokumen dan mengirim pengajuan.'
-            : 'Memeriksa dukungan unggahan dokumen…'}</p>}
+            : signedIn ? 'Unggahan dokumen untuk akun masuk akan tersedia setelah layanan dokumen diaktifkan.' : 'Memeriksa dukungan unggahan dokumen…'}</p>}
           <div className="grid sm:grid-cols-2 gap-3">
             {([
               {kind:'proposal',label:'Proposal Kegiatan',accept:'.pdf,application/pdf',hint:'PDF, maksimal 10 MB. Opsional.'},
@@ -236,7 +236,7 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onHis
               <label id={`loan-${kind}-label`} htmlFor={`loan-${kind}`} className="font-semibold">{label}</label>
               <p id={`loan-${kind}-hint`} className="text-xs text-slate-600">{hint}</p>
               <label className="sl-checkout-file-picker">
-                <input id={`loan-${kind}`} type="file" accept={accept} required={kind==='identity'&&!documents.identity} disabled={locked||!uploadsEnabled}
+                <input id={`loan-${kind}`} type="file" accept={accept} required={kind==='identity'&&!documents.identity} disabled={locked||(!uploadsEnabled&&!signedIn)}
                   aria-labelledby={`loan-${kind}-label`} aria-invalid={!!(errors[kind]||documentErrors[kind])}
                   aria-describedby={`loan-${kind}-hint${documentErrors[kind]||errors[kind]?` loan-error-${kind}`:''}`}
                   onChange={event=>{if(event.currentTarget.files?.[0])selectDocument(kind,event.currentTarget.files[0]);event.currentTarget.value='';}} />
@@ -247,7 +247,7 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onHis
               {documentErrors[kind] ? <p role="alert" id={`loan-error-${kind}`} className="text-red-700">{documentErrors[kind]}</p> : fieldError(kind)}
             </div>)}
             </div>
-        </section>}
+        </section>
         {canSubmit && <section className="sl-form-section space-y-2 text-sm">
           {signedIn && <PolicyDocument />}
           <div className="sl-checkout-consent">
