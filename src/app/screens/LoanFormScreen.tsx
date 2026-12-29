@@ -170,6 +170,11 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onHis
         <h1 ref={heading} tabIndex={-1}>{canSubmit ? tr('Ajukan Peminjaman', 'Request a Loan') : tr('Draf Peminjaman', 'Loan Draft')}</h1>
         <p>{tr('Periksa keranjang dan lengkapi informasi kegiatan serta jadwal.', 'Review your cart and complete the activity details and schedule.')}</p>
       </div>
+      <div className="sl-checkout-heading-meta" aria-label={tr('Ringkasan pengajuan', 'Request summary')}>
+        <span>{tr('RINGKASAN PENGAJUAN', 'REQUEST SUMMARY')}</span>
+        <strong>{chosen.length} {tr('jenis barang dipilih', 'item types selected')}</strong>
+        <small>{tr('Ketersediaan dikonfirmasi setelah pengajuan ditinjau.', 'Availability is confirmed after your request is reviewed.')}</small>
+      </div>
       <a className="sl-checkout-jump" href="#loan-form">{tr('Ke Formulir', 'Go to Form')} <ClipboardList size={16} aria-hidden="true" /></a>
     </header>
     <div className="sl-checkout-grid">
