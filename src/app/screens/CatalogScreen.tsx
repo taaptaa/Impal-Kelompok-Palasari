@@ -154,7 +154,7 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
               <option value="all">{tr('Semua jenis', 'All types')}</option>{kinds.map(kind => <option key={kind} value={kind}>{kind === 'portabel' ? tr('Portabel', 'Portable') : tr('Tetap', 'Fixed')}</option>)}
             </select>
           </div>
-          <div className="sl-catalog-result sl-catalog-count">
+          <div className="sl-catalog-result sl-catalog-count" aria-live="polite" aria-atomic="true">
             <p className="text-sm" style={{ color: '#64748B' }}>
               {filteredItems.length === items.length
                 ? tr(`Menampilkan ${filteredItems.length} barang`, `Showing ${filteredItems.length} items`)
