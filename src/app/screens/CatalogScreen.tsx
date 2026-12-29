@@ -278,28 +278,32 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
       {/* Detail read-only menggunakan data katalog asli */}
       <Dialog open={selectedItem !== null} onOpenChange={open => { if (!open) setSelectedItem(null); }}>
         <DialogContent
-          className="bg-white rounded-2xl p-6 z-[60] min-w-0 overflow-y-auto"
-          // max-w-lg memakai token spacing-lg (24px) pada tema ini.
-          // Ukuran eksplisit juga menimpa sm:max-w-lg dari dialog bersama.
-          style={{ width: 'min(520px, calc(100vw - 32px))', maxWidth: 'none', left: '50vw', top: '50dvh', maxHeight: 'calc(100dvh - 32px)', overflowWrap: 'anywhere' }}
+          className="sl-item-detail-dialog z-[60] min-w-0 overflow-y-auto"
+          style={{ width: 'min(640px, calc(100vw - 32px))', maxWidth: 'none', left: '50vw', top: '50dvh', maxHeight: 'calc(100dvh - 32px)', overflowWrap: 'anywhere' }}
           onCloseAutoFocus={event => { event.preventDefault(); detailTrigger.current?.focus(); }}
         >
-          <DialogHeader className="text-left pr-6 min-w-0">
-            <DialogTitle className="text-lg font-bold text-[#BE1E2D]">Detail Barang</DialogTitle>
-            <DialogDescription className="text-sm text-slate-600">Informasi inventaris dari database SmartLend.</DialogDescription>
+          <DialogHeader className="sl-item-detail-header min-w-0">
+            <span className="sl-item-detail-kicker">{tr('Ringkasan barang', 'Item overview')}</span>
+            <DialogTitle className="sl-item-detail-title">{tr('Detail Barang', 'Item Details')}</DialogTitle>
+            <DialogDescription className="sl-item-detail-name">{selectedItem ? itemName(selectedItem.kode_barang, selectedItem.nama_barang) : ''}</DialogDescription>
           </DialogHeader>
           {selectedItem && <>
-            <InventoryVisual name={selectedItem.nama_barang} code={selectedItem.kode_barang} className="h-40" credits />
-            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 min-w-0 text-sm">
-              <div className="sm:col-span-2 min-w-0"><dt className="text-slate-600">Nama barang</dt><dd className="font-semibold text-slate-900">{selectedItem.nama_barang}</dd></div>
-              <div className="min-w-0"><dt className="text-slate-600">Kode barang</dt><dd className="font-semibold">{selectedItem.kode_barang}</dd></div>
-              <div className="min-w-0"><dt className="text-slate-600">Jenis</dt><dd className="font-semibold">{selectedItem.jenis}</dd></div>
-              <div className="min-w-0"><dt className="text-slate-600">Stok total</dt><dd className="font-semibold">{selectedItem.stok_total} {selectedItem.satuan}</dd></div>
-              <div className="min-w-0"><dt className="text-slate-600">Ketersediaan</dt><dd className="font-semibold">Belum diverifikasi</dd></div>
+            <InventoryVisual name={selectedItem.nama_barang} code={selectedItem.kode_barang} className="sl-item-detail-visual" credits />
+            <dl className="sl-item-detail-meta min-w-0">
+              <div><dt>{tr('Kode barang', 'Item code')}</dt><dd>{selectedItem.kode_barang}</dd></div>
+              <div><dt>{tr('Jenis', 'Type')}</dt><dd className="capitalize">{selectedItem.jenis}</dd></div>
+              <div><dt>{tr('Stok tercatat', 'Recorded stock')}</dt><dd>{selectedItem.stok_total} {selectedItem.satuan}</dd></div>
+              <div><dt>{tr('Status saat ini', 'Current status')}</dt><dd className="sl-item-detail-status">{tr('Belum diverifikasi', 'Not verified')}</dd></div>
             </dl>
-            <p className="text-sm text-slate-600">Stok total adalah jumlah inventaris tercatat, bukan jumlah siap dipinjam. Ketersediaan perlu pemeriksaan jadwal, pemakaian, dan kondisi barang oleh petugas.</p>
+            <section className="sl-item-detail-note" aria-label={tr('Catatan ketersediaan', 'Availability note')}>
+              <strong>{tr('Catatan ketersediaan', 'Availability note')}</strong>
+              <p>{tr('Stok tercatat bukan jaminan barang siap dipinjam. Petugas perlu memeriksa jadwal, pemakaian, dan kondisi barang sebelum pengajuan diproses.', 'Recorded stock does not guarantee that an item is ready to borrow. Staff must check the schedule, current use, and condition before a request is processed.')}</p>
+            </section>
           </>}
-          <DialogClose asChild><button type="button" className="px-4 py-3 rounded-xl bg-[#BE1E2D] text-white font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#BE1E2D]">Tutup</button></DialogClose>
+          <div className="sl-item-detail-footer">
+            <span>{tr('Data mengikuti inventaris SmartLend', 'Data follows the SmartLend inventory')}</span>
+            <DialogClose asChild><button type="button" className="sl-item-detail-close">{tr('Tutup', 'Close')}</button></DialogClose>
+          </div>
         </DialogContent>
       </Dialog>
 
