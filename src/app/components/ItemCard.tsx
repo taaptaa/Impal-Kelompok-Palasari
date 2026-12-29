@@ -2,6 +2,7 @@ import { Item } from '../types';
 import type { ReactNode } from 'react';
 import type { CatalogItem } from '../api';
 import { InventoryVisual } from './InventoryVisual';
+import { useLanguage } from '../i18n/LanguageProvider';
 
 type ItemCardProps = {
   mode?: 'legacy';
@@ -10,20 +11,21 @@ type ItemCardProps = {
 } | { mode: 'catalog'; item: CatalogItem; children: ReactNode };
 
 export function ItemCard(props: ItemCardProps) {
+  const { tr, itemName } = useLanguage();
   if (props.mode === 'catalog') {
     const item = props.item;
     return <article data-catalog-item={item.id_barang} data-item-code={item.kode_barang} className="sl-inventory-card">
       <InventoryVisual name={item.nama_barang} code={item.kode_barang} className="sl-inventory-photo" />
       <div className="sl-item-body">
         <div className="sl-item-meta">
-          <span>{item.jenis}</span>
+          <span>{item.jenis === 'portabel' ? tr('portabel', 'portable') : item.jenis}</span>
           <span>{item.kode_barang}</span>
-          {(item.kode_barang.startsWith('UJI-') || item.nama_barang.endsWith('(Uji)')) && <span className="sl-item-demo">Data uji</span>}
+          {(item.kode_barang.startsWith('UJI-') || item.nama_barang.endsWith('(Uji)')) && <span className="sl-item-demo">{tr('Data uji', 'Test data')}</span>}
         </div>
-        <h3>{item.nama_barang}</h3>
+        <h3>{itemName(item.kode_barang, item.nama_barang)}</h3>
         <dl className="sl-item-stock">
-          <div><dt>Stok total</dt><dd>{item.stok_total} {item.satuan}</dd></div>
-          <div><dt className="sr-only">Ketersediaan</dt><dd className="sl-stock-status">Belum diverifikasi</dd></div>
+          <div><dt>{tr('Stok total', 'Total stock')}</dt><dd>{item.stok_total} {item.satuan}</dd></div>
+          <div><dt className="sr-only">{tr('Ketersediaan', 'Availability')}</dt><dd className="sl-stock-status">{tr('Belum diverifikasi', 'Unverified')}</dd></div>
         </dl>
         <div className="sl-item-controls">{props.children}</div>
       </div>

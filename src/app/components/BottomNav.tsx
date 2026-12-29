@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Home, Grid, ClipboardList, ShoppingCart, Building2, User } from 'lucide-react';
 import type { MainScreen } from '../navigation';
 import { isPublicScreen } from '../navigation';
+import { useLanguage } from '../i18n/LanguageProvider';
 
 interface BottomNavProps {
   currentScreen: string;
@@ -12,14 +13,15 @@ interface BottomNavProps {
 }
 
 export function BottomNav({ currentScreen, onNavigate, publicOnly, showLoans, planCount=0 }: BottomNavProps) {
+  const { tr, t } = useLanguage();
   const [cartNotice, setCartNotice] = useState(false);
   const navItems: { id: MainScreen; label: string; icon: typeof Home }[] = [
     { id: 'home', label: 'Home', icon: Home },
-    { id: 'catalog', label: 'Barang', icon: Grid },
-    { id: 'rooms', label: 'Ruangan', icon: Building2 },
-    { id: 'plan', label: `Keranjang (${planCount})`, icon: ShoppingCart },
-    ...(showLoans?[{id:'loans' as const,label:'Pengajuan',icon:ClipboardList}]:[]),
-    { id: 'profile', label: 'Akun', icon: User },
+    { id: 'catalog', label: tr('Barang', 'Items'), icon: Grid },
+    { id: 'rooms', label: tr('Ruangan', 'Rooms'), icon: Building2 },
+    { id: 'plan', label: `${t('cart')} (${planCount})`, icon: ShoppingCart },
+    ...(showLoans?[{id:'loans' as const,label:tr('Pengajuan', 'Requests'),icon:ClipboardList}]:[]),
+    { id: 'profile', label: tr('Akun', 'Account'), icon: User },
   ];
 
   return (
@@ -68,7 +70,7 @@ export function BottomNav({ currentScreen, onNavigate, publicOnly, showLoans, pl
                   maxWidth: '100%'
                 }}
               >
-                {item.id==='plan'?<>Keranjang <span className="block">({planCount})</span></>:item.label}
+                {item.id==='plan'?<>{t('cart')} <span className="block">({planCount})</span></>:item.label}
               </span>
             </button>
           );

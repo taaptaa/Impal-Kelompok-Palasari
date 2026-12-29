@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { emptyFormDetails, normalizeFormDetails, validateFormDetails, FORM_LIMITS, ACKNOWLEDGEMENT_TEXT, ACKNOWLEDGEMENT_VERSION } from '../loan-form-validation.mjs';
 import { civilDate } from '../components/loans/calendar-dates.mjs';
 import { PolicyDocument } from '../components/PolicyDocument';
+import { useLanguage } from '../i18n/LanguageProvider';
 
 export interface LoanFormDraft {
   start: string;
@@ -43,6 +44,7 @@ interface Props {
   formOptions?:LoanFormOptions;
 }
 export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onHistory,onSuccess,schedule,onBrowse,onPlanChange,formOptions}: Props) {
+  const { tr } = useLanguage();
   const [errors,setErrors] = useState<Record<string,string>>({});
   const [error,setError] = useState('');
   const [loading,setLoading] = useState(false);
@@ -161,13 +163,14 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onHis
   return <section className="sl-shell sl-checkout" aria-label="Checkout peminjaman">
     <header className="sl-checkout-heading">
       <div>
+        <span className="sl-checkout-eyebrow">SmartLend <span aria-hidden="true">/</span> {tr('Peminjaman barang', 'Item loans')}</span>
         {signedIn && <Button variant="ghost" type="button" onClick={onBack} disabled={loading} className="sl-checkout-back">
-          <ArrowLeft size={16} aria-hidden="true" />Kembali ke Keranjang
+          <ArrowLeft size={16} aria-hidden="true" />{tr('Kembali ke Keranjang', 'Back to Cart')}
         </Button>}
-        <h1 ref={heading} tabIndex={-1}>{canSubmit ? 'Ajukan Peminjaman' : 'Draf Peminjaman'}</h1>
-        <p>Periksa keranjang dan lengkapi informasi kegiatan serta jadwal.</p>
+        <h1 ref={heading} tabIndex={-1}>{canSubmit ? tr('Ajukan Peminjaman', 'Request a Loan') : tr('Draf Peminjaman', 'Loan Draft')}</h1>
+        <p>{tr('Periksa keranjang dan lengkapi informasi kegiatan serta jadwal.', 'Review your cart and complete the activity details and schedule.')}</p>
       </div>
-      <a className="sl-checkout-jump" href="#loan-form">Ke Formulir <ClipboardList size={16} aria-hidden="true" /></a>
+      <a className="sl-checkout-jump" href="#loan-form">{tr('Ke Formulir', 'Go to Form')} <ClipboardList size={16} aria-hidden="true" /></a>
     </header>
     <div className="sl-checkout-grid">
       <aside className="sl-checkout-sidebar">
@@ -175,17 +178,17 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onHis
         {fieldError('items')}
         <LoanPeriodPicker start={draft.start} end={draft.end} disabled={locked} onChange={(start,end)=>{onDraftChange({...draft,start,end});setErrors({});setError('');}} />
         <Button type="button" variant="outline" onClick={event=>{scheduleTrigger.current=event.currentTarget;toast.dismiss();setScheduleOpen(true);}} className="sl-checkout-schedule">
-          <CalendarDays size={17} aria-hidden="true" /> Lihat Jadwal Barang
+          <CalendarDays size={17} aria-hidden="true" /> {tr('Lihat Jadwal Barang', 'View Item Schedule')}
         </Button>
       </aside>
       <form id="loan-form" tabIndex={-1} onSubmit={submit} noValidate className="sl-panel space-y-6" aria-busy={loading} aria-labelledby="loan-form-heading">
-        <div className="sl-checkout-form-title"><ClipboardList size={21} aria-hidden="true" /><h2 id="loan-form-heading">Formulir Peminjaman</h2></div>
+        <div className="sl-checkout-form-title"><ClipboardList size={21} aria-hidden="true" /><h2 id="loan-form-heading">{tr('Formulir Peminjaman', 'Loan Form')}</h2></div>
         <section aria-labelledby="loan-borrower" className="sl-form-section space-y-3 text-sm">
-          <h3 id="loan-borrower" className="sl-checkout-section-title">Informasi peminjam</h3>
+          <h3 id="loan-borrower" className="sl-checkout-section-title">{tr('Informasi peminjam', 'Borrower details')}</h3>
           {user && <dl className="space-y-2"><div><dt className="text-slate-600">Nama lengkap</dt><dd className="font-semibold">{user.name}</dd></div><div><dt className="text-slate-600">Email</dt><dd className="break-all">{user.email}</dd></div><div><dt className="text-slate-600">Kategori peminjam</dt><dd>Mahasiswa</dd></div></dl>}
           {!signedIn && <div className="grid sm:grid-cols-2 gap-4">
             {(['name', 'email'] as const).map(key => <div key={key}>
-              <label htmlFor={`loan-${key}`} className="block font-semibold mb-2">{key === 'name' ? 'Nama penanggung jawab' : 'Email'} *</label>
+              <label htmlFor={`loan-${key}`} className="block font-semibold mb-2">{key === 'name' ? tr('Nama penanggung jawab', 'Contact person name') : 'Email'} *</label>
               <Input id={`loan-${key}`} type={key === 'email' ? 'email' : 'text'} maxLength={100} required disabled={locked} value={borrower[key]}
                 onChange={event => { onDraftChange({ ...draft, borrower: { ...borrower, [key]: event.target.value } }); setErrors({}); }} aria-invalid={!!errors[key]} />
               {fieldError(key)}
@@ -197,26 +200,26 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onHis
           {unsupportedDraft&&<p role="alert">Draft memuat field tambahan yang tidak didukung backend saat ini. Data tidak dibuang atau dikirim sebagian.</p>}
           <fieldset disabled={locked||!canEditDetails} className="grid sm:grid-cols-2 gap-4"><legend className="sr-only">Kontak tambahan</legend>{extraInput('phone','Nomor telepon',true)}{extraInput('borrowerIdentifier','NIM / ID peminjam')}{extraInput('unit','Program studi / unit')}</fieldset>
         </section>
-        <section className="sl-form-section space-y-3" aria-labelledby="loan-activity"><h3 id="loan-activity" className="sl-checkout-section-title">Informasi kegiatan</h3>
+        <section className="sl-form-section space-y-3" aria-labelledby="loan-activity"><h3 id="loan-activity" className="sl-checkout-section-title">{tr('Informasi kegiatan', 'Activity details')}</h3>
           <fieldset disabled={locked||!canEditDetails} className="grid sm:grid-cols-2 gap-4"><legend className="sr-only">Informasi kegiatan tambahan</legend>{extraInput('activityName','Nama kegiatan',true)}{extraInput('activityLocation','Lokasi kegiatan',true)}<div className="sm:col-span-2"><label htmlFor="loan-activityDescription" className="block text-sm font-semibold mb-2">Deskripsi Kegiatan {signedIn ? '(opsional)' : '*'}</label><Textarea id="loan-activityDescription" rows={3} maxLength={FORM_LIMITS.activityDescription} value={details.activityDescription} onChange={event=>editDetails('activityDescription',event.target.value)} required={!signedIn} aria-invalid={!!errors.activityDescription} aria-describedby="additional-fields-note" className="rounded-xl text-base" />{fieldError('activityDescription')}</div></fieldset>
-          <label htmlFor="loan-reason" className="block text-sm font-semibold">Tujuan / keperluan peminjaman</label>
+          <label htmlFor="loan-reason" className="block text-sm font-semibold">{tr('Tujuan / keperluan peminjaman', 'Purpose of the loan')}</label>
           <Textarea id="loan-reason" required rows={4} maxLength={REASON_MAX} disabled={locked} value={draft.reason} onChange={event=>edit('reason',event.target.value)} aria-invalid={!!errors.reason} aria-describedby="loan-reason-limit loan-error-reason" className="rounded-xl text-base" />
           <p id="loan-reason-limit" className="text-xs text-slate-600">Maksimal {REASON_MAX} karakter.</p>{fieldError('reason')}
         </section>
-        <section className="sl-form-section space-y-4" aria-labelledby="loan-period"><h3 id="loan-period" className="sl-checkout-section-title">Jadwal peminjaman</h3>
-          <p id="loan-timezone" className="text-sm text-slate-600">Pilih rentang dari kalender atau isi tanggal dan jam secara langsung. Semua waktu menggunakan WIB.</p>
+        <section className="sl-form-section space-y-4" aria-labelledby="loan-period"><h3 id="loan-period" className="sl-checkout-section-title">{tr('Jadwal peminjaman', 'Loan schedule')}</h3>
+          <p id="loan-timezone" className="text-sm text-slate-600">{tr('Pilih rentang dari kalender atau isi tanggal dan jam secara langsung. Semua waktu menggunakan WIB.', 'Choose a range on the calendar or enter the dates and times directly. All times use WIB.')}</p>
           <div className="grid sm:grid-cols-2 gap-5 min-w-0">
             {([{key:'start',label:'Tanggal dan waktu mulai',errorKey:'startsAt'},{key:'end',label:'Tanggal dan waktu kembali',errorKey:'endsAt'}] as const).map(field=>{
               const message=errors[field.errorKey]||(draft[field.key]?previewErrors[field.errorKey]:'');
               return <div key={field.key} className="min-w-0">
-                <label htmlFor={`loan-${field.key}`} className="block text-sm font-semibold mb-2">{field.label} (WIB)</label>
+                <label htmlFor={`loan-${field.key}`} className="block text-sm font-semibold mb-2">{tr(field.label, field.key === 'start' ? 'Start date and time' : 'Return date and time')} (WIB)</label>
                 <Input id={`loan-${field.key}`} type="datetime-local" step="60" required disabled={locked} value={draft[field.key]} onChange={event=>edit(field.key,event.target.value)} aria-invalid={!!message} aria-describedby={`loan-timezone${message?` loan-error-${field.errorKey}`:''}`} className="min-h-12 max-w-full rounded-xl text-base" />{fieldError(field.errorKey,message)}
               </div>;
             })}
           </div>
         </section>
         {!signedIn && <section className="sl-form-section space-y-3 text-sm" aria-labelledby="loan-documents">
-          <h3 id="loan-documents" className="sl-checkout-section-title flex items-center gap-2"><FileUp size={18} aria-hidden="true"/> Upload Dokumen</h3>
+          <h3 id="loan-documents" className="sl-checkout-section-title flex items-center gap-2"><FileUp size={18} aria-hidden="true"/> {tr('Upload Dokumen', 'Upload Documents')}</h3>
           {!uploadsEnabled && <p role="status" className="sl-checkout-draft-note">{publicIntake
             ? 'Server ini belum mendukung unggahan. Buka versi SmartLend terbaru untuk melampirkan dokumen dan mengirim pengajuan.'
             : 'Memeriksa dukungan unggahan dokumen…'}</p>}
@@ -259,10 +262,10 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onHis
         {canSubmit && !valid && <p className="text-sm text-slate-600">Lengkapi isian wajib, pilih periode yang valid, lalu centang konfirmasi untuk mengirim pengajuan.</p>}
         <div className="flex flex-wrap gap-3">
           {canSubmit && <>
-            <Button id="loan-submit" type="submit" disabled={loading||!valid} className="min-h-12 rounded-xl bg-[#BE1E2D] text-white whitespace-normal">{loading?'Mengirim pengajuan...':draft.attempt?'Coba Kirim Lagi dengan Aman':'Kirim Pengajuan'}</Button>
+            <Button id="loan-submit" type="submit" disabled={loading||!valid} className="min-h-12 rounded-xl bg-[#BE1E2D] text-white whitespace-normal">{loading?tr('Mengirim pengajuan...', 'Submitting request...'):draft.attempt?tr('Coba Kirim Lagi dengan Aman', 'Retry Safely'):tr('Kirim Pengajuan', 'Submit Request')}</Button>
             {signedIn && <Button type="button" variant="outline" onClick={onHistory} className="min-h-12 rounded-xl whitespace-normal">Peminjaman Saya</Button>}
           </>}
-          <Button type="button" variant="outline" disabled={locked} onClick={event=>{cancelTrigger.current=event.currentTarget;setCancelOpen(true);}} className="min-h-12 rounded-xl">Batalkan Draft</Button>
+          <Button type="button" variant="outline" disabled={locked} onClick={event=>{cancelTrigger.current=event.currentTarget;setCancelOpen(true);}} className="min-h-12 rounded-xl">{tr('Batalkan Draft', 'Cancel Draft')}</Button>
         </div>
       </form>
     </div>

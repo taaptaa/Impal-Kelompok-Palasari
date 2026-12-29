@@ -74,7 +74,7 @@
 .sl-campus-venue strong, .sl-campus-venue small { display: block; }
 .sl-campus-venue strong { font-size: 16px; line-height: 1.35; }
 .sl-campus-venue small { margin-top: 4px; color: var(--inventory-muted); font-size: 14px; line-height: 1.4; }
-.sl-campus-venue-detail { display: flex; flex-direction: column; gap: 10px; flex: 1 1 130px; min-height: 0; min-width: 0; overflow: hidden; padding: 12px 2px 4px; border-top: 1px solid var(--inventory-line); }
+.sl-campus-venue-detail { display: flex; flex-direction: column; gap: 10px; flex: 1 1 130px; min-height: 0; min-width: 0; overflow-x: hidden; overflow-y: auto; scrollbar-gutter: stable; padding: 12px 6px 12px 2px; border-top: 1px solid var(--inventory-line); }
 .sl-campus-detail-summary { display: grid; align-content: start; gap: 8px; flex: 0 0 auto; min-height: 0; }
 .sl-campus-detail-summary p { font-size: 15px; line-height: 1.5; }
 .sl-campus-detail-summary strong { color: var(--inventory-ink); }

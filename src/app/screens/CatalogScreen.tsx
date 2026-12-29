@@ -9,6 +9,7 @@ import telkomMark from '../../assets/623803f2801f48df421c6a73b102830c97d7f2c1.pn
 import telkomBg from 'figma:asset/0e86c95630b818072ace687907edb996034e5029.png';
 import { CartSummary } from '../components/CartSummary';
 import { InventoryVisual } from '../components/InventoryVisual';
+import { useLanguage } from '../i18n/LanguageProvider';
 
 export interface CatalogScreenProps {
   onBack: () => void;
@@ -27,6 +28,7 @@ export interface CatalogScreenProps {
 }
 
 export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChange, searchQuery: query, onSearchChange, focusPlan, accessMode, onApply, onSchedule, onBrowse }: CatalogScreenProps) {
+  const { tr, itemName } = useLanguage();
   const [localSearch, setLocalSearch] = useState('');
   const searchQuery = query ?? localSearch;
   const setSearchQuery = onSearchChange ?? setLocalSearch;
@@ -76,7 +78,7 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
 
   // Filter items based on search query
   const filteredItems = items.filter(item =>
-    `${item.nama_barang} ${item.kode_barang} ${item.jenis}`.toLowerCase().includes(searchQuery.trim().toLowerCase()) &&
+    `${item.nama_barang} ${itemName(item.kode_barang, item.nama_barang)} ${item.kode_barang} ${item.jenis}`.toLowerCase().includes(searchQuery.trim().toLowerCase()) &&
     (selectedKind === 'all' || item.jenis === selectedKind)
   );
   const kinds = Array.from(new Set(items.map(item => item.jenis))).sort();
@@ -84,7 +86,7 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
   const cart=<CartSummary items={items} plan={plan} onChange={changeCartQuantity} disabled={loading||!!error}
     inSheet={!focusPlan}
     onBrowse={focusPlan ? onBrowse??(()=>document.getElementById('catalog-search')?.focus()) : ()=>setCartOpen(false)}
-    applyLabel={accessMode === 'public' ? 'Isi Form Peminjaman' : undefined}
+    applyLabel={accessMode === 'public' ? tr('Isi Form Peminjaman', 'Complete Loan Form') : undefined}
     onApply={onApply?()=>{setCartOpen(false);toast.dismiss('catalog-plan');onApply();}:undefined} />;
 
   return (
@@ -92,16 +94,16 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
       <div className="sl-shell sl-catalog-intro">
         <header className="sl-inventory-hero" data-catalog-header>
           <div className="sl-inventory-hero-copy">
-            <span className="sl-hero-eyebrow">SmartLend <span aria-hidden="true">/</span> Layanan kampus</span>
+            <span className="sl-hero-eyebrow">SmartLend <span aria-hidden="true">/</span> {tr('Layanan kampus', 'Campus services')}</span>
             {(focusPlan || (accessMode !== 'public' && !onApply)) && <button type="button" onClick={onBack} className="sl-hero-back">
               <ArrowLeft size={17} aria-hidden="true" />
-              {focusPlan ? 'Kembali ke Katalog' : 'Kembali'}
+              {focusPlan ? tr('Kembali ke Katalog', 'Back to Catalog') : tr('Kembali', 'Back')}
             </button>}
-            <h1>{focusPlan ? 'Keranjang' : 'Inventaris kampus'}</h1>
-            <p>{focusPlan ? 'Periksa barang dan jumlah yang kamu pilih.' : 'Pilih perlengkapan yang kamu butuhkan. Cek jadwal, lalu ajukan peminjaman.'}</p>
+            <h1>{focusPlan ? tr('Keranjang', 'Cart') : tr('Inventaris kampus', 'Campus Inventory')}</h1>
+            <p>{focusPlan ? tr('Periksa barang dan jumlah yang kamu pilih.', 'Review your selected items and quantities.') : tr('Pilih perlengkapan yang kamu butuhkan. Cek jadwal, lalu ajukan peminjaman.', 'Choose the equipment you need. Check the schedule, then submit a loan request.')}</p>
             {onSchedule && !focusPlan && <button type="button" onClick={onSchedule} className="sl-hero-action">
               <CalendarDays size={18} aria-hidden="true" />
-              Jadwal Peminjaman
+              {tr('Jadwal Peminjaman', 'Loan Schedule')}
             </button>}
           </div>
           <div className="sl-inventory-hero-media">
@@ -116,8 +118,8 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
         {!onApply && <p className="text-sm text-slate-600">Pengiriman pengajuan memerlukan sesi mahasiswa.</p>}
       </div> : <section className="sl-shell sl-catalog-content" data-catalog-content aria-label="Katalog barang">
         <div className="sl-catalog-heading">
-          <h2>Katalog Barang</h2>
-          <p role="note"><Info size={16} aria-hidden="true" /> Ketersediaan barang belum diverifikasi.</p>
+          <h2>{tr('Katalog Barang', 'Item Catalog')}</h2>
+          <p role="note"><Info size={16} aria-hidden="true" /> {tr('Ketersediaan barang belum diverifikasi.', 'Item availability has not been verified.')}</p>
         </div>
         <div className="sl-catalog-search sl-catalog-toolbar">
           <div className="relative">
@@ -125,19 +127,19 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
               className="sl-catalog-search-icon" aria-hidden="true"
               strokeWidth={1.5}
             />
-            <label htmlFor="catalog-search" className="sr-only">Cari barang</label>
+            <label htmlFor="catalog-search" className="sr-only">{tr('Cari barang', 'Search items')}</label>
             <input
               id="catalog-search"
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari nama atau kode barang"
+              placeholder={tr('Cari nama atau kode barang', 'Search by item name or code')}
               className="sl-catalog-search-input"
             />
             {searchQuery && (
               <button
                 type="button"
-                aria-label="Hapus kata pencarian"
+                aria-label={tr('Hapus kata pencarian', 'Clear search')}
                 onClick={() => setSearchQuery('')}
                 className="sl-clear-search"
               >
@@ -147,16 +149,16 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
           </div>
 
           <div>
-            <label htmlFor="catalog-kind" className="sr-only">Filter jenis</label>
+            <label htmlFor="catalog-kind" className="sr-only">{tr('Filter jenis', 'Filter by type')}</label>
             <select id="catalog-kind" value={selectedKind} onChange={event => setSelectedKind(event.target.value)} className="sl-catalog-kind">
-              <option value="all">Semua jenis</option>{kinds.map(kind => <option key={kind} value={kind}>{kind === 'portabel' ? 'Portabel' : 'Tetap'}</option>)}
+              <option value="all">{tr('Semua jenis', 'All types')}</option>{kinds.map(kind => <option key={kind} value={kind}>{kind === 'portabel' ? tr('Portabel', 'Portable') : tr('Tetap', 'Fixed')}</option>)}
             </select>
           </div>
           <div className="sl-catalog-result sl-catalog-count">
             <p className="text-sm" style={{ color: '#64748B' }}>
               {filteredItems.length === items.length
-                ? `Menampilkan ${filteredItems.length} barang`
-                : `Ditemukan ${filteredItems.length} dari ${items.length} barang`}
+                ? tr(`Menampilkan ${filteredItems.length} barang`, `Showing ${filteredItems.length} items`)
+                : tr(`Ditemukan ${filteredItems.length} dari ${items.length} barang`, `Found ${filteredItems.length} of ${items.length} items`)}
             </p>
             {(searchQuery || selectedKind !== 'all') && (
               <button
@@ -164,28 +166,28 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
                 className="text-xs font-semibold hover:opacity-70 transition-opacity"
                 style={{ color: '#BE1E2D' }}
               >
-                Reset Pencarian
+                {tr('Reset Pencarian', 'Reset Search')}
               </button>
             )}
           </div>
         </div>
 
-        {loading ? <p role="status" className="bg-white rounded-2xl p-8">Memuat katalog...</p> : error ?
-          <p role="alert" className="bg-red-50 text-red-800 rounded-2xl p-8">Katalog gagal dimuat: {error}</p> : filteredItems.length === 0 ? (
+        {loading ? <p role="status" className="bg-white rounded-2xl p-8">{tr('Memuat katalog...', 'Loading catalog...')}</p> : error ?
+          <p role="alert" className="bg-red-50 text-red-800 rounded-2xl p-8">{tr('Katalog gagal dimuat:', 'Could not load catalog:')} {error}</p> : filteredItems.length === 0 ? (
           <div className="bg-white rounded-2xl p-12 shadow-sm text-center">
             <Package className="w-16 h-16 mx-auto mb-4" style={{ color: '#CBD5E1' }} strokeWidth={1.5} />
             <h3 className="text-lg font-bold mb-2" style={{ color: '#0F172A' }}>
-              {items.length === 0 ? 'Belum Ada Data Barang' : 'Tidak Ada Barang Ditemukan'}
+              {items.length === 0 ? tr('Belum Ada Data Barang', 'No Items Yet') : tr('Tidak Ada Barang Ditemukan', 'No Items Found')}
             </h3>
             <p className="text-sm mb-4" style={{ color: '#64748B' }}>
-              {items.length === 0 ? 'Database ini belum memiliki data barang.' : 'Coba gunakan kata kunci yang berbeda.'}
+              {items.length === 0 ? tr('Database ini belum memiliki data barang.', 'There are no items in the catalog yet.') : tr('Coba gunakan kata kunci yang berbeda.', 'Try a different search term.')}
             </p>
             {(searchQuery || selectedKind !== 'all') && <button
               onClick={() => { setSearchQuery(''); setSelectedKind('all'); }}
               className="px-6 py-2 rounded-lg font-semibold text-white transition-opacity hover:opacity-90"
               style={{ backgroundColor: '#BE1E2D' }}
             >
-              Reset Pencarian
+              {tr('Reset Pencarian', 'Reset Search')}
             </button>}
           </div>
         ) : (
@@ -194,7 +196,7 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
               <ItemCard key={item.id_barang} mode="catalog" item={item}>
                 <div className="sl-item-actions">
                   <div>
-                    <label htmlFor={`plan-${item.id_barang}`} className="sr-only">Jumlah {item.nama_barang}</label>
+                    <label htmlFor={`plan-${item.id_barang}`} className="sr-only">{tr('Jumlah', 'Quantity')} {itemName(item.kode_barang, item.nama_barang)}</label>
                     <input
                       id={`plan-${item.id_barang}`}
                       type="number" min="1" max={item.stok_total} step="1"
@@ -214,7 +216,7 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
                     }}
                     disabled={item.stok_total === 0}
                     data-plan-add={item.id_barang}
-                    aria-label={`Tambah ke Keranjang ${item.nama_barang}`}
+                    aria-label={`${tr('Tambah ke Keranjang', 'Add to Cart')} ${itemName(item.kode_barang, item.nama_barang)}`}
                     className="sl-item-add"
                   >
                     <ShoppingCart
@@ -222,7 +224,7 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
                       className={addFeedback.itemId === item.id_barang ? 'sl-item-add-confirmed' : undefined}
                       size={16}
                       aria-hidden="true"
-                    /> Tambah
+                    /> {tr('Tambah', 'Add')}
                   </button>
                 </div>
                 {quantityErrors[item.id_barang] && (
@@ -235,11 +237,11 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
                     detailTrigger.current = event.currentTarget;
                     setSelectedItem(item);
                   }}
-                  aria-label={`Detail ${item.nama_barang}`}
+                  aria-label={`${tr('Detail', 'Details')} ${itemName(item.kode_barang, item.nama_barang)}`}
                   data-item-detail={item.id_barang}
                   className="sl-item-detail"
                 >
-                  Detail <ChevronRight size={16} aria-hidden="true" />
+                  {tr('Detail', 'Details')} <ChevronRight size={16} aria-hidden="true" />
                 </button>
               </ItemCard>
             ))}
@@ -254,7 +256,7 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
       }}>
         <SheetTrigger type="button" className="sl-cart-launcher" data-cart-launcher>
           <ShoppingCart size={19} aria-hidden="true" />
-          Lihat Keranjang <span>({cartCount})</span>
+          {tr('Lihat Keranjang', 'View Cart')} <span>({cartCount})</span>
         </SheetTrigger>
         <SheetContent className="sl-cart-sheet" onOpenAutoFocus={event => {
           event.preventDefault();
@@ -266,8 +268,8 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
           target?.focus({ preventScroll: true });
         }}>
           <SheetHeader className="sl-cart-sheet-header">
-            <SheetTitle tabIndex={-1}>Ringkasan Keranjang</SheetTitle>
-            <SheetDescription>Periksa pilihanmu sebelum mengisi formulir. Ketersediaan perlu dikonfirmasi.</SheetDescription>
+            <SheetTitle tabIndex={-1}>{tr('Ringkasan Keranjang', 'Cart Summary')}</SheetTitle>
+            <SheetDescription>{tr('Periksa pilihanmu sebelum mengisi formulir. Ketersediaan perlu dikonfirmasi.', 'Review your choices before completing the form. Availability must be confirmed.')}</SheetDescription>
           </SheetHeader>
           {cart}
         </SheetContent>
