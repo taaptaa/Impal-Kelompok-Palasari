@@ -305,8 +305,8 @@
 .sl-footer-grid { grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); gap: clamp(24px, 4vw, 72px); padding-block: clamp(38px, 5vw, 70px); }
 .sl-footer-brand > div { gap: 16px; }
 .sl-footer-brand strong { color: #fff; font-size: 24px; }
-.sl-footer-logo { background: #fff; }
-.sl-footer-logo img { filter: brightness(0) saturate(100%) invert(16%) sepia(87%) saturate(2227%) hue-rotate(328deg) brightness(78%) contrast(96%); }
+.sl-footer-logo { background: transparent; padding: 0; }
+.sl-footer-logo img { filter: brightness(0) invert(1); }
 .sl-footer-brand address, .sl-footer-brand p { max-width: 32ch; margin-top: 14px; color: #ffe3e8; font-size: 14px; line-height: 1.6; }
 .sl-site-footer nav h2, .sl-footer-connect h2 { margin-bottom: 14px; color: #fff; font-size: 17px; font-weight: 750; }
 .sl-site-footer nav button { min-height: 40px; color: #fff; font-size: 15px; }
