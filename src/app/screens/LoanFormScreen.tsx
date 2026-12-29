@@ -132,6 +132,8 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onHis
     if(unsupportedDraft){setError('Backend belum mendukung informasi tambahan pada draf ini.');return;}
     const fields = validateLoan(input,draft.attempt ? -Infinity : Date.now());
     if (uploadsEnabled&&!documents.identity) fields.identity='Unggah foto identitas peminjam.';
+    if (uploadsEnabled&&!documents.proposal) fields.proposal='Unggah proposal kegiatan.';
+    if (uploadsEnabled&&documentErrors.identity) fields.identity=documentErrors.identity;
     if (uploadsEnabled&&documentErrors.proposal) fields.proposal=documentErrors.proposal;
     if (!fields.items && input.items.some(entry=>{const item=items.find(item=>item.id_barang===entry.itemId);return !item || entry.quantity>item.stok_total;})) fields.items='Barang atau jumlah tidak sesuai katalog. Periksa Keranjang.';
     if(Object.keys(fields).length){focusOnSubmitError.current=true;setErrors(fields);return;}
@@ -157,7 +159,7 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onHis
   const previewErrors=validateLoan(preview,draft.attempt?-Infinity:Date.now());
   const unsupportedDraft=signedIn&&!options.additionalFields&&!draft.attempt&&(Object.keys(FORM_LIMITS).some(key=>!!details[key as keyof typeof FORM_LIMITS])||details.acknowledgement.accepted);
   const validPublicDetails = !publicEnabled || signedIn || (borrower.name.trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(borrower.email.trim()) && details.activityDescription.trim());
-  const valid=cartValid&&validPublicDetails&&(!uploadsEnabled||(!!documents.identity&&!documentErrors.proposal))&&!unsupportedDraft&&(!optionsLoading||!!draft.attempt)&&Object.keys(previewErrors).length===0&&chosen.every(entry=>{const item=items.find(item=>item.id_barang===entry.itemId);return !!item&&entry.quantity<=item.stok_total;});
+  const valid=cartValid&&validPublicDetails&&(!uploadsEnabled||(!!documents.identity&&!!documents.proposal&&!documentErrors.identity&&!documentErrors.proposal))&&!unsupportedDraft&&(!optionsLoading||!!draft.attempt)&&Object.keys(previewErrors).length===0&&chosen.every(entry=>{const item=items.find(item=>item.id_barang===entry.itemId);return !!item&&entry.quantity<=item.stok_total;});
   const extraInput=(key:keyof typeof FORM_LIMITS,label:string,required=false)=><div><label htmlFor={`loan-${key}`} className="block text-sm font-semibold mb-2">{label}{required?' *':' (opsional)'}</label><Input id={`loan-${key}`} type={key==='phone'?'tel':'text'} inputMode={key==='phone'?'tel':undefined} autoComplete={key==='phone'?'tel':'off'} required={required&&options.additionalFields} maxLength={FORM_LIMITS[key]} value={details[key]} onChange={event=>editDetails(key,event.target.value)} onBlur={()=>validateEditedDetail(key)} aria-invalid={!!errors[key]} aria-describedby={`additional-fields-note${errors[key]?` loan-error-${key}`:''}`} className="min-h-12 rounded-xl text-base" />{fieldError(key)}</div>;
   const checkoutPlan=Object.fromEntries(chosen.map(entry=>[entry.itemId,entry.quantity]));
   return <section className="sl-shell sl-checkout" aria-label="Checkout peminjaman">
@@ -230,13 +232,13 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onHis
             : signedIn ? 'Unggahan dokumen untuk akun masuk akan tersedia setelah layanan dokumen diaktifkan.' : 'Memeriksa dukungan unggahan dokumen…'}</p>}
           <div className="grid sm:grid-cols-2 gap-3">
             {([
-              {kind:'proposal',label:'Proposal Kegiatan',accept:'.pdf,application/pdf',hint:'PDF, maksimal 10 MB. Opsional.'},
+              {kind:'proposal',label:'Proposal Kegiatan *',accept:'.pdf,application/pdf',hint:'Wajib PDF, maksimal 10 MB.'},
               {kind:'identity',label:'Identitas Peminjam (KTM/KTP/SIM) *',accept:'.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp',hint:'JPG, PNG, atau WEBP, maksimal 10 MB.'},
             ] as const).map(({kind,label,accept,hint})=><div className="sl-checkout-document" key={kind}>
               <label id={`loan-${kind}-label`} htmlFor={`loan-${kind}`} className="font-semibold">{label}</label>
               <p id={`loan-${kind}-hint`} className="text-xs text-slate-600">{hint}</p>
               <label className="sl-checkout-file-picker">
-                <input id={`loan-${kind}`} type="file" accept={accept} required={kind==='identity'&&!documents.identity} disabled={locked||(!uploadsEnabled&&!signedIn)}
+                <input id={`loan-${kind}`} type="file" accept={accept} required={uploadsEnabled&&!documents[kind]} disabled={locked||(!uploadsEnabled&&!signedIn)}
                   aria-labelledby={`loan-${kind}-label`} aria-invalid={!!(errors[kind]||documentErrors[kind])}
                   aria-describedby={`loan-${kind}-hint${documentErrors[kind]||errors[kind]?` loan-error-${kind}`:''}`}
                   onChange={event=>{if(event.currentTarget.files?.[0])selectDocument(kind,event.currentTarget.files[0]);event.currentTarget.value='';}} />

@@ -123,7 +123,9 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
   const mappedTerrasRooms = terrasRooms.filter(room => room.building === mappedTerrasBuilding &&
     (selected?.id !== 'sport' || ['Lapangan Futsal','Lapangan Basket','Lapangan Volley'].includes(room.name)));
   const referenceOnly = selectedResult && ['sport','studentcenter','tennis'].includes(selectedResult.venue.id);
-  const actionLabel = mode === 'student' ? tr('Ajukan pinjam', 'Request booking') : tr('Ajukan sewa', 'Request rental');
+  const actionLabel = mode === 'student'
+    ? tr(`Ajukan pinjam ${selected?.abbreviation ?? ''}`.trim(), `Request ${selected?.abbreviation ?? ''} booking`.trim())
+    : tr(`Ajukan sewa ${selected?.abbreviation ?? ''}`.trim(), `Request ${selected?.abbreviation ?? ''} rental`.trim());
 
   function changeCamera(venue: MapSelectionId | null, clearFilters = false, view?: CampusCameraCommand['view'], nextMode = mode) {
     setCameraCommand(previous => ({ venue, view, revision: previous.revision + 1 }));
@@ -311,16 +313,31 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
                       </div>
                     </DialogContent>
                   </Dialog>
-                  <section className="sl-campus-next-steps" aria-label="Langkah pengajuan">
-                    <div className="sl-campus-next-steps-heading">
-                      <span>{tr('Langkah berikutnya', 'Next steps')}</span>
-                      <strong>{mode === 'student' ? tr('Pinjam mahasiswa', 'Student booking') : tr('Sewa umum', 'Public rental')}</strong>
+                  <section className="sl-campus-process" aria-labelledby="campus-process-title">
+                    <div className="sl-campus-process-heading">
+                      <div>
+                        <span className="sl-campus-process-kicker">{tr('Alur pengajuan', 'Request flow')}</span>
+                        <h4 id="campus-process-title">{tr('Yang terjadi setelah kamu mengajukan', 'What happens after you submit')}</h4>
+                      </div>
+                      <span className="sl-campus-process-mode">{mode === 'student' ? tr('Pinjam mahasiswa', 'Student booking') : tr('Sewa umum', 'Public rental')}</span>
                     </div>
-                    <ol>
-                      <li><b>1</b><span><strong>{tr('Lengkapi pengajuan', 'Complete the request')}</strong><small>{tr('Isi kontak, kegiatan, dan jadwal penggunaan.', 'Enter contact details, activity, and dates.')}</small></span></li>
-                      <li><b>2</b><span><strong>{tr('Menunggu pemeriksaan', 'Await review')}</strong><small>{tr('Pengelola memeriksa data dan ketersediaan ruang.', 'Staff review your details and room availability.')}</small></span></li>
-                      <li><b>3</b><span><strong>{tr('Terima konfirmasi', 'Receive confirmation')}</strong><small>{referenceOnly ? tr('Jadwal dan izin dilanjutkan melalui TERRAS.', 'Schedules and permissions are handled via TERRAS.') : tr('Tarif dan keputusan disampaikan melalui kontak Anda.', 'Rates and decisions are sent to your contact details.')}</small></span></li>
+                    <ol className="sl-campus-process-list">
+                      <li>
+                        <span className="sl-campus-process-index" aria-hidden="true">01</span>
+                        <span><strong>{tr('Lengkapi data', 'Complete details')}</strong><small>{tr('Isi kontak, kegiatan, proposal, identitas, dan jadwal.', 'Enter contact, activity, proposal, identity, and schedule details.')}</small></span>
+                      </li>
+                      <li>
+                        <span className="sl-campus-process-index" aria-hidden="true">02</span>
+                        <span><strong>{tr('Menunggu pemeriksaan', 'Under review')}</strong><small>{tr('Pengelola memeriksa kelengkapan dan jadwal ruang.', 'Staff review the request and room schedule.')}</small></span>
+                      </li>
+                      <li>
+                        <span className="sl-campus-process-index" aria-hidden="true">03</span>
+                        <span><strong>{tr('Terima konfirmasi', 'Receive confirmation')}</strong><small>{referenceOnly ? tr('Jadwal dan izin dilanjutkan melalui TERRAS.', 'Schedules and permissions continue through TERRAS.') : tr('Tarif dan keputusan disampaikan melalui kontakmu.', 'Rates and decisions are sent through your contact details.')}</small></span>
+                      </li>
                     </ol>
+                    <p className="sl-campus-process-note">{mode === 'student'
+                      ? tr('Pengajuan diproses setelah data dan dokumen lengkap.', 'Your request is processed after the details and documents are complete.')
+                      : tr('Pengajuan belum menjadi reservasi sebelum disetujui pengelola.', 'A request is not a reservation until it is approved by staff.')}</p>
                   </section>
                 </div>
             </div>}

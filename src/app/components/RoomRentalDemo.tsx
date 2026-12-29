@@ -55,12 +55,14 @@ export function RoomRentalDemo({ venue, label, mode, available, actionLabel }: {
     }
     const file = (field: string) => (form.elements.namedItem(field) as HTMLInputElement | null)?.files?.[0];
     const files = { identity: file('identity'), proposal: file('proposal') };
-    if (student && (!files.identity || !['image/jpeg', 'image/png', 'image/webp'].includes(loanDocumentType(files.identity)) || files.identity.size > 10 * 1024 ** 2)) {
-      setMessage('Unggah foto KTM dalam format JPG, PNG, atau WEBP, maksimal 10 MB.');
+    if (!files.identity || !['image/jpeg', 'image/png', 'image/webp'].includes(loanDocumentType(files.identity)) || files.identity.size > 10 * 1024 ** 2) {
+      setMessage(student
+        ? 'Unggah foto KTM dalam format JPG, PNG, atau WEBP, maksimal 10 MB.'
+        : 'Unggah identitas penanggung jawab dalam format JPG, PNG, atau WEBP, maksimal 10 MB.');
       return;
     }
-    if (files.proposal && (loanDocumentType(files.proposal) !== 'application/pdf' || files.proposal.size > 10 * 1024 ** 2)) {
-      setMessage('Proposal harus berupa PDF, maksimal 10 MB.');
+    if (!files.proposal || loanDocumentType(files.proposal) !== 'application/pdf' || files.proposal.size > 10 * 1024 ** 2) {
+      setMessage('Proposal kegiatan wajib berupa PDF, maksimal 10 MB.');
       return;
     }
     const payload = JSON.stringify(input);
@@ -71,7 +73,7 @@ export function RoomRentalDemo({ venue, label, mode, available, actionLabel }: {
     setMessage('');
     setPending(true);
     try {
-      const documents = files.identity ? { identity: files.identity, ...(files.proposal ? { proposal: files.proposal } : {}) } : files.proposal ? { proposal: files.proposal } : undefined;
+      const documents = { identity: files.identity, proposal: files.proposal };
       setReceipt(await createDemoRoomRental(input, attempt.current.key, documents));
       attempt.current = null;
     } catch (error) {
@@ -98,8 +100,8 @@ export function RoomRentalDemo({ venue, label, mode, available, actionLabel }: {
       <DialogHeader className="pr-8">
         <DialogTitle>{student ? 'Peminjaman Mahasiswa' : 'Sewa Umum'} · {label}</DialogTitle>
         <DialogDescription>{student
-          ? 'Lengkapi informasi peminjam, jadwal kegiatan, dan unggahan kartu tanda mahasiswa. Pengelola akan meninjau kelengkapan pengajuan dan mengonfirmasi ketersediaan ruang.'
-          : 'Lengkapi kontak penanggung jawab, informasi kegiatan, dan jadwal penggunaan. Pengelola akan meninjau permohonan serta mengonfirmasi ketersediaan ruang dan tarif sewa.'}</DialogDescription>
+          ? 'Lengkapi informasi peminjam, proposal kegiatan, identitas mahasiswa, dan jadwal. Pengelola akan meninjau kelengkapan pengajuan serta mengonfirmasi ketersediaan ruang.'
+          : 'Lengkapi kontak penanggung jawab, proposal kegiatan, identitas penanggung jawab, dan jadwal penggunaan. Pengelola akan meninjau permohonan serta mengonfirmasi ketersediaan ruang dan tarif sewa.'}</DialogDescription>
       </DialogHeader>
       {receipt ? <div role="status" className="sl-campus-demo-success">
         <p><strong>{receipt.number}</strong> · Menunggu Persetujuan</p>
@@ -116,14 +118,14 @@ export function RoomRentalDemo({ venue, label, mode, available, actionLabel }: {
               <label>Email<input type="email" name="email" maxLength={100} autoComplete="email" required /></label>
               <label>Nomor telepon / WhatsApp<input type="tel" name="phone" pattern="[+]?[0-9]{8,15}" maxLength={16} autoComplete="tel" placeholder="08… atau +62…" required /></label>
               {student && <label>NIM mahasiswa<input name="borrowerIdentifier" maxLength={FORM_LIMITS.borrowerIdentifier} required /></label>}
-              <label>Program studi / unit (opsional)<input name="unit" maxLength={FORM_LIMITS.unit} /></label>
+              <label>Program studi / unit *<input name="unit" maxLength={FORM_LIMITS.unit} required /></label>
             </div>
           </section>
           <section className="sl-campus-demo-section border-t pt-3" aria-labelledby="room-documents">
             <h3 id="room-documents" className="font-bold">Upload Dokumen</h3>
             <div className="sl-campus-demo-grid">
-              <label>Proposal kegiatan (opsional)<input type="file" name="proposal" accept=".pdf,application/pdf" /><small>PDF, maksimal 10 MB.</small></label>
-              <label>{student ? 'Foto KTM' : 'Identitas penanggung jawab (opsional)'}<input type="file" name="identity" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" required={student} /><small>JPG, PNG, atau WEBP, maksimal 10 MB.</small></label>
+              <label>Proposal kegiatan *<input type="file" name="proposal" accept=".pdf,application/pdf" required /><small>Wajib PDF, maksimal 10 MB.</small></label>
+              <label>{student ? 'Foto KTM *' : 'Identitas penanggung jawab *'}<input type="file" name="identity" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" required /><small>Wajib JPG, PNG, atau WEBP, maksimal 10 MB.</small></label>
             </div>
           </section>
           <section className="sl-campus-demo-section border-t pt-3" aria-labelledby="room-activity">
