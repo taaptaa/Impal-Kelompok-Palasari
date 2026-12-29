@@ -48,12 +48,16 @@
 .sl-checkout-draft-note { display: flex; align-items: flex-start; gap: 8px; border-radius: 8px; background: #f8eef0; padding: 10px 12px; color: #761a28; font-size: 13px; }
 .sl-checkout-draft-note svg { flex: none; }
 .sl-checkout-section-title { font-size: 16px; font-weight: 750; color: var(--inventory-ink); }
-.sl-checkout-document { display: grid; align-content: start; gap: 7px; min-width: 0; border: 1px solid var(--inventory-line); border-radius: 10px; padding: 13px; background: #fbfafb; }
-.sl-checkout-file-picker { position: relative; display: flex; align-items: center; gap: 8px; min-height: 44px; min-width: 0; border: 1px solid var(--inventory-line); border-radius: 8px; padding: 4px; background: white; }
+.sl-checkout-document { display: grid; align-content: start; gap: 9px; min-width: 0; min-height: 148px; border: 1px solid #ddd8dc; border-radius: 14px; padding: 16px; background: #fff; box-shadow: 0 2px 8px rgba(35, 28, 31, .04); }
+.sl-checkout-document > label:first-child { color: var(--inventory-ink); font-size: 14px; line-height: 1.35; }
+.sl-checkout-document > p { margin: 0; color: var(--inventory-muted); font-size: 13px; line-height: 1.45; }
+.sl-checkout-file-picker { position: relative; display: flex; align-items: center; gap: 9px; min-height: 46px; min-width: 0; border: 1px solid #d8d2d6; border-radius: 10px; padding: 4px; background: #faf9fa; }
 .sl-checkout-file-picker input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .sl-checkout-file-picker:has(input:focus-visible) { outline: 2px solid var(--inventory-red); outline-offset: 2px; }
 .sl-checkout-file-picker:has(input:disabled) { opacity: .65; }
-.sl-checkout-file-picker span { border-radius: 5px; padding: 7px; background: #f3e5e8; color: #781727; font-size: 12px; font-weight: 700; flex: none; }
+.sl-checkout-file-picker span { border-radius: 7px; padding: 8px 11px; background: var(--inventory-red); color: #fff; font-size: 12px; font-weight: 750; flex: none; transition: background-color 180ms ease, transform 180ms ease; }
+.sl-checkout-file-picker:hover span { background: var(--inventory-red-hover); }
+.sl-checkout-file-picker:active span { transform: scale(.98); }
 .sl-checkout-file-picker small { min-width: 0; overflow-wrap: anywhere; }
 .sl-checkout-consent { display: flex; align-items: flex-start; gap: 12px; padding: 13px; border: 1px solid #ead0d6; border-radius: 10px; background: #fff6f7; line-height: 1.55; }
 .sl-checkout-consent :is(input,button) { color: #911729; accent-color: #911729; }
