@@ -18,14 +18,14 @@ export function ItemCard(props: ItemCardProps) {
       <InventoryVisual name={item.nama_barang} code={item.kode_barang} className="sl-inventory-photo" />
       <div className="sl-item-body">
         <div className="sl-item-meta">
-          <span>{item.jenis === 'portabel' ? tr('portabel', 'portable') : item.jenis}</span>
+          <span>{item.jenis === 'portabel' ? tr('Portabel', 'Portable') : item.jenis}</span>
           <span>{item.kode_barang}</span>
           {(item.kode_barang.startsWith('UJI-') || item.nama_barang.endsWith('(Uji)')) && <span className="sl-item-demo">{tr('Data uji', 'Test data')}</span>}
         </div>
         <h3>{itemName(item.kode_barang, item.nama_barang)}</h3>
         <dl className="sl-item-stock">
-          <div><dt>{tr('Stok total', 'Total stock')}</dt><dd>{item.stok_total} {item.satuan}</dd></div>
-          <div><dt className="sr-only">{tr('Ketersediaan', 'Availability')}</dt><dd className="sl-stock-status">{tr('Belum diverifikasi', 'Unverified')}</dd></div>
+          <div><dt>{tr('Stok tercatat', 'Recorded stock')}</dt><dd>{item.stok_total} {item.satuan}</dd></div>
+          <div><dt>{tr('Ketersediaan', 'Availability')}</dt><dd className="sl-stock-status">{tr('Belum diverifikasi', 'Not verified')}</dd></div>
         </dl>
         <div className="sl-item-controls">{props.children}</div>
       </div>

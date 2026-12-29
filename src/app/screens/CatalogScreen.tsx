@@ -216,7 +216,7 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
                     }}
                     disabled={item.stok_total === 0}
                     data-plan-add={item.id_barang}
-                    aria-label={`${tr('Tambah ke Keranjang', 'Add to Cart')} ${itemName(item.kode_barang, item.nama_barang)}`}
+                    aria-label={`${tr('Tambah ke keranjang', 'Add to cart')} ${itemName(item.kode_barang, item.nama_barang)}`}
                     className="sl-item-add"
                   >
                     <ShoppingCart
@@ -224,7 +224,7 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
                       className={addFeedback.itemId === item.id_barang ? 'sl-item-add-confirmed' : undefined}
                       size={16}
                       aria-hidden="true"
-                    /> {tr('Tambah', 'Add')}
+                    /> {tr('Tambah ke keranjang', 'Add to cart')}
                   </button>
                 </div>
                 {quantityErrors[item.id_barang] && (
@@ -237,11 +237,11 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
                     detailTrigger.current = event.currentTarget;
                     setSelectedItem(item);
                   }}
-                  aria-label={`${tr('Detail', 'Details')} ${itemName(item.kode_barang, item.nama_barang)}`}
+                  aria-label={`${tr('Lihat detail', 'View details')} ${itemName(item.kode_barang, item.nama_barang)}`}
                   data-item-detail={item.id_barang}
                   className="sl-item-detail"
                 >
-                  {tr('Detail', 'Details')} <ChevronRight size={16} aria-hidden="true" />
+                  {tr('Lihat detail', 'View details')} <ChevronRight size={16} aria-hidden="true" />
                 </button>
               </ItemCard>
             ))}
