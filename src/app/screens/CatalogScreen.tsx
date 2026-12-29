@@ -295,10 +295,7 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
               <div><dt>{tr('Stok tercatat', 'Recorded stock')}</dt><dd>{selectedItem.stok_total} {selectedItem.satuan}</dd></div>
               <div><dt>{tr('Status saat ini', 'Current status')}</dt><dd className="sl-item-detail-status">{tr('Belum diverifikasi', 'Not verified')}</dd></div>
             </dl>
-            <section className="sl-item-detail-note" aria-label={tr('Catatan ketersediaan', 'Availability note')}>
-              <strong>{tr('Catatan ketersediaan', 'Availability note')}</strong>
-              <p>{tr('Stok tercatat bukan jaminan barang siap dipinjam. Petugas perlu memeriksa jadwal, pemakaian, dan kondisi barang sebelum pengajuan diproses.', 'Recorded stock does not guarantee that an item is ready to borrow. Staff must check the schedule, current use, and condition before a request is processed.')}</p>
-            </section>
+            <p className="sl-item-detail-availability">{tr('Ketersediaan untuk tanggal pilihanmu akan diperiksa petugas setelah pengajuan dikirim.', 'Staff will check availability for your selected dates after you submit a request.')}</p>
           </>}
           <div className="sl-item-detail-footer">
             <span>{tr('Data mengikuti inventaris SmartLend', 'Data follows the SmartLend inventory')}</span>
