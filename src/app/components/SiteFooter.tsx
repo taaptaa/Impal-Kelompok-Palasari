@@ -1,4 +1,4 @@
-import telkomMark from '../../assets/telkom-mark-white.svg';
+import telkomMark from '../../assets/telkom-mark-reference.png';
 import { Instagram, Linkedin, Youtube } from 'lucide-react';
 import type { MainScreen } from '../navigation';
 import { useLanguage } from '../i18n/LanguageProvider';
