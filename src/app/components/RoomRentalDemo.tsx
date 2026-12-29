@@ -54,12 +54,12 @@ export function RoomRentalDemo({ venue, label, mode, available, actionLabel }: {
       return;
     }
     const file = (field: string) => (form.elements.namedItem(field) as HTMLInputElement | null)?.files?.[0];
-    const files = student ? { identity: file('identity'), proposal: file('proposal') } : undefined;
-    if (student && (!files?.identity || !['image/jpeg', 'image/png', 'image/webp'].includes(loanDocumentType(files.identity)) || files.identity.size > 10 * 1024 ** 2)) {
+    const files = { identity: file('identity'), proposal: file('proposal') };
+    if (student && (!files.identity || !['image/jpeg', 'image/png', 'image/webp'].includes(loanDocumentType(files.identity)) || files.identity.size > 10 * 1024 ** 2)) {
       setMessage('Unggah foto KTM dalam format JPG, PNG, atau WEBP, maksimal 10 MB.');
       return;
     }
-    if (files?.proposal && (loanDocumentType(files.proposal) !== 'application/pdf' || files.proposal.size > 10 * 1024 ** 2)) {
+    if (files.proposal && (loanDocumentType(files.proposal) !== 'application/pdf' || files.proposal.size > 10 * 1024 ** 2)) {
       setMessage('Proposal harus berupa PDF, maksimal 10 MB.');
       return;
     }
@@ -71,7 +71,7 @@ export function RoomRentalDemo({ venue, label, mode, available, actionLabel }: {
     setMessage('');
     setPending(true);
     try {
-      const documents = files?.identity ? { identity: files.identity, ...(files.proposal ? { proposal: files.proposal } : {}) } : undefined;
+      const documents = files.identity ? { identity: files.identity, ...(files.proposal ? { proposal: files.proposal } : {}) } : files.proposal ? { proposal: files.proposal } : undefined;
       setReceipt(await createDemoRoomRental(input, attempt.current.key, documents));
       attempt.current = null;
     } catch (error) {
@@ -119,13 +119,13 @@ export function RoomRentalDemo({ venue, label, mode, available, actionLabel }: {
               <label>Program studi / unit (opsional)<input name="unit" maxLength={FORM_LIMITS.unit} /></label>
             </div>
           </section>
-          {student && <section className="sl-campus-demo-section border-t pt-3" aria-labelledby="room-documents">
+          <section className="sl-campus-demo-section border-t pt-3" aria-labelledby="room-documents">
             <h3 id="room-documents" className="font-bold">Upload Dokumen</h3>
             <div className="sl-campus-demo-grid">
               <label>Proposal kegiatan (opsional)<input type="file" name="proposal" accept=".pdf,application/pdf" /><small>PDF, maksimal 10 MB.</small></label>
-              <label>Foto KTM<input type="file" name="identity" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" required /><small>JPG, PNG, atau WEBP, maksimal 10 MB.</small></label>
+              <label>{student ? 'Foto KTM' : 'Identitas penanggung jawab (opsional)'}<input type="file" name="identity" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" required={student} /><small>JPG, PNG, atau WEBP, maksimal 10 MB.</small></label>
             </div>
-          </section>}
+          </section>
           <section className="sl-campus-demo-section border-t pt-3" aria-labelledby="room-activity">
             <h3 id="room-activity" className="font-bold">Informasi kegiatan</h3>
             <div className="sl-campus-demo-grid">
