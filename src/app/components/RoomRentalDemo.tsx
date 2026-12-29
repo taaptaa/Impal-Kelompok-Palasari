@@ -118,7 +118,7 @@ export function RoomRentalDemo({ venue, label, mode, available, actionLabel }: {
               <label>Email<input type="email" name="email" maxLength={100} autoComplete="email" required /></label>
               <label>Nomor telepon / WhatsApp<input type="tel" name="phone" pattern="[+]?[0-9]{8,15}" maxLength={16} autoComplete="tel" placeholder="08… atau +62…" required /></label>
               {student && <label>NIM mahasiswa<input name="borrowerIdentifier" maxLength={FORM_LIMITS.borrowerIdentifier} required /></label>}
-              <label>Program studi / unit *<input name="unit" maxLength={FORM_LIMITS.unit} required /></label>
+              <label>Program studi / unit (opsional)<input name="unit" maxLength={FORM_LIMITS.unit} /></label>
             </div>
           </section>
           <section className="sl-campus-demo-section border-t pt-3" aria-labelledby="room-documents">
