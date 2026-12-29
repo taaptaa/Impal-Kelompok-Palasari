@@ -8,6 +8,19 @@ import type { MainScreen } from './navigation';
 import { changePlan, removeSubmittedPlan } from './plan.mjs';
 import { LanguageProvider } from './i18n/LanguageProvider';
 
+const PLAN_KEY = 'smartlend-plan';
+function savedPlan(): Record<number,number> {
+  try {
+    const value=JSON.parse(sessionStorage.getItem(PLAN_KEY)||'{}');
+    if(!value||typeof value!=='object'||Array.isArray(value))return {};
+    return Object.fromEntries(Object.entries(value).filter(([id,quantity])=>Number.isSafeInteger(Number(id))&&Number(id)>0&&typeof quantity==='number'&&Number.isSafeInteger(quantity)&&quantity>0));
+  } catch { return {}; }
+}
+function hasSavedWizard(owner:string) {
+  try { const value=JSON.parse(sessionStorage.getItem('wizard-state')||'null');return value?.owner===owner&&!!value.draft; }
+  catch { return false; }
+}
+
 export default function App() {
   const [loginOpen, setLoginOpen] = useState(false);
   const [initialView, setInitialView] = useState<MainScreen>('catalog');
@@ -20,7 +33,8 @@ export default function App() {
   const [rooms, setRooms] = useState<CatalogRoom[]>([]);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState('');
-  const [plan, setPlan] = useState<Record<number, number>>({});
+  const [plan, setPlan] = useState<Record<number, number>>(savedPlan);
+  useEffect(()=>{try { sessionStorage.setItem(PLAN_KEY,JSON.stringify(plan)); } catch { /* Continue with the current in-memory plan. */ }},[plan]);
 
   useEffect(() => {
     let active = true;
@@ -30,11 +44,11 @@ export default function App() {
       if (!active) return;
       if (session) {
         setCurrentUser(session.user);
-        setInitialView(session.user.role === 'student' ? 'home' : 'dashboard');
+        setInitialView(session.user.role === 'student' ? (hasSavedWizard(session.user.id)&&Object.keys(plan).length?'loan-form':'home') : 'dashboard');
         setLoginOpen(false);
       } else {
         setCurrentUser(null);
-        setInitialView('catalog');
+        setInitialView(hasSavedWizard('public')&&Object.keys(plan).length?'plan':'catalog');
         setLoginOpen(false);
       }
     }).catch(() => {
@@ -80,6 +94,7 @@ export default function App() {
       window.history.replaceState(null,'',window.location.pathname+window.location.search);
       setCurrentUser(null);
       setPlan({});
+      try { sessionStorage.removeItem('wizard-state'); sessionStorage.removeItem(PLAN_KEY); } catch { /* Local storage access is optional. */ }
       setSessionError('');
       setInitialView('catalog');
       setLoginOpen(false);

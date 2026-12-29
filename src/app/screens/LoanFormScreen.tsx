@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { ArrowLeft, CalendarDays, ClipboardList, FileUp, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Check, ClipboardList, FileUp, ShieldCheck } from 'lucide-react';
 import type { User } from '../types';
 import { ApiError, createLoan, createPublicLoan, getPublicIntakeOptions, getLoanFormOptions, legacyFormOptions, loanDocumentType, type LoanFormOptions, type LoanDocuments, type CatalogItem, type LoanInput, type SavedLoan, type FormDetailsInput } from '../api';
 import { jakartaToUtc, REASON_MAX, validateLoan } from '../loan-validation.mjs';
@@ -29,6 +29,9 @@ export interface LoanFormDraft {
   documents?: LoanDocuments;
 }
 export const emptyLoanDraft = (): LoanFormDraft => ({start:'',end:'',reason:'',attempt:null,details:emptyFormDetails()});
+const WIZARD_KEY = 'wizard-state';
+const wizardSteps = ['Informasi', 'Jadwal', 'Dokumen', 'Tinjau'] as const;
+const clearSavedWizard = () => { try { sessionStorage.removeItem(WIZARD_KEY); } catch { /* The in-memory draft still works. */ } };
 interface Props {
   user: User | null;
   items: CatalogItem[];
@@ -65,12 +68,37 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onHis
   const [publicIntake,setPublicIntake]=useState<Awaited<ReturnType<typeof getPublicIntakeOptions>>|null>(null);
   const [termsOpen,setTermsOpen] = useState(false);
   const [documentErrors,setDocumentErrors] = useState<Partial<Record<keyof LoanDocuments,string>>>({});
+  const [step,setStep] = useState(0);
+  const [restored,setRestored] = useState(false);
+  const [direction,setDirection] = useState<'next'|'back'>('next');
+  const [showStepErrors,setShowStepErrors] = useState(false);
+  const validationTimer = useRef<number | null>(null);
   const signedIn = user !== null;
   const publicEnabled=publicIntake?.enabled===true;
   const uploadsEnabled=publicEnabled&&publicIntake?.documents===true;
   const canSubmit = signedIn || uploadsEnabled;
   const canEditDetails = !signedIn || options.additionalFields;
   const borrower = draft.borrower ?? { name: '', email: '' };
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(WIZARD_KEY) || 'null');
+      if (saved?.owner === (user?.id ?? 'public') && saved.draft && typeof saved.step === 'number') {
+        const value = saved.draft as LoanFormDraft;
+        onDraftChange({ ...emptyLoanDraft(), ...value, documents: undefined });
+        setStep(Math.max(0, Math.min(3, Math.trunc(saved.step))));
+      }
+    } catch { clearSavedWizard(); }
+    setRestored(true);
+  // Restore once per mounted checkout; parent keeps subsequent changes in memory.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (!restored) return;
+    try {
+      const { documents: _documents, ...serializable } = draft;
+      sessionStorage.setItem(WIZARD_KEY, JSON.stringify({ owner: user?.id ?? 'public', draft: serializable, step }));
+    } catch { /* Storage may be unavailable; the in-memory draft remains usable. */ }
+  }, [draft, step, restored, user?.id]);
   useEffect(() => {
     if (signedIn) return;
     const controller = new AbortController();
@@ -88,7 +116,7 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onHis
     getLoanFormOptions(controller.signal).then(data=>{if(active)setOptions(data);}).catch(failure=>{if(active){setOptions(legacyFormOptions);setOptionsError(failure instanceof Error?failure.message:'Status formulir tambahan gagal dimuat.');}}).finally(()=>{if(active)setOptionsLoading(false);});
     return()=>{active=false;controller.abort();};
   },[signedIn,formOptions,optionsRetry]);
-  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;if(validationTimer.current!==null)window.clearTimeout(validationTimer.current);};},[]);
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
   useEffect(()=>{
     if (!focusOnSubmitError.current) return;
@@ -144,6 +172,7 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onHis
       const loan = user ? await createLoan(attempt.input,attempt.key,user.id) : await createPublicLoan(attempt.input,borrower,attempt.key,uploadsEnabled?documents:undefined);
       if (!mounted.current) return;
       toast.success('Pengajuan tersimpan dan menunggu pemeriksaan Admin.',{id:'loan-submitted'});
+      clearSavedWizard();
       onSuccess(loan,attempt.input);
     } catch (failure) {
       if (!mounted.current) return;
@@ -154,13 +183,38 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onHis
       setError(failure instanceof Error ? failure.message : 'Pengajuan belum dapat dikonfirmasi.');
     } finally {busy.current=false;if(mounted.current)setLoading(false);}
   };
-  const fieldError = (key:string,message=errors[key]) => message ? <p id={`loan-error-${key}`} role="alert" className="text-sm text-red-700 mt-2">{message}</p> : null;
   const preview=draft.attempt?.input??makeInput();
   const previewErrors=validateLoan(preview,draft.attempt?-Infinity:Date.now());
   const unsupportedDraft=signedIn&&!options.additionalFields&&!draft.attempt&&(Object.keys(FORM_LIMITS).some(key=>!!details[key as keyof typeof FORM_LIMITS])||details.acknowledgement.accepted);
   const validPublicDetails = !publicEnabled || signedIn || (borrower.name.trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(borrower.email.trim()) && details.activityDescription.trim());
   const valid=cartValid&&validPublicDetails&&(!uploadsEnabled||(!!documents.identity&&!!documents.proposal&&!documentErrors.identity&&!documentErrors.proposal))&&!unsupportedDraft&&(!optionsLoading||!!draft.attempt)&&Object.keys(previewErrors).length===0&&chosen.every(entry=>{const item=items.find(item=>item.id_barang===entry.itemId);return !!item&&entry.quantity<=item.stok_total;});
-  const extraInput=(key:keyof typeof FORM_LIMITS,label:string,required=false)=><div><label htmlFor={`loan-${key}`} className="block text-sm font-semibold mb-2">{label}{required?' *':' (opsional)'}</label><Input id={`loan-${key}`} type={key==='phone'?'tel':'text'} inputMode={key==='phone'?'tel':undefined} autoComplete={key==='phone'?'tel':'off'} required={required&&options.additionalFields} maxLength={FORM_LIMITS[key]} value={details[key]} onChange={event=>editDetails(key,event.target.value)} onBlur={()=>validateEditedDetail(key)} aria-invalid={!!errors[key]} aria-describedby={`additional-fields-note${errors[key]?` loan-error-${key}`:''}`} className="min-h-12 rounded-xl text-base" />{fieldError(key)}</div>;
+  const detailErrors = canEditDetails ? validateFormDetails(normalizeFormDetails(details)) : {};
+  const stepIssues: Record<string,string>[] = [
+    {
+      ...(!signedIn && !borrower.name.trim() ? {name:'Isi nama penanggung jawab.'} : {}),
+      ...(!signedIn && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(borrower.email.trim()) ? {email:'Isi alamat email yang valid.'} : {}),
+      ...Object.fromEntries(Object.entries(detailErrors).filter(([key])=>key!=='acknowledgement')),
+      ...(!signedIn && !details.activityDescription.trim() ? {activityDescription:'Isi deskripsi kegiatan.'} : {}),
+      ...(previewErrors.reason ? {reason:previewErrors.reason} : {}),
+      ...(unsupportedDraft ? {details:'Field tambahan pada draf tidak didukung server.'} : {}),
+    },
+    {...(previewErrors.startsAt ? {startsAt:previewErrors.startsAt} : {}), ...(previewErrors.endsAt ? {endsAt:previewErrors.endsAt} : {})},
+    {
+      ...(uploadsEnabled && !documents.proposal ? {proposal:'Unggah proposal kegiatan.'} : {}),
+      ...(uploadsEnabled && !documents.identity ? {identity:'Unggah foto identitas peminjam.'} : {}),
+      ...(detailErrors.acknowledgement && canSubmit && (publicEnabled || options.additionalFields) ? {acknowledgement:detailErrors.acknowledgement} : {}),
+      ...Object.fromEntries(Object.entries(documentErrors).filter(([,message])=>!!message)),
+    } as Record<string,string>,
+    {...(previewErrors.items || !cartValid ? {items:previewErrors.items || 'Perbaiki Keranjang terlebih dahulu.'} : {})},
+  ];
+  const canAdvance = !loading && !optionsLoading && Object.keys(stepIssues[step]).length === 0;
+  const fieldError = (key:string,message=errors[key] || (showStepErrors?stepIssues[step][key]:undefined)) => message ? <p id={`loan-error-${key}`} aria-live="polite" className="text-sm text-red-700 mt-2">{message}</p> : null;
+  const goToStep = (next:number) => { if(validationTimer.current!==null)window.clearTimeout(validationTimer.current);setDirection(next > step ? 'next' : 'back'); setErrors({}); setShowStepErrors(false); setStep(next); document.getElementById('loan-form-heading')?.focus({preventScroll:true}); };
+  const nextStep = () => {
+    if (!canAdvance) { setShowStepErrors(true); setErrors(stepIssues[step]); return; }
+    goToStep(step+1);
+  };
+  const extraInput=(key:keyof typeof FORM_LIMITS,label:string,required=false)=><div><label htmlFor={`loan-${key}`} className="block text-sm font-semibold mb-2">{label}{required?' *':' (opsional)'}</label><Input id={`loan-${key}`} type={key==='phone'?'tel':'text'} inputMode={key==='phone'?'tel':undefined} autoComplete={key==='phone'?'tel':'off'} required={required&&options.additionalFields} maxLength={FORM_LIMITS[key]} value={details[key]} onChange={event=>editDetails(key,event.target.value)} onBlur={()=>validateEditedDetail(key)} aria-invalid={!!(errors[key]||(showStepErrors&&stepIssues[0][key]))} aria-describedby={`additional-fields-note${errors[key]||(showStepErrors&&stepIssues[0][key])?` loan-error-${key}`:''}`} className="min-h-12 rounded-xl text-base" />{fieldError(key)}</div>;
   const checkoutPlan=Object.fromEntries(chosen.map(entry=>[entry.itemId,entry.quantity]));
   return <section className="sl-shell sl-checkout" aria-label="Checkout peminjaman">
     <header className="sl-checkout-heading">
@@ -188,16 +242,19 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onHis
           <CalendarDays size={17} aria-hidden="true" /> {tr('Lihat Jadwal Barang', 'View Item Schedule')}
         </Button>
       </aside>
-      <form id="loan-form" tabIndex={-1} onSubmit={submit} noValidate className="sl-panel space-y-6" aria-busy={loading} aria-labelledby="loan-form-heading">
-        <div className="sl-checkout-form-title"><ClipboardList size={21} aria-hidden="true" /><h2 id="loan-form-heading">{tr('Formulir Peminjaman', 'Loan Form')}</h2></div>
-        <section aria-labelledby="loan-borrower" className="sl-form-section space-y-3 text-sm">
+      <form id="loan-form" tabIndex={-1} onSubmit={submit} onChangeCapture={()=>{if(validationTimer.current!==null)window.clearTimeout(validationTimer.current);validationTimer.current=window.setTimeout(()=>setShowStepErrors(true),100);}} onKeyDown={event=>{if(event.key==='Enter' && event.target instanceof HTMLInputElement && event.target.type!=='file' && step<3){event.preventDefault();nextStep();}}} noValidate className="sl-panel space-y-6" aria-busy={loading} aria-labelledby="loan-form-heading">
+        <div className="sl-wizard-progress" role="progressbar" aria-label="Kemajuan formulir" aria-valuenow={step+1} aria-valuemin={1} aria-valuemax={4}><span style={{width:`${((step+1)/4)*100}%`}} /></div>
+        <nav className="sl-wizard-steps" aria-label="Langkah pengajuan">{wizardSteps.map((label,index)=><div key={label} className="sl-wizard-step" data-state={index<step?'complete':index===step?'active':'pending'}>{index<step?<button type="button" onClick={()=>goToStep(index)} aria-label={`Kembali ke langkah ${index+1}: ${label}`}><Check size={16} aria-hidden="true" /></button>:<span aria-current={index===step?'step':undefined} aria-label={`Langkah ${index+1}: ${label}`}>{index+1}</span>}<small>{label}</small></div>)}</nav>
+        <div className="sl-checkout-form-title"><ClipboardList size={21} aria-hidden="true" /><h2 id="loan-form-heading" tabIndex={-1}>{wizardSteps[step]}</h2></div>
+        <div key={step} className="sl-wizard-panel" data-direction={direction}>
+        <section role="group" hidden={step!==0} aria-labelledby="loan-borrower" className="sl-form-section space-y-3 text-sm">
           <h3 id="loan-borrower" className="sl-checkout-section-title">{tr('Informasi peminjam', 'Borrower details')}</h3>
           {user && <dl className="space-y-2"><div><dt className="text-slate-600">Nama lengkap</dt><dd className="font-semibold">{user.name}</dd></div><div><dt className="text-slate-600">Email</dt><dd className="break-all">{user.email}</dd></div><div><dt className="text-slate-600">Kategori peminjam</dt><dd>Mahasiswa</dd></div></dl>}
           {!signedIn && <div className="grid sm:grid-cols-2 gap-4">
             {(['name', 'email'] as const).map(key => <div key={key}>
               <label htmlFor={`loan-${key}`} className="block font-semibold mb-2">{key === 'name' ? tr('Nama penanggung jawab', 'Contact person name') : 'Email'} *</label>
               <Input id={`loan-${key}`} type={key === 'email' ? 'email' : 'text'} maxLength={100} required disabled={locked} value={borrower[key]}
-                onChange={event => { onDraftChange({ ...draft, borrower: { ...borrower, [key]: event.target.value } }); setErrors({}); }} aria-invalid={!!errors[key]} />
+                onChange={event => { onDraftChange({ ...draft, borrower: { ...borrower, [key]: event.target.value } }); setErrors({}); }} aria-invalid={!!(errors[key]||(showStepErrors&&stepIssues[0][key]))} aria-describedby={errors[key]||(showStepErrors&&stepIssues[0][key])?`loan-error-${key}`:undefined} />
               {fieldError(key)}
             </div>)}
           </div>}
@@ -207,13 +264,13 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onHis
           {unsupportedDraft&&<p role="alert">Draft memuat field tambahan yang tidak didukung backend saat ini. Data tidak dibuang atau dikirim sebagian.</p>}
           <fieldset disabled={locked||!canEditDetails} className="grid sm:grid-cols-2 gap-4"><legend className="sr-only">Kontak tambahan</legend>{extraInput('phone','Nomor telepon',true)}{extraInput('borrowerIdentifier','NIM / ID peminjam')}{extraInput('unit','Program studi / unit')}</fieldset>
         </section>
-        <section className="sl-form-section space-y-3" aria-labelledby="loan-activity"><h3 id="loan-activity" className="sl-checkout-section-title">{tr('Informasi kegiatan', 'Activity details')}</h3>
-          <fieldset disabled={locked||!canEditDetails} className="grid sm:grid-cols-2 gap-4"><legend className="sr-only">Informasi kegiatan tambahan</legend>{extraInput('activityName','Nama kegiatan',true)}{extraInput('activityLocation','Lokasi kegiatan',true)}<div className="sm:col-span-2"><label htmlFor="loan-activityDescription" className="block text-sm font-semibold mb-2">Deskripsi Kegiatan {signedIn ? '(opsional)' : '*'}</label><Textarea id="loan-activityDescription" rows={3} maxLength={FORM_LIMITS.activityDescription} value={details.activityDescription} onChange={event=>editDetails('activityDescription',event.target.value)} required={!signedIn} aria-invalid={!!errors.activityDescription} aria-describedby="additional-fields-note" className="rounded-xl text-base" />{fieldError('activityDescription')}</div></fieldset>
+        <section role="group" hidden={step!==0} className="sl-form-section space-y-3" aria-labelledby="loan-activity"><h3 id="loan-activity" className="sl-checkout-section-title">{tr('Informasi kegiatan', 'Activity details')}</h3>
+          <fieldset disabled={locked||!canEditDetails} className="grid sm:grid-cols-2 gap-4"><legend className="sr-only">Informasi kegiatan tambahan</legend>{extraInput('activityName','Nama kegiatan',true)}{extraInput('activityLocation','Lokasi kegiatan',true)}<div className="sm:col-span-2"><label htmlFor="loan-activityDescription" className="block text-sm font-semibold mb-2">Deskripsi Kegiatan {signedIn ? '(opsional)' : '*'}</label><Textarea id="loan-activityDescription" rows={3} maxLength={FORM_LIMITS.activityDescription} value={details.activityDescription} onChange={event=>editDetails('activityDescription',event.target.value)} required={!signedIn} aria-invalid={!!(errors.activityDescription||(showStepErrors&&stepIssues[0].activityDescription))} aria-describedby={`additional-fields-note${errors.activityDescription||(showStepErrors&&stepIssues[0].activityDescription)?' loan-error-activityDescription':''}`} className="rounded-xl text-base" />{fieldError('activityDescription')}</div></fieldset>
           <label htmlFor="loan-reason" className="block text-sm font-semibold">{tr('Tujuan / keperluan peminjaman', 'Purpose of the loan')}</label>
           <Textarea id="loan-reason" required rows={4} maxLength={REASON_MAX} disabled={locked} value={draft.reason} onChange={event=>edit('reason',event.target.value)} aria-invalid={!!errors.reason} aria-describedby="loan-reason-limit loan-error-reason" className="rounded-xl text-base" />
           <p id="loan-reason-limit" className="text-xs text-slate-600">Maksimal {REASON_MAX} karakter.</p>{fieldError('reason')}
         </section>
-        <section className="sl-form-section space-y-4" aria-labelledby="loan-period"><h3 id="loan-period" className="sl-checkout-section-title">{tr('Jadwal peminjaman', 'Loan schedule')}</h3>
+        <section role="group" hidden={step!==1} className="sl-form-section space-y-4" aria-labelledby="loan-period"><h3 id="loan-period" className="sl-checkout-section-title">{tr('Jadwal peminjaman', 'Loan schedule')}</h3>
           <p id="loan-timezone" className="text-sm text-slate-600">{tr('Pilih rentang dari kalender atau isi tanggal dan jam secara langsung. Semua waktu menggunakan WIB.', 'Choose a range on the calendar or enter the dates and times directly. All times use WIB.')}</p>
           <div className="grid sm:grid-cols-2 gap-5 min-w-0">
             {([{key:'start',label:'Tanggal dan waktu mulai',errorKey:'startsAt'},{key:'end',label:'Tanggal dan waktu kembali',errorKey:'endsAt'}] as const).map(field=>{
@@ -225,7 +282,7 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onHis
             })}
           </div>
         </section>
-        <section className="sl-form-section space-y-3 text-sm" aria-labelledby="loan-documents">
+        <section role="group" hidden={step!==2} className="sl-form-section space-y-3 text-sm" aria-labelledby="loan-documents">
           <h3 id="loan-documents" className="sl-checkout-section-title flex items-center gap-2"><FileUp size={18} aria-hidden="true"/> {tr('Upload Dokumen', 'Upload Documents')}</h3>
           {!uploadsEnabled && <p role="status" className="sl-checkout-draft-note">{publicIntake
             ? 'Server ini belum mendukung unggahan. Buka versi SmartLend terbaru untuk melampirkan dokumen dan mengirim pengajuan.'
@@ -250,7 +307,7 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onHis
             </div>)}
             </div>
         </section>
-        {canSubmit && <section className="sl-form-section space-y-2 text-sm">
+        {canSubmit && <section role="group" hidden={step!==2} className="sl-form-section space-y-2 text-sm">
           {signedIn && <PolicyDocument />}
           <div className="sl-checkout-consent">
             <input id="loan-acknowledgement" type="checkbox" checked={details.acknowledgement.accepted} disabled={locked||(!publicEnabled&&!options.additionalFields)} onChange={event=>acceptTerms(event.target.checked)} className="mt-1 h-5 w-5 shrink-0" />
@@ -262,13 +319,24 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onHis
           </div>
           {fieldError('acknowledgement')}{fieldError('details')}
         </section>}
-        <div className="rounded-xl bg-slate-50 p-4 text-sm space-y-2" aria-label="Ringkasan jadwal"><p>Mulai: {campusTime(preview.startsAt)}</p><p>Kembali: {campusTime(preview.endsAt)}</p>{canSubmit && <p>Keputusan awal: Menunggu Persetujuan</p>}</div>
+        {step===3 && <section role="group" aria-labelledby="loan-review-heading" className="sl-wizard-review"><h3 id="loan-review-heading" className="sl-checkout-section-title">Periksa sebelum mengirim</h3><dl>
+          <div><dt>Barang</dt><dd>{chosen.length} jenis barang</dd><button type="button" onClick={()=>{onBrowse?.();}}>Edit Keranjang</button></div>
+          <div><dt>Peminjam</dt><dd>{signedIn?user.name:borrower.name}</dd><button type="button" onClick={()=>goToStep(0)}>Edit</button></div>
+          <div><dt>Keperluan</dt><dd>{draft.reason.trim()||'Belum diisi'}</dd><button type="button" onClick={()=>goToStep(0)}>Edit</button></div>
+          <div><dt>Mulai</dt><dd>{campusTime(preview.startsAt)}</dd><button type="button" onClick={()=>goToStep(1)}>Edit</button></div>
+          <div><dt>Kembali</dt><dd>{campusTime(preview.endsAt)}</dd><button type="button" onClick={()=>goToStep(1)}>Edit</button></div>
+          <div><dt>Dokumen</dt><dd>{uploadsEnabled?`${Number(!!documents.proposal)+Number(!!documents.identity)} dari 2 file dipilih`:'Unggahan tidak tersedia'}</dd><button type="button" onClick={()=>goToStep(2)}>Edit</button></div>
+        </dl><p>Keputusan awal: Menunggu Persetujuan. Ketersediaan diperiksa Admin.</p></section>}
+        </div>
+        {step===3 && !valid && <div role="status" className="sl-checkout-draft-note">Masih ada isian yang perlu diperiksa. Gunakan tombol Edit pada ringkasan untuk kembali ke langkah terkait.</div>}
         {fieldError('form')}
         {error&&<div role="alert" className="bg-red-50 text-red-800 p-4 rounded-xl text-sm break-words">{error} Keranjang dan draft tidak dihapus. {draft.attempt&&'Hasil belum dikonfirmasi. Retry memakai kunci dan data yang sama; periksa Peminjaman Saya jika ragu.'}</div>}
         {draft.attempt&&!loading&&<p className="text-sm text-slate-600">Data pengiriman dikunci untuk mencegah duplikasi saat retry. Perubahan Keranjang tidak mengubah request yang sedang dicoba ulang.</p>}
-        {canSubmit && !valid && <p className="text-sm text-slate-600">Lengkapi isian wajib, pilih periode yang valid, lalu centang konfirmasi untuk mengirim pengajuan.</p>}
+        {!canAdvance && step<3 && <p className="text-sm text-slate-600" aria-live="polite">Lengkapi isian pada langkah ini untuk melanjutkan.</p>}
         <div className="flex flex-wrap gap-3">
-          {canSubmit && <>
+          {step>0 && <Button type="button" variant="outline" onClick={()=>goToStep(step-1)} className="min-h-12 rounded-xl">Kembali</Button>}
+          {step<3 && <Button type="button" disabled={!canAdvance} onClick={nextStep} className="min-h-12 rounded-xl bg-[#BE1E2D] text-white">Lanjut: {wizardSteps[step+1]}</Button>}
+          {step===3 && canSubmit && <>
             <Button id="loan-submit" type="submit" disabled={loading||!valid} className="min-h-12 rounded-xl bg-[#BE1E2D] text-white whitespace-normal">{loading?tr('Mengirim pengajuan...', 'Submitting request...'):draft.attempt?tr('Coba Kirim Lagi dengan Aman', 'Retry Safely'):tr('Kirim Pengajuan', 'Submit Request')}</Button>
             {signedIn && <Button type="button" variant="outline" onClick={onHistory} className="min-h-12 rounded-xl whitespace-normal">Peminjaman Saya</Button>}
           </>}
@@ -289,6 +357,6 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onHis
       {scheduleOpen&&(schedule?<BookingSchedule {...schedule} />:<ScheduleContainer items={items} initialItemId={chosen[0]?.itemId} initialMonth={civilDate(draft.start)??undefined} />)}
       <Button type="button" variant="outline" onClick={()=>setScheduleOpen(false)} className="min-h-11">Tutup Jadwal</Button>
     </DialogContent></Dialog>
-    <Dialog open={cancelOpen} onOpenChange={setCancelOpen}><DialogContent onCloseAutoFocus={event=>{event.preventDefault();cancelTrigger.current?.focus({preventScroll:true});}} className="bg-white rounded-2xl p-5" style={{width:'min(520px, calc(100vw - 32px))',maxWidth:'none'}}><DialogHeader><DialogTitle>Batalkan draft form?</DialogTitle><DialogDescription>Isian form akan dikosongkan. Barang di Keranjang tetap ada. Ini tidak membatalkan atau menghapus pengajuan yang sudah tersimpan.</DialogDescription></DialogHeader><Button type="button" variant="outline" onClick={()=>setCancelOpen(false)}>Lanjut Mengisi</Button><Button type="button" onClick={()=>{if(locked)return;onDraftChange(emptyLoanDraft());setErrors({});setError('');setCancelOpen(false);onBack();}}>Kosongkan Draft Form</Button></DialogContent></Dialog>
+    <Dialog open={cancelOpen} onOpenChange={setCancelOpen}><DialogContent onCloseAutoFocus={event=>{event.preventDefault();cancelTrigger.current?.focus({preventScroll:true});}} className="bg-white rounded-2xl p-5" style={{width:'min(520px, calc(100vw - 32px))',maxWidth:'none'}}><DialogHeader><DialogTitle>Batalkan draft form?</DialogTitle><DialogDescription>Isian form akan dikosongkan. Barang di Keranjang tetap ada. Ini tidak membatalkan atau menghapus pengajuan yang sudah tersimpan.</DialogDescription></DialogHeader><Button type="button" variant="outline" onClick={()=>setCancelOpen(false)}>Lanjut Mengisi</Button><Button type="button" onClick={()=>{if(locked)return;clearSavedWizard();onDraftChange(emptyLoanDraft());setStep(0);setErrors({});setError('');setCancelOpen(false);onBack();}}>Kosongkan Draft Form</Button></DialogContent></Dialog>
   </section>;
 }

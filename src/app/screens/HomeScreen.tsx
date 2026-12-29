@@ -143,6 +143,11 @@ export function HomeScreen({ user, items, userLoans, onNavigate, onRequestReturn
               </button>
             </div>
           </div>
+          {liveCatalog && <ol className="sl-home-flow" aria-label="Alur pengajuan barang">
+            <li><span>01</span><strong>Pilih barang</strong><small>Susun kebutuhan di keranjang</small></li>
+            <li><span>02</span><strong>Atur jadwal</strong><small>Isi periode dan keperluan</small></li>
+            <li><span>03</span><strong>Tunggu tinjauan</strong><small>Admin memeriksa pengajuan</small></li>
+          </ol>}
         </div>
 
         {liveCatalog && <div className="flex flex-wrap gap-3 mb-8">

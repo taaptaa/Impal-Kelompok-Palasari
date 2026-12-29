@@ -51,5 +51,6 @@ export interface AdminRequestsPanelProps {
   filterStatus?:string;
   onStatusChange?:(status:string)=>void;
   onPageChange?:(offset:number)=>void;
+  onPageSizeChange?:(limit:number)=>void;
   onDetail?:(id:number)=>void;
 }

@@ -12,8 +12,8 @@ import { whatsappDecisionLink } from '../admin-whatsapp.mjs';
 
 const blockers:Record<string,string>={capacity_baseline_unverified:'Baseline stok layak pinjam belum diverifikasi.',facility_allocation_policy_unresolved:'Kebijakan alokasi fasilitas ruangan belum disepakati.',return_reconciliation_unverified:'Kondisi dan pengembalian belum direkonsiliasi.',allocation_completeness_unverified:'Kelengkapan alokasi belum terbukti.',legacy_time_zone_unverified:'Zona waktu transaksi legacy belum diverifikasi.',atomic_allocation_contract_missing:'Kontrak alokasi atomik belum diterapkan.',decision_audit_contract_missing:'Kontrak audit keputusan belum diterapkan.'};
 export function AdminDashboardContainer() {
-  const [status,setStatus]=useState('all'),[offset,setOffset]=useState(0),[retry,setRetry]=useState(0);
-  const key=`${status}:${offset}:${retry}`;
+  const [status,setStatus]=useState('all'),[offset,setOffset]=useState(0),[limit,setLimit]=useState(10),[retry,setRetry]=useState(0);
+  const key=`${status}:${offset}:${limit}:${retry}`;
   const [state,setState]=useState<{key:string;view:RemoteView<AdminOverview>}>({key:'',view:{state:'loading'}});
   const [gates,setGates]=useState<DecisionReadiness|null>(null);
   const [selected,setSelected]=useState<number|null>(null),[detailRetry,setDetailRetry]=useState(0);
@@ -24,7 +24,7 @@ export function AdminDashboardContainer() {
     const controller=new AbortController();let active=true;
     const filter=status==='all'?{}:{status:status as SavedLoan['status']};
     setState({key,view:{state:'loading'}});setGates(null);
-    Promise.all([getAdminLoans(filter,10,offset,controller.signal),getAdminLoanStats(filter,controller.signal),getAdminReadiness(controller.signal)]).then(([list,stats,decisions])=>{
+    Promise.all([getAdminLoans(filter,limit,offset,controller.signal),getAdminLoanStats(filter,controller.signal),getAdminReadiness(controller.signal)]).then(([list,stats,decisions])=>{
       if(!active)return;
       setGates(decisions);
       setState({key,view:{state:'ready',data:{statistics:{total:stats.total,waiting:stats.byStatus.menunggu,approved:stats.byStatus.disetujui,active:stats.byStatus.dipinjam,completed:stats.byStatus.selesai,rejected:stats.byStatus.ditolak,cancelled:stats.byStatus.dibatalkan},requests:list.loans.map(loan=>({id:loan.id,number:loan.number,borrowerName:loan.borrower.name,startsAt:loan.startsAt,endsAt:loan.endsAt,status:loan.status,reason:loan.reason,itemSummary:[...loan.items.map(item=>`${item.code} · ${item.name}: ${item.quantity} ${item.unit}`),...(loan.room?[`${loan.room.code} · ${loan.room.name}: ${loan.room.participants} peserta`]:[])].join('; ')||'Tidak ada detail barang atau ruangan',createdAt:loan.createdAt,totalTypes:loan.totalTypes,totalUnits:loan.totalUnits})),pagination:list.pagination,asOf:stats.asOf}}});
@@ -70,7 +70,7 @@ export function AdminDashboardContainer() {
       : 'Nomor telepon peminjam belum tercatat untuk WhatsApp.'}</p>);
   const refreshDecision=()=>{setDetailRetry(value=>value+1);setRetry(value=>value+1);};
   return <>
-    <ReadOnlyAdminDashboard source={state.key===key?state.view:{state:'loading'}} filterStatus={status} onStatusChange={value=>{setStatus(value);setOffset(0);}} onPageChange={setOffset} onDetail={id=>{toast.dismiss();setSelected(id);}} onRetry={()=>setRetry(value=>value+1)} itemWorkflow={gates?.itemWorkflow||gates?.roomWorkflow} />
+    <ReadOnlyAdminDashboard source={state.key===key?state.view:{state:'loading'}} filterStatus={status} onStatusChange={value=>{setStatus(value);setOffset(0);}} onPageChange={setOffset} onPageSizeChange={value=>{setLimit(value);setOffset(0);}} onDetail={id=>{toast.dismiss();setSelected(id);}} onRetry={()=>setRetry(value=>value+1)} itemWorkflow={gates?.itemWorkflow||gates?.roomWorkflow} />
     {!gates?.itemWorkflow&&!gates?.roomWorkflow&&<section className="sl-admin-shell sl-admin-readiness" aria-label="Prasyarat keputusan Admin">
       <details>
         <summary>Prasyarat persetujuan dan penolakan</summary>

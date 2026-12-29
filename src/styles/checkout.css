@@ -49,10 +49,40 @@
 .sl-checkout-calendar h3 { font-size: 17px; font-weight: 750; }
 .sl-checkout-calendar p { font-size: 13px; color: var(--inventory-muted); }
 .sl-checkout-calendar .sl-calendar { margin-inline: auto; }
+.sl-checkout-calendar-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sl-checkout-calendar-actions button { min-height: 44px; padding: 8px 12px; border: 1px solid #d8bdc3; border-radius: 8px; color: #841e30; font-size: 13px; font-weight: 750; }
+.sl-checkout-calendar-actions button:hover:not(:disabled) { background: #fbf0f2; }
+.sl-checkout-calendar-actions button:disabled { opacity: .45; }
+.sl-checkout-calendar-actions button:focus-visible { outline: 2px solid var(--inventory-red); outline-offset: 2px; }
 .sl-checkout-schedule { min-height: 44px; justify-self: start; color: var(--inventory-red); }
 .sl-checkout #loan-form { scroll-margin-top: 88px; padding: clamp(14px, 2.5vw, 27px); }
 .sl-checkout-form-title { display: flex; align-items: center; gap: 9px; border-bottom: 1px solid var(--inventory-line); padding-bottom: 13px; color: var(--inventory-red); }
 .sl-checkout-form-title h2 { color: var(--inventory-ink); font-weight: 750; font-size: 21px; letter-spacing: -.025em; }
+.sl-wizard-progress { height: 3px; background: #efe4e6; overflow: hidden; border-radius: 999px; }
+.sl-wizard-progress span { display: block; height: 100%; background: linear-gradient(90deg, #841e30, #be1e2d); transition: width 300ms cubic-bezier(.2,.75,.25,1); }
+.sl-wizard-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-top: 8px; }
+.sl-wizard-step { position: relative; display: grid; justify-items: center; align-content: start; gap: 6px; min-width: 0; color: #726b70; }
+.sl-wizard-step:not(:last-child)::after { content: ''; position: absolute; top: 18px; left: calc(50% + 22px); right: calc(-50% + 22px); height: 2px; background: #e5dce0; }
+.sl-wizard-step[data-state='complete']::after { background: linear-gradient(90deg, #3c8058, #a51d2e); }
+.sl-wizard-step :is(button,span) { display: grid; place-items: center; width: 36px; height: 36px; border: 2px solid #c9c1c5; border-radius: 50%; background: #fff; color: #574b51; font-size: 13px; font-weight: 800; }
+.sl-wizard-step button { border-color: #328052; background: #328052; color: #fff; }
+.sl-wizard-step [aria-current='step'] { border-color: var(--inventory-red); color: var(--inventory-red); box-shadow: 0 0 0 4px #f7e6e9; }
+.sl-wizard-step small { font-size: 11px; font-weight: 700; text-align: center; }
+.sl-wizard-step[data-state='active'] small { color: #841e30; }
+.sl-wizard-panel { min-width: 0; display: grid; gap: 24px; }
+.sl-wizard-panel [hidden] { display: none !important; }
+.sl-wizard-review { display: grid; gap: 16px; }
+.sl-wizard-review dl { border: 1px solid #e8dfe3; border-radius: 12px; overflow: hidden; }
+.sl-wizard-review dl > div { display: grid; grid-template-columns: minmax(80px, .8fr) minmax(0, 2fr) auto; align-items: center; gap: 10px; padding: 12px 14px; font-size: 14px; }
+.sl-wizard-review dl > div + div { border-top: 1px solid #e8dfe3; }
+.sl-wizard-review dt { color: #645c61; }
+.sl-wizard-review dd { overflow-wrap: anywhere; font-weight: 650; }
+.sl-wizard-review button { min-height: 40px; color: #9b1b2e; font-weight: 750; text-decoration: underline; text-underline-offset: 3px; }
+.sl-wizard-review > p { color: #655d61; font-size: 13px; }
+@media (max-width: 420px) { .sl-wizard-review dl > div { grid-template-columns: minmax(0, 1fr) auto; } .sl-wizard-review dt { grid-column: 1; } .sl-wizard-review dd { grid-column: 1; grid-row: 2; } .sl-wizard-review button { grid-column: 2; grid-row: 1 / 3; } }
+@media (prefers-reduced-motion: no-preference) { .sl-wizard-panel[data-direction='next'] { animation: sl-wizard-next 300ms cubic-bezier(.2,.75,.25,1) both; } .sl-wizard-panel[data-direction='back'] { animation: sl-wizard-back 300ms cubic-bezier(.2,.75,.25,1) both; } }
+@keyframes sl-wizard-next { from { opacity: .4; translate: 14px 0; } to { opacity: 1; translate: 0 0; } }
+@keyframes sl-wizard-back { from { opacity: .4; translate: -14px 0; } to { opacity: 1; translate: 0 0; } }
 .sl-checkout-draft-note { display: flex; align-items: flex-start; gap: 8px; border-radius: 8px; background: #f8eef0; padding: 10px 12px; color: #761a28; font-size: 13px; }
 .sl-checkout-draft-note svg { flex: none; }
 .sl-checkout-section-title { font-size: 16px; font-weight: 750; color: var(--inventory-ink); }

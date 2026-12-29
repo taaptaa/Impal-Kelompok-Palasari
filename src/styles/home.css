@@ -13,10 +13,18 @@
 .sl-home-stat > div:first-child { width: 36px; height: 36px; margin-bottom: 9px; }
 .sl-home-stat > p:first-of-type { font-size: 27px; font-variant-numeric: tabular-nums; }
 .sl-home-feature { background: #772032; box-shadow: none; }
+.sl-home-flow { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; margin: 8px 0 0; padding-top: 18px; border-top: 1px solid #ffffff3b; list-style: none; }
+.sl-home-flow li { position: relative; display: grid; align-content: start; gap: 3px; min-width: 0; padding: 13px 14px; border: 1px solid #ffffff33; border-radius: 12px; background: #ffffff10; color: white; }
+.sl-home-flow li:not(:last-child)::after { content: ''; position: absolute; top: 50%; right: -11px; z-index: 1; width: 10px; height: 2px; background: #f6c9d2; }
+.sl-home-flow span { color: #ffd6dc; font-size: 11px; font-weight: 800; letter-spacing: .08em; }
+.sl-home-flow strong { font-size: 14px; line-height: 1.25; }
+.sl-home-flow small { color: #ffe8ec; font-size: 12px; line-height: 1.35; }
 .sl-home-page [data-home-content] article { border: 1px solid #e8e2df; box-shadow: none; }
 @media (max-width: 599px) {
   .sl-home-header { padding-top: 22px; }
   .sl-home-header [data-home-header] > div:first-child { margin-bottom: 22px; }
   .sl-home-title { font-size: 28px; }
   .sl-home-feature { padding: 20px; }
+  .sl-home-flow { grid-template-columns: 1fr; }
+  .sl-home-flow li:not(:last-child)::after { top: auto; right: auto; bottom: -11px; left: 23px; width: 2px; height: 10px; }
 }
