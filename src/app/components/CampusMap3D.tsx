@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Minus, Plus, RotateCcw, RotateCw } from 'lucide-react';
 import { campusLandmarks, campusVenues, type VenueId } from '../data/campus-venues';
-import { paintTokongNanas, paintVenue, tokongNanasFootprint } from './campus-building-models';
+import { paintVenue } from './campus-building-models';
 import { drawBandungContext, loadBandungContext } from './campus-context';
 import geometry from '../data/tuch-map-geometry.json';
 
@@ -211,7 +211,7 @@ export default function CampusMap3D({ cameraCommand, onSelect, onCampusOverview 
         }
         const tennisFootprint = [[80,425],[112,425],[112,463],[80,463]];
         selectable.push({ id: 'tennis', paths: paintVenue(ctx, 'tennis', tennisFootprint, point, cameraCommand.venue === 'tennis') });
-        // Render the requested Tokong Nanas landmark and a restrained set of campus trees.
+        // Draw campus trees around existing building footprints.
         for (const [x, y, size] of campusTrees) {
           const [baseX, baseY] = point([x, y]);
           const [topX, topY] = point([x, y], size * 1.25);
@@ -230,9 +230,6 @@ export default function CampusMap3D({ cameraCommand, onSelect, onCampusOverview 
             Math.max(2, Math.abs(sideX - topX) * .48), Math.max(2, Math.abs(crossY - topY) * .42), 0, 0, Math.PI * 2);
           ctx.fill();
         }
-        const tokongPaths = paintTokongNanas(ctx, tokongNanasFootprint.map(([x, y]) => [x + tokongNanasPosition[0], y + tokongNanasPosition[1]]), point,
-          cameraCommand.venue === 'tokongnanas');
-        selectable.push({ id: 'tokongnanas', paths: tokongPaths });
         ctx.font = '600 11px system-ui';
         ctx.textAlign = 'center';
         for (const label of campusLandmarks) {

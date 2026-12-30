@@ -40,7 +40,7 @@ const mapUnavailable = <p className="sl-map-message" role="status">Peta 3D belum
 const tokongNanasMapInfo = {
   abbreviation: 'Tokong Nanas',
   name: 'Gedung Tokong Nanas Telkom University',
-  building: 'Landmark kampus · model 3D ilustratif',
+  building: 'Landmark kampus',
   googleMaps: 'https://www.google.com/maps/search/?api=1&query=Gedung+Tokong+Nanas+Telkom+University',
 };
 
@@ -252,7 +252,9 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
             </a>
           </div>
           <div className="sl-campus-attribution">
-            <span>{tr('Model 3D ilustratif', 'Illustrative 3D model')}</span>
+            <span>{cameraCommand.venue === 'tokongnanas'
+              ? tr('Penanda lokasi · tanpa model gedung', 'Location marker · no building model')
+              : tr('Model 3D ilustratif', 'Illustrative 3D map')}</span>
             <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a>
             <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a>
             <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>
