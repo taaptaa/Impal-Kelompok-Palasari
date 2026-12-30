@@ -4,7 +4,7 @@ export const roomRequestModes = {
   btp: ['public'],
   damar: ['public', 'student'],
   gsg: ['public', 'student'],
-  tult: ['student'],
+  tult: ['public', 'student'],
   sport: ['public', 'student'],
   studentcenter: ['public', 'student'],
   tennis: ['public', 'student'],

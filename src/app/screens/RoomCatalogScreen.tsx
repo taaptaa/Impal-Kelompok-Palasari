@@ -113,11 +113,15 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
   const facilities = selectedRoom?.fasilitas ?? activeRooms.find(room => room.id_ruangan === selected?.requestRoomId)?.fasilitas;
   const mappedTerrasBuilding = selected?.id === 'btp' ? 'BATEK (BTP)' : selected?.id === 'sport' ? 'SPORT CENTER' : selected?.id === 'studentcenter' ? 'STUDENT CENTER' : selected?.id === 'tennis' ? 'TENNIS HALL' : selected?.abbreviation;
   const mappedTerrasRooms = terrasRooms.filter(room => room.building === mappedTerrasBuilding &&
-    (selected?.id !== 'sport' || ['Lapangan Futsal','Lapangan Basket','Lapangan Volley'].includes(room.name)));
+    (selected?.id !== 'sport' || ['Lapangan Futsal','Lapangan Basket','Lapangan Volley'].includes(room.name)) &&
+    (mode !== 'public' || selected?.id !== 'gsg' || room.name === 'Aula Besar Lt 1') &&
+    (mode !== 'public' || selected?.id !== 'tult' || room.name === 'Aula TULT Lt 2'));
   const referenceOnly = selectedResult && ['sport','studentcenter','tennis'].includes(selectedResult.venue.id);
+  const actionVenueLabel = selected?.id === 'gsg' && mode === 'public' ? tr('Auditorium GSG', 'GSG Auditorium')
+    : selected?.id === 'tult' && mode === 'public' ? tr('Auditorium TULT', 'TULT Auditorium') : selected?.abbreviation ?? '';
   const actionLabel = mode === 'student'
     ? tr(`Ajukan pinjam ${selected?.abbreviation ?? ''}`.trim(), `Request ${selected?.abbreviation ?? ''} booking`.trim())
-    : tr(`Ajukan sewa ${selected?.abbreviation ?? ''}`.trim(), `Request ${selected?.abbreviation ?? ''} rental`.trim());
+    : tr(`Ajukan sewa ${actionVenueLabel}`.trim(), `Request ${actionVenueLabel} rental`.trim());
   const facilityDetail = selectedResult && activePhoto ? <>
     <section key={selectedResult.venue.id} className="sl-room-detail" ref={detailRef} aria-labelledby="room-detail-title" data-venue-detail={selectedResult.venue.id}>
       <div className="sl-room-detail-main">
@@ -160,7 +164,11 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
           </div>
           <p className="sl-room-detail-note">{referenceOnly
             ? tr('Pengajuan fasilitas ini dilanjutkan melalui TERRAS.', 'Requests for this facility continue through TERRAS.')
-            : tr('Pengajuan belum menjadi reservasi sebelum disetujui pengelola.', 'A request is not a reservation until approved by staff.')}</p>
+            : selectedResult.venue.id === 'gsg' && mode === 'public'
+              ? tr('Sewa umum hanya tersedia untuk Aula Besar Lt 1 (auditorium). Ruang GSG lainnya tidak disewakan untuk umum.', 'Public rental is limited to the main hall on Level 1 (auditorium). Other GSG rooms are not available for public rental.')
+              : selectedResult.venue.id === 'tult' && mode === 'public'
+                ? tr('Sewa umum hanya tersedia untuk Aula TULT Lt 2 (auditorium). Ruang kelas TULT tidak disewakan untuk umum.', 'Public rental is limited to the TULT Level 2 auditorium. TULT classrooms are not available for public rental.')
+                : tr('Pengajuan belum menjadi reservasi sebelum disetujui pengelola.', 'A request is not a reservation until approved by staff.')}</p>
         </div>
       </div>
       <div className="sl-room-detail-extra">
@@ -183,7 +191,7 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
         <li><span className="sl-campus-process-index" aria-hidden="true">03</span><span><strong>{tr('Menerima konfirmasi', 'Receive confirmation')}</strong><small>{referenceOnly ? tr('Jadwal dan izin dilanjutkan melalui TERRAS.', 'Schedules and permissions continue through TERRAS.') : mode === 'student' ? tr('Keputusan pengajuan disampaikan melalui kontak yang diisi.', 'The decision is sent through the contact details provided.') : tr('Tarif dan keputusan disampaikan melalui kontak yang diisi.', 'Rates and the decision are sent through the contact details provided.')}</small></span></li>
       </ol>
       <p className="sl-campus-process-note">{mode === 'student' ? tr('Pengajuan diproses setelah data dan dokumen lengkap.', 'Your request is processed after details and documents are complete.') : tr('Pengajuan belum menjadi reservasi sebelum disetujui pengelola.', 'A request is not a reservation until approved by staff.')}</p>
-      <div className="sl-room-detail-action">{referenceOnly ? <a className="sl-campus-demo-button" href="https://logas.id/booking/guest" target="_blank" rel="noopener noreferrer">{actionLabel}</a> : selectedResult.venue.id === 'btp' ? <a className="sl-campus-demo-button" href={selectedResult.venue.information} target="_blank" rel="noopener noreferrer">{actionLabel}</a> : <RoomRentalDemo key={selectedResult.venue.id + ':' + mode} venue={selectedResult.venue.id} label={selectedResult.venue.abbreviation} actionLabel={actionLabel} mode={mode} available={intake && intake.enabled && (mode === 'student' ? intake.studentDocuments : selectedResult.venue.id === 'tuch' || intake.sharedVenues)} />}</div>
+      <div className="sl-room-detail-action">{referenceOnly ? <a className="sl-campus-demo-button" href="https://logas.id/booking/guest" target="_blank" rel="noopener noreferrer">{actionLabel}</a> : selectedResult.venue.id === 'btp' ? <a className="sl-campus-demo-button" href={selectedResult.venue.information} target="_blank" rel="noopener noreferrer">{actionLabel}</a> : <RoomRentalDemo key={selectedResult.venue.id + ':' + mode} venue={selectedResult.venue.id} label={actionVenueLabel} actionLabel={actionLabel} mode={mode} available={intake && intake.enabled && (mode === 'student' ? intake.studentDocuments : selectedResult.venue.id === 'tuch' || intake.sharedVenues)} />}</div>
     </section>
   </> : null;
 
