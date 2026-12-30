@@ -37,12 +37,6 @@ const thirdPhotos: Partial<typeof venuePhotos> = {
   tuch: { src: '/images/venues/tuch-photo-3.png', source: '', credit: 'TUCH · Telkom University', alt: 'Tampak luar Telkom University Convention Hall' },
 };
 const mapUnavailable = <p className="sl-map-message" role="status">Peta 3D belum dapat ditampilkan. Daftar gedung tetap tersedia.</p>;
-const tokongNanasMapInfo = {
-  abbreviation: 'Tokong Nanas',
-  name: 'Gedung Tokong Nanas Telkom University',
-  building: 'Landmark kampus',
-  googleMaps: 'https://www.google.com/maps/search/?api=1&query=Gedung+Tokong+Nanas+Telkom+University',
-};
 
 class MapBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -89,8 +83,7 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
   const detailRef = useRef<HTMLDivElement | null>(null);
   const [photoIndex, setPhotoIndex] = useState(0);
   const selected = campusVenues.find(venue => venue.id === cameraCommand.venue);
-  const selectedMapInfo = cameraCommand.venue === 'tokongnanas' ? tokongNanasMapInfo : selected;
-  const mapVenue = selectedMapInfo ?? tuch;
+  const mapVenue = selected ?? tuch;
   const normalized = query.trim().toLowerCase();
   const activeRooms = rooms.filter(room => room.status_operasional === 'aktif');
   const results = campusVenues.map(venue => {
@@ -252,9 +245,7 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
             </a>
           </div>
           <div className="sl-campus-attribution">
-            <span>{cameraCommand.venue === 'tokongnanas'
-              ? tr('Penanda lokasi · tanpa model gedung', 'Location marker · no building model')
-              : tr('Model 3D ilustratif', 'Illustrative 3D map')}</span>
+            <span>{tr('Model 3D ilustratif', 'Illustrative 3D map')}</span>
             <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a>
             <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a>
             <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>
