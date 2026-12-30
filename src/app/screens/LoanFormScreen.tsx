@@ -237,7 +237,6 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onHis
       <aside className="sl-checkout-sidebar">
         <CartSummary items={items} plan={checkoutPlan} onChange={onPlanChange} onBrowse={onBrowse??onBack} onValidityChange={setCartValid} disabled={locked} form />
         {fieldError('items')}
-        <LoanPeriodPicker start={draft.start} end={draft.end} disabled={locked} onChange={(start,end)=>{onDraftChange({...draft,start,end});setErrors({});setError('');}} />
         <Button type="button" variant="outline" onClick={event=>{scheduleTrigger.current=event.currentTarget;toast.dismiss();setScheduleOpen(true);}} className="sl-checkout-schedule">
           <CalendarDays size={17} aria-hidden="true" /> {tr('Lihat Jadwal Barang', 'View Item Schedule')}
         </Button>
@@ -272,6 +271,7 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onHis
         </section>
         <section role="group" hidden={step!==1} className="sl-form-section space-y-4" aria-labelledby="loan-period"><h3 id="loan-period" className="sl-checkout-section-title">{tr('Jadwal peminjaman', 'Loan schedule')}</h3>
           <p id="loan-timezone" className="text-sm text-slate-600">{tr('Pilih rentang dari kalender atau isi tanggal dan jam secara langsung. Semua waktu menggunakan WIB.', 'Choose a range on the calendar or enter the dates and times directly. All times use WIB.')}</p>
+          <LoanPeriodPicker start={draft.start} end={draft.end} disabled={locked} onChange={(start,end)=>{onDraftChange({...draft,start,end});setErrors({});setError('');}} />
           <div className="grid sm:grid-cols-2 gap-5 min-w-0">
             {([{key:'start',label:'Tanggal dan waktu mulai',errorKey:'startsAt'},{key:'end',label:'Tanggal dan waktu kembali',errorKey:'endsAt'}] as const).map(field=>{
               const message=errors[field.errorKey]||(draft[field.key]?previewErrors[field.errorKey]:'');

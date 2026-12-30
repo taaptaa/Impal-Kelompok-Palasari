@@ -3,6 +3,7 @@ import { Search, Package, ArrowLeft, CalendarDays, ChevronRight, Info, ShoppingC
 import { toast } from 'sonner';
 import type { CatalogItem } from '../api';
 import { ItemCard } from '../components/ItemCard';
+import { Skeleton } from '../components/ui/skeleton';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '../components/ui/sheet';
 import telkomMark from '../../assets/telkom-mark-reference.png';
@@ -172,7 +173,21 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
           </div>
         </div>
 
-        {loading ? <p role="status" className="bg-white rounded-2xl p-8">{tr('Memuat katalog...', 'Loading catalog...')}</p> : error ?
+        {loading ? <div className="sl-catalog-grid sl-catalog-loading" aria-busy="true" aria-label={tr('Memuat barang', 'Loading items')}>
+          {Array.from({ length: 6 }, (_, index) => <article key={index} className="sl-inventory-card sl-item-skeleton" aria-hidden="true">
+            <Skeleton className="sl-skeleton-photo" />
+            <div className="sl-item-body">
+              <Skeleton className="sl-skeleton-line sl-skeleton-meta" />
+              <Skeleton className="sl-skeleton-line sl-skeleton-title" />
+              <div className="sl-item-stock">
+                <div><Skeleton className="sl-skeleton-line sl-skeleton-caption" /><Skeleton className="sl-skeleton-line sl-skeleton-stock" /></div>
+                <div><Skeleton className="sl-skeleton-line sl-skeleton-caption" /><Skeleton className="sl-skeleton-line sl-skeleton-stock sl-skeleton-status" /></div>
+              </div>
+              <div className="sl-skeleton-actions"><Skeleton className="sl-skeleton-line" /><Skeleton className="sl-skeleton-line" /></div>
+            </div>
+          </article>)}
+          <p className="sr-only" role="status">{tr('Memuat katalog barang…', 'Loading item catalog…')}</p>
+        </div> : error ?
           <p role="alert" className="bg-red-50 text-red-800 rounded-2xl p-8">{tr('Katalog gagal dimuat:', 'Could not load catalog:')} {error}</p> : filteredItems.length === 0 ? (
           <div className="bg-white rounded-2xl p-12 shadow-sm text-center">
             <Package className="w-16 h-16 mx-auto mb-4" style={{ color: '#CBD5E1' }} strokeWidth={1.5} />

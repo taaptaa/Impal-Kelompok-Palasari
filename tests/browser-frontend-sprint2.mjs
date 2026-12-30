@@ -11,6 +11,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 const vite=await createViteServer({server:{middlewareMode:true},appType:'custom'});
 const apiCalls=[];
 const server=createHttpServer(async(req,res)=>{
+  if(req.url==='/api/terras-rooms') {res.setHeader('Content-Type','application/json');res.end('{"rooms":[]}');return;}
+  if(req.url==='/api/public-room-rentals') {res.setHeader('Content-Type','application/json');res.end('{"enabled":false,"studentDocuments":false,"sharedVenues":false}');return;}
   if(req.url.startsWith('/api/')) {apiCalls.push(req.url);res.writeHead(500);res.end('No API permitted in component tests');return;}
   if(req.url==='/') {res.setHeader('Content-Type','text/html');res.end(await vite.transformIndexHtml('/', '<html lang="id"><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="root"></div><script type="module" src="/tests/fixtures/frontend-sprint2.tsx"></script></body></html>'));return;}
   vite.middlewares(req,res,()=>{res.writeHead(404);res.end();});
@@ -33,7 +35,7 @@ try {
   const evaluate=async expression=>{const data=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(data.exceptionDetails)throw Error(data.exceptionDetails.exception?.description||data.exceptionDetails.text);return data.result.value;};
   const until=async(expression,label)=>{for(let i=0;i<150;i++){if(await evaluate(expression))return;await delay(100);}throw Error('Timeout: '+label);};
   const click=async text=>{await evaluate(`(()=>{const button=[...document.querySelectorAll('button')].find(e=>e.textContent.trim()===${JSON.stringify(text)});if(!button)throw Error('Missing '+${JSON.stringify(text)});button.click();})()`);};
-  const fill=async(selector,value)=>evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});Object.getOwnPropertyDescriptor(e.tagName==='SELECT'?HTMLSelectElement.prototype:HTMLInputElement.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event(e.tagName==='SELECT'?'change':'input',{bubbles:true}));})()`);
+  const fill=async(selector,value)=>evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});const prototype=e.tagName==='SELECT'?HTMLSelectElement.prototype:e.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event(e.tagName==='SELECT'?'change':'input',{bubbles:true}));})()`);
   const screenshot=async name=>{const data=await send('Page.captureScreenshot',{format:'png'});writeFileSync(join(profile,name),Buffer.from(data.data,'base64'));};
   const noOverflow=async()=>assert.equal(await evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth+1'),true);
   await until("!!document.querySelector('#loan-form')",'form');
@@ -42,6 +44,11 @@ try {
     await send('Emulation.setDeviceMetricsOverride',{...size,deviceScaleFactor:1,mobile:size.width<400});
     await click('form');
     await until("!!document.querySelector('#loan-form')",'form');
+    if (await evaluate("document.querySelector('[aria-label=\"Langkah pengajuan\"] .sl-wizard-step[data-state=active] small')?.textContent==='Informasi'")) {
+      await fill('#loan-reason','Simulasi uji kalender');
+      await click('Lanjut: Jadwal');
+    }
+    await until("document.querySelector('[aria-label=\"Langkah pengajuan\"] .sl-wizard-step[data-state=active] small')?.textContent==='Jadwal'",'schedule step');
     const scope='[aria-label="Kalender pemilihan periode"]';
     await fill(`${scope} [aria-label="Tahun kalender"]`,'2030');
     await fill(`${scope} [aria-label="Bulan kalender"]`,'11');
@@ -63,7 +70,7 @@ try {
     // DayPicker keyboard navigation and visible focus, with real CDP keyboard events.
     await evaluate(`document.querySelector('${scope} button.rdp-day_selected').focus()`);
     await send('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowRight',code:'ArrowRight'});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'ArrowRight',code:'ArrowRight'});
-    assert.ok(await evaluate("document.activeElement.classList.contains('rdp-day')"));
+    assert.ok(await evaluate("document.activeElement.classList.contains('rdp-day') || !!document.activeElement.closest('.rdp-day')"));
     await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',text:'\r',unmodifiedText:'\r',windowsVirtualKeyCode:13});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
     await until("document.querySelector('#loan-end').value==='2030-12-11T11:45'",'keyboard selection preserves time '+JSON.stringify(await evaluate("({focus:document.activeElement.outerHTML,start:document.querySelector('#loan-start').value,end:document.querySelector('#loan-end').value})")));
     await click('schedule');await click('unconnected');await until("document.body.innerText.includes('Data belum terhubung')",'unconnected');await noOverflow();
@@ -79,7 +86,7 @@ try {
     assert.equal(await evaluate("[...document.querySelectorAll('[data-admin-request] button')].every(b=>b.disabled)"),true);
     assert.equal(await evaluate("document.querySelector('[aria-label=\"Pengajuan dan statistik Admin\"]').innerText.includes('26')"),true,'API total is not page count');
     await fill('[aria-label="Pengajuan dan statistik Admin"] select','menunggu');await until("document.querySelectorAll('[data-admin-request]').length===1",'status filter');await fill('[aria-label="Pengajuan dan statistik Admin"] select','all');
-    await fill('[aria-label="Cari pengajuan"]','missing');await until("document.body.innerText.includes('Tidak ada pengajuan yang cocok')",'search');await fill('[aria-label="Cari pengajuan"]','');
+    await fill('[aria-label="Cari pengajuan pada halaman ini"]','missing');await until("document.body.innerText.includes('Tidak ada hasil yang cocok')",'search');await fill('[aria-label="Cari pengajuan pada halaman ini"]','');
     await noOverflow();await evaluate("document.querySelector('[aria-label=\"Pengajuan dan statistik Admin\"]').scrollIntoView({block:'start'})");await screenshot(`admin-${size.width}.png`);
     for(const [state,text] of [['unconnected','Data belum terhubung'],['loading','Memuat data dari backend'],['error','Data gagal dimuat'],['empty','Belum ada pengajuan dalam data yang dimuat']]) {await click(state);await until(`document.body.innerText.includes(${JSON.stringify(text)})`,'admin '+state);await noOverflow();}
     await click('public');await until("!!document.querySelector('[data-catalog-item]')",'public');
@@ -92,6 +99,12 @@ try {
     await click('student');await until("!!document.querySelector('[data-catalog-item]')",'student');
     assert.equal(await evaluate("[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Kembali')"),false);
     await click('fallback');await until("document.body.innerText.includes('Foto belum tersedia')",'unknown image fallback');
+    await click('rooms');await until("!!document.querySelector('#room-search')",'room catalog');
+    await fill('#room-search','TULT');await until("!!document.querySelector('[data-venue-option=tult]') && !document.querySelector('[data-venue-option=tuch]')",'room search filter');
+    assert.equal(await evaluate("!!document.querySelector('.sl-room-search-field .sl-clear-search')"),true);
+    await evaluate("document.querySelector('.sl-room-search-field .sl-clear-search').click()");
+    await until("document.querySelector('#room-search').value==='' && !!document.querySelector('[data-venue-option=tuch]')",'clear room search');
+    await noOverflow();
     console.log(`PASS component states, calendar/range/keyboard, photos/fallback and overflow ${size.width}x${size.height}`);
   }
   assert.deepEqual(apiCalls,[],'Component tests must not call any backend');

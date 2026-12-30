@@ -1,11 +1,12 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowUpRight, Building2, ChevronLeft, ChevronRight, LocateFixed, MapPin, Search } from 'lucide-react';
+import { ArrowUpRight, Building2, ChevronLeft, ChevronRight, LocateFixed, MapPin, Search, X } from 'lucide-react';
 import { getRoomRentalDemo, type CatalogRoom } from '../api';
 import { campusMap, campusVenues, tuch, type RoomRequestMode, type VenueId } from '../data/campus-venues';
 import type { CampusCameraCommand, MapSelectionId } from '../components/CampusMap3D';
 import { RoomRentalDemo } from '../components/RoomRentalDemo';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
 import { ScheduleContainer } from '../integrations/ScheduleContainer';
+import { Skeleton } from '../components/ui/skeleton';
 import telkomAerial from 'figma:asset/0e86c95630b818072ace687907edb996034e5029.png';
 import { useLanguage } from '../i18n/LanguageProvider';
 
@@ -233,7 +234,18 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
             </div>
           </header>
           <MapBoundary>
-            <Suspense fallback={<p className="sl-map-message" role="status">{tr('Memuat peta kampus…', 'Loading campus map…')}</p>}>
+              <Suspense fallback={<div className="sl-map-message sl-map-loading" role="status" aria-label={tr('Memuat peta kampus', 'Loading campus map')}>
+                <div className="sl-map-loading-scene" aria-hidden="true">
+                  <Skeleton className="sl-map-loading-park" />
+                  <Skeleton className="sl-map-loading-road sl-map-loading-road-a" />
+                  <Skeleton className="sl-map-loading-road sl-map-loading-road-b" />
+                  <Skeleton className="sl-map-loading-block sl-map-loading-block-a" />
+                  <Skeleton className="sl-map-loading-block sl-map-loading-block-b" />
+                  <Skeleton className="sl-map-loading-pin sl-map-loading-pin-a" />
+                  <Skeleton className="sl-map-loading-pin sl-map-loading-pin-b" />
+                </div>
+                <span>{tr('Menyiapkan peta kampus…', 'Preparing campus map…')}</span>
+              </div>}>
               <CampusMap3D cameraCommand={cameraCommand} onSelect={selectFromMap} onCampusOverview={() => changeCamera(null, true)} />
             </Suspense>
           </MapBoundary>
@@ -260,10 +272,11 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
                 selected?.modes.includes('student') ? selected.id : 'damar', true, undefined, 'student')}>{tr('Pinjam Mahasiswa', 'Student Booking')}</button>
             </div>
             <label htmlFor="room-search">{tr('Cari gedung atau ruangan', 'Search buildings or rooms')}</label>
-            <div className="relative">
+            <div className="relative sl-room-search-field">
               <Search className="sl-catalog-search-icon" aria-hidden="true" />
-              <input id="room-search" className="sl-catalog-search-input" type="search" value={query}
+              <input id="room-search" className="sl-catalog-search-input" type="search" value={query} aria-controls="campus-venue-list"
                 placeholder={mode === 'public' ? 'TUCH, GSG, Sport Center…' : 'Damar, GSG, TULT, Sport Center…'} onChange={event => setQuery(event.target.value)} />
+              {query && <button type="button" className="sl-clear-search" aria-label={tr('Hapus pencarian gedung atau ruangan', 'Clear building or room search')} onClick={() => setQuery('')}><X size={18} aria-hidden="true" /></button>}
             </div>
             {results.some(result => result.publicRooms.length > 0) && <div>
               <label htmlFor="room-capacity">{tr('Kapasitas minimum', 'Minimum capacity')}</label>
@@ -276,7 +289,7 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
                 <button type="button" aria-label="Gedung berikutnya" aria-describedby="campus-venue-position" disabled={visibleBuildings.length < 2} onClick={() => stepVenue(1)}><ChevronRight size={19} aria-hidden="true" /></button>
               </div>
             </div>
-            <ul className="sl-campus-venue-list" aria-label={tr('Daftar fasilitas', 'Facility list')} onTouchStart={event => { swipeStart.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }}
+            <ul id="campus-venue-list" className="sl-campus-venue-list" aria-label={tr('Daftar fasilitas', 'Facility list')} onTouchStart={event => { swipeStart.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }}
               onTouchEnd={event => {
                 if (!swipeStart.current) return;
                 const deltaX = event.changedTouches[0].clientX - swipeStart.current.x;

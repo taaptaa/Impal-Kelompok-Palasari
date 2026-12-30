@@ -131,6 +131,18 @@
 .sl-staff-search { position: relative; }
 .sl-staff-search > svg { position: absolute; top: 50%; left: 10px; transform: translateY(-50%); color: var(--staff-muted, #57545e); pointer-events: none; }
 .sl-admin-filters .sl-staff-search input { padding-left: 34px; }
+.sl-admin-filters :is(input, select) { border-radius: 10px; transition: border-color 150ms ease, box-shadow 150ms ease; }
+.sl-admin-filters :is(input, select):focus-visible { outline-offset: 2px; box-shadow: 0 0 0 3px #861f3218; }
+.sl-admin-table-scroll { border-radius: 13px; background: #fff; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.sl-admin-table thead th { background: #fbf6f7; color: #624950; }
+.sl-admin-table tbody tr:nth-child(even) { background: #fdfbfb; }
+.sl-admin-table tbody tr { transition: background-color 130ms ease; }
+.sl-admin-table td { padding-block: 14px; }
+.sl-admin-table-number { color: #5b2634; }
+.sl-admin-table-footer { padding-top: 3px; }
+.sl-admin-table-footer select { border-radius: 9px; }
+.sl-admin-table-footer nav button { border: 1px solid transparent; }
+.sl-admin-table-footer nav button[aria-current='page'] { border-color: #e3c8ce; }
 .sl-admin-request-list { border-block: 1px solid var(--staff-line, #e4e0dc); }
 .sl-admin-request {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px;

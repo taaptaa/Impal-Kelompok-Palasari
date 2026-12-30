@@ -117,6 +117,51 @@
 .sl-checkout :is(button, a):focus-visible { outline: 2px solid #BE1E2D; outline-offset: 3px; }
 .sl-checkout fieldset:disabled { color: #64748b; }
 .sl-checkout fieldset:disabled input, .sl-checkout fieldset:disabled textarea { background: #f8fafc; }
+.sl-catalog-page .sl-inventory-card {
+  border-radius: 14px;
+  border-color: #e3dcdf;
+  box-shadow: 0 1px 2px rgba(39, 25, 31, .035);
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+.sl-catalog-page .sl-inventory-card:hover,
+.sl-catalog-page .sl-inventory-card:focus-within {
+  border-color: #d8b9c0;
+  box-shadow: 0 8px 22px rgba(58, 24, 35, .075);
+}
+.sl-catalog-page .sl-inventory-card:hover { transform: translateY(-2px); }
+.sl-catalog-loading { align-items: stretch; }
+.sl-item-skeleton { min-height: 360px; }
+.sl-item-skeleton .sl-skeleton-photo {
+  display: block;
+  aspect-ratio: 4 / 3;
+  margin: 12px 12px 0;
+  border-radius: 9px;
+  background: #f0edef;
+}
+.sl-item-skeleton .sl-item-body { gap: 12px; }
+.sl-skeleton-line { display: block; height: 11px; border-radius: 999px; background: #eee9eb; }
+.sl-skeleton-meta { width: 48%; height: 9px; }
+.sl-skeleton-title { width: 76%; height: 17px; border-radius: 5px; }
+.sl-skeleton-caption { width: 64%; height: 8px; }
+.sl-skeleton-stock { width: 86%; height: 13px; margin-top: 3px; }
+.sl-skeleton-status { width: 100%; }
+.sl-skeleton-actions { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 8px; margin-top: auto; padding-top: 3px; }
+.sl-skeleton-actions .sl-skeleton-line { height: 42px; border-radius: 8px; }
+.sl-checkout #loan-form [aria-labelledby='loan-period'] > .sl-checkout-calendar {
+  border-color: #eadde1;
+  background: linear-gradient(145deg, #fff 50%, #fff9fa);
+}
+.sl-checkout #loan-form [aria-labelledby='loan-period'] > .sl-checkout-calendar > p:last-child {
+  border-top: 1px solid #eee3e6;
+  padding-top: 10px;
+  line-height: 1.5;
+}
+.sl-checkout #loan-form [aria-labelledby='loan-period'] > .sl-checkout-calendar .sl-calendar {
+  width: fit-content;
+  max-width: 100%;
+}
+.sl-catalog-page .sl-catalog-search-input:focus-visible,
+.sl-catalog-page .sl-catalog-kind:focus-visible { outline: 2px solid var(--inventory-red); outline-offset: 2px; }
 .sl-credit-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 @media (min-width: 600px) {
   .sl-shell { padding-inline: 24px; }
@@ -138,6 +183,8 @@
 @media (max-width: 700px) { .sl-checkout-heading { display: block; } .sl-checkout-heading-meta { width: 100%; margin-top: 18px; padding: 13px 0 0; border-top: 1px solid #e6e1e3; border-left: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .sl-checkout *, .sl-shell * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  .sl-catalog-page .sl-inventory-card:hover { transform: none; }
+  .sl-item-skeleton :is(.sl-skeleton-photo, .sl-skeleton-line) { animation: none !important; }
 }
 .sl-cart-launcher {
   position: fixed;
