@@ -177,7 +177,7 @@ export default function CampusMap3D({ cameraCommand, onSelect, onCampusOverview 
         for (const { building } of sorted) {
           const { points, height } = building;
           const venue = venuesByOsmId.get(building.id);
-          if (venue) {
+          if (venue && venue !== 'kawalusu' && venue !== 'selaru') {
             const paths = paintVenue(ctx, venue, points, point, cameraCommand.venue === venue);
             selectable.push({ id: venue, paths });
             continue;
@@ -195,10 +195,19 @@ export default function CampusMap3D({ cameraCommand, onSelect, onCampusOverview 
             fill(bottomB[1] > bottomA[1] ? '#b9beb4' : '#aab2a7');
           }
           path(points,height);
-          fill('#f5f4ee');
+          fill(venue === 'selaru' ? (cameraCommand.venue === 'selaru' ? '#a73b43' : '#98665b') : '#f5f4ee');
           ctx.strokeStyle = '#979e92';
           ctx.lineWidth = .6;
           ctx.stroke();
+          if (venue === 'kawalusu' || venue === 'selaru') {
+            const hitShape = new Path2D();
+            points.forEach(([x, y], index) => {
+              const [px, py] = point([x, y]);
+              if (index) hitShape.lineTo(px, py); else hitShape.moveTo(px, py);
+            });
+            hitShape.closePath();
+            selectable.push({ id: venue, paths: [hitShape] });
+          }
         }
         const tennisFootprint = [[80,425],[112,425],[112,463],[80,463]];
         selectable.push({ id: 'tennis', paths: paintVenue(ctx, 'tennis', tennisFootprint, point, cameraCommand.venue === 'tennis') });

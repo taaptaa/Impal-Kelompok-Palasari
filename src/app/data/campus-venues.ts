@@ -1,6 +1,6 @@
 import { roomRequestModes } from '../room-request-modes.mjs';
 
-export type VenueId = 'tuch' | 'tult' | 'btp' | 'damar' | 'gsg' | 'sport' | 'studentcenter' | 'tennis';
+export type VenueId = 'tuch' | 'tult' | 'btp' | 'damar' | 'gsg' | 'sport' | 'studentcenter' | 'tennis' | 'kawalusu' | 'selaru';
 export type RoomRequestMode = 'public' | 'student';
 
 interface CampusVenue {
@@ -98,7 +98,23 @@ const tennis: CampusVenue = {
   modes: roomRequestModes.tennis, pinHeight: 3,
 };
 
-export const campusVenues = [tuch, btp, tult, damar, gsg, sport, studentcenter, tennis];
+const kawalusu: CampusVenue = {
+  id: 'kawalusu', abbreviation: 'Kawalusu', name: 'Gedung Kawalusu',
+  building: 'Aula FKS · Lantai 5', osmId: 197341484, position: [397, -168], publicRoomIds: [],
+  information: mapsSearch('Gedung Kawalusu Telkom University'),
+  googleMaps: mapsSearch('Gedung Kawalusu Telkom University'),
+  modes: roomRequestModes.kawalusu, requestRoomId: 9109, pinHeight: 17,
+};
+
+const selaru: CampusVenue = {
+  id: 'selaru', abbreviation: 'Selaru', name: 'Gedung Selaru',
+  building: 'Aula FIT · Lantai 4', osmId: 196663976, position: [390, -20], publicRoomIds: [],
+  information: mapsSearch('Gedung Selaru Telkom University'),
+  googleMaps: mapsSearch('Gedung Selaru Telkom University'),
+  modes: roomRequestModes.selaru, requestRoomId: 9110, pinHeight: 17,
+};
+
+export const campusVenues = [tuch, btp, tult, damar, gsg, sport, studentcenter, tennis, kawalusu, selaru];
 
 export const campusMap = 'https://telkomuniversity.ac.id/wp-content/uploads/2024/08/Buku-Saku-Mahasiswa-Baru-2023_compressed.pdf#page=12';
 

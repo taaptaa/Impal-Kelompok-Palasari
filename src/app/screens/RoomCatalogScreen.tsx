@@ -20,6 +20,8 @@ const venuePhotos: Record<VenueId, { src: string; source: string; credit: string
   sport: { src: '/images/venues/sport-photo.jpg', source: campusPhotoSource, credit: 'Foto: Telkom University', alt: 'Bangunan Sport Center Telkom University' },
   studentcenter: { src: '/images/venues/studentcenter-photo.jpg', source: campusPhotoSource, credit: 'Foto: Telkom University', alt: 'Lapangan bulu tangkis dalam Student Center' },
   tennis: { src: '/images/venues/tennis-photo.jpg', source: campusPhotoSource, credit: 'Foto: Telkom University', alt: 'Lapangan tenis Telkom University' },
+  kawalusu: { src: '/images/venues/kawalusu-photo.png', source: '', credit: 'Aula FKS · Gedung Kawalusu', alt: 'Aula FKS Lantai 5 di Gedung Kawalusu' },
+  selaru: { src: '/images/venues/selaru-photo.png', source: '', credit: 'Aula FIT · Gedung Selaru', alt: 'Aula FIT Lantai 4 di Gedung Selaru' },
 };
 const additionalPhotos: Partial<typeof venuePhotos> = {
   tuch: { src: '/images/venues/tuch-photo-2.png', source: '', credit: 'TUCH · Telkom University', alt: 'Panggung acara di dalam Telkom University Convention Hall' },
@@ -111,11 +113,11 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
   }, [selectedResult?.venue.id]);
   const selectedRoom = selectedResult?.matches.find(room => room.id_ruangan === roomId);
   const facilities = selectedRoom?.fasilitas ?? activeRooms.find(room => room.id_ruangan === selected?.requestRoomId)?.fasilitas;
-  const mappedTerrasBuilding = selected?.id === 'btp' ? 'BATEK (BTP)' : selected?.id === 'sport' ? 'SPORT CENTER' : selected?.id === 'studentcenter' ? 'STUDENT CENTER' : selected?.id === 'tennis' ? 'TENNIS HALL' : selected?.abbreviation;
+  const mappedTerrasBuilding = selected?.id === 'btp' ? 'BATEK (BTP)' : selected?.id === 'sport' ? 'SPORT CENTER' : selected?.id === 'studentcenter' ? 'STUDENT CENTER' : selected?.id === 'tennis' ? 'TENNIS HALL' : selected?.id === 'kawalusu' ? 'KAWALUSU' : selected?.id === 'selaru' ? 'SELARU' : selected?.abbreviation;
   const mappedTerrasRooms = terrasRooms.filter(room => room.building === mappedTerrasBuilding &&
     (selected?.id !== 'sport' || ['Lapangan Futsal','Lapangan Basket','Lapangan Volley'].includes(room.name)) &&
-    (mode !== 'public' || selected?.id !== 'gsg' || room.name === 'Aula Besar Lt 1') &&
-    (mode !== 'public' || selected?.id !== 'tult' || room.name === 'Aula TULT Lt 2'));
+    (selected?.id !== 'gsg' || (mode === 'public' ? room.name === 'Aula Besar Lt 1' : ['Aula Besar Lt 1', 'Lapangan Upacara'].includes(room.name))) &&
+    (mode !== 'public' || selected?.id !== 'tult' || room.name === 'Aula TULT Lt 16'));
   const referenceOnly = selectedResult && ['sport','studentcenter','tennis'].includes(selectedResult.venue.id);
   const actionVenueLabel = selected?.id === 'gsg' && mode === 'public' ? tr('Auditorium GSG', 'GSG Auditorium')
     : selected?.id === 'tult' && mode === 'public' ? tr('Auditorium TULT', 'TULT Auditorium') : selected?.abbreviation ?? '';
@@ -167,7 +169,7 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
             : selectedResult.venue.id === 'gsg' && mode === 'public'
               ? tr('Sewa umum hanya tersedia untuk Aula Besar Lt 1 (auditorium). Ruang GSG lainnya tidak disewakan untuk umum.', 'Public rental is limited to the main hall on Level 1 (auditorium). Other GSG rooms are not available for public rental.')
               : selectedResult.venue.id === 'tult' && mode === 'public'
-                ? tr('Sewa umum hanya tersedia untuk Aula TULT Lt 2 (auditorium). Ruang kelas TULT tidak disewakan untuk umum.', 'Public rental is limited to the TULT Level 2 auditorium. TULT classrooms are not available for public rental.')
+                ? tr('Sewa umum hanya tersedia untuk Aula TULT Lantai 16 (auditorium). Ruang kelas TULT tidak disewakan untuk umum.', 'Public rental is limited to the TULT Level 16 auditorium. TULT classrooms are not available for public rental.')
                 : tr('Pengajuan belum menjadi reservasi sebelum disetujui pengelola.', 'A request is not a reservation until approved by staff.')}</p>
         </div>
       </div>
@@ -178,7 +180,7 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
           <p className="sl-campus-facility-note">{tr('Izin penggunaan dan jadwal perlu dikonfirmasi kepada pengelola.', 'Permission and schedules must be confirmed with staff.')}</p>
         </section>}
         {!mappedTerrasRooms.length && <p className="sl-room-detail-empty">{tr('Daftar fasilitas belum tersedia di TERRAS. Periksa informasi resmi gedung untuk rincian ruang.', 'A facility list is not yet available in TERRAS. Check the official building information for room details.')}</p>}
-        {selectedResult.venue.id === 'tult' && mode === 'student' && <section className="sl-room-detail-facilities"><div className="sl-room-detail-section-heading"><div><span>{tr('Pilihan ruang', 'Room options')}</span><h3>{tr('Kelas TULT yang dapat diajukan', 'TULT rooms available to request')}</h3></div></div><ul className="sl-campus-facility-list"><li><span>TULT-06-07 · Lantai 6</span><small>40 {tr('orang', 'people')}</small></li><li><span>TULT-06-09 · Lantai 6</span><small>40 {tr('orang', 'people')}</small></li><li><span>TULT-06-10 · Lantai 6</span><small>40 {tr('orang', 'people')}</small></li></ul><p className="sl-campus-facility-note">{tr('Data prototipe; ketersediaan terhadap jadwal kuliah dikonfirmasi pengelola.', 'Prototype data; staff confirm availability against the class schedule.')}</p></section>}
+        {selectedResult.venue.id === 'tult' && mode === 'student' && <section className="sl-room-detail-facilities"><div className="sl-room-detail-section-heading"><div><span>{tr('Pilihan ruang', 'Room options')}</span><h3>{tr('Aula dan kelas yang dapat diajukan', 'Auditorium and classrooms available to request')}</h3></div></div><ul className="sl-campus-facility-list"><li><span>Aula TULT Lantai 16</span><small>400 {tr('orang', 'people')}</small></li><li><span>TULT-07-07 · Lantai 7</span><small>40 {tr('orang', 'people')}</small></li><li><span>TULT-07-09 · Lantai 7</span><small>40 {tr('orang', 'people')}</small></li><li><span>TULT-07-10 · Lantai 7</span><small>40 {tr('orang', 'people')}</small></li></ul><p className="sl-campus-facility-note">{tr('Data prototipe; ketersediaan terhadap jadwal kuliah dikonfirmasi pengelola.', 'Prototype data; staff confirm availability against the class schedule.')}</p></section>}
         {!!facilities?.length && <section className="sl-room-detail-facilities"><div className="sl-room-detail-section-heading"><div><span>{tr('Inventaris ruang', 'Room inventory')}</span><h3>{tr('Fasilitas tetap', 'Fixed facilities')}</h3></div></div><ul className="sl-campus-facility-list">{facilities.map(facility => <li key={facility.id_barang}><span>{facility.nama_barang}</span><small>{facility.jumlah} {facility.satuan}</small></li>)}</ul></section>}
         {selectedRoom && <section className="sl-room-detail-facilities"><div className="sl-room-detail-section-heading"><div><span>{tr('Ruang dipilih', 'Selected room')}</span><h3>{selectedRoom.nama_ruangan}</h3></div></div><p>{selectedRoom.lokasi} · {tr('Kapasitas', 'Capacity')} {selectedRoom.kapasitas} {tr('orang', 'people')}</p><Dialog><DialogTrigger className="sl-campus-schedule">{tr('Lihat jadwal tercatat', 'View recorded schedule')}</DialogTrigger><DialogContent className="overflow-y-auto bg-white p-4 sm:p-6" style={{ width: 'min(960px, calc(100vw - 32px))', maxWidth: 'none', maxHeight: 'calc(100dvh - 32px)' }}><DialogHeader className="pr-8"><DialogTitle>{tr('Jadwal', 'Schedule for')} {selectedRoom.nama_ruangan}</DialogTitle><DialogDescription>{tr('Ketersediaan perlu dikonfirmasi kepada pengelola.', 'Availability must be confirmed with staff.')}</DialogDescription></DialogHeader><ScheduleContainer room={selectedRoom} /></DialogContent></Dialog></section>}
       </div>

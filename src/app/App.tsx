@@ -48,7 +48,9 @@ export default function App() {
         setLoginOpen(false);
       } else {
         setCurrentUser(null);
-        setInitialView(hasSavedWizard('public')&&Object.keys(plan).length?'plan':'catalog');
+        // Refreshing the public site always starts at the item catalog. Saved cart
+        // and wizard data remain in session storage and can be resumed explicitly.
+        setInitialView('catalog');
         setLoginOpen(false);
       }
     }).catch(() => {

@@ -1,4 +1,4 @@
-/** @type {Record<'tuch' | 'btp' | 'damar' | 'gsg' | 'tult' | 'sport' | 'studentcenter' | 'tennis', readonly ('public' | 'student')[]>} */
+/** @type {Record<'tuch' | 'btp' | 'damar' | 'gsg' | 'tult' | 'sport' | 'studentcenter' | 'tennis' | 'kawalusu' | 'selaru', readonly ('public' | 'student')[]>} */
 export const roomRequestModes = {
   tuch: ['public'],
   btp: ['public'],
@@ -8,4 +8,6 @@ export const roomRequestModes = {
   sport: ['public', 'student'],
   studentcenter: ['public', 'student'],
   tennis: ['public', 'student'],
+  kawalusu: ['public', 'student'],
+  selaru: ['public', 'student'],
 };
