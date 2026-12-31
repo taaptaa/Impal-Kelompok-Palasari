@@ -6,7 +6,7 @@
   {"id":5,"name":"Lapangan Bulutangkis A","building":"STUDENT CENTER","capacity":12},
   {"id":6,"name":"Lapangan Tennis A","building":"TENNIS HALL","capacity":10},
   {"id":7,"name":"Lapangan Futsal","building":"SPORT CENTER","capacity":50},
-  {"id":8,"name":"Lapangan Volley","building":"SPORT CENTER","capacity":50},
+  {"id":8,"name":"Lapangan Voli","building":"SPORT CENTER","capacity":50},
   {"id":9,"name":"Lapangan Basket","building":"SPORT CENTER","capacity":50},
   {"id":10,"name":"Aula Dekanat","building":"MANTERAWU","capacity":300},
   {"id":11,"name":"Joglo","building":"TERAS PRIANGAN","capacity":40},

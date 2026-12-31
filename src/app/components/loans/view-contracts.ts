@@ -40,8 +40,10 @@ export interface AdminRequestRow {
 export interface AdminOverview {
   statistics: { total: number | null; waiting: number | null; active: number | null; completed: number | null;
     approved?: number | null; rejected?: number | null; cancelled?: number | null };
-  requests: AdminRequestRow[];
-  pagination?:AdminPagination;
+  itemRequests: AdminRequestRow[];
+  roomRequests: AdminRequestRow[];
+  itemPagination?:AdminPagination;
+  roomPagination?:AdminPagination;
   asOf?:string;
 }
 export interface AdminRequestsPanelProps {
@@ -50,7 +52,7 @@ export interface AdminRequestsPanelProps {
   onRetry?: () => void;
   filterStatus?:string;
   onStatusChange?:(status:string)=>void;
-  onPageChange?:(offset:number)=>void;
+  onPageChange?:(kind:'barang'|'ruangan',offset:number)=>void;
   onPageSizeChange?:(limit:number)=>void;
   onDetail?:(id:number)=>void;
 }

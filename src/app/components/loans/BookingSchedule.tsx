@@ -20,6 +20,7 @@ export function BookingSchedule({source={state:'unconnected'},initialMonth,onMon
   const [day,setDay] = useState(()=>initialMonth??month??jakartaToday());
   const remote=allocation ?? source;
   const segments=allocation?.state==='ready'?allocation.data.segments:[];
+  const details=allocation?.state==='ready'?(allocation.data.allocations??[]).filter(entry=>overlapsJakartaDay(entry,day)):[];
   const selectedSegments=segments.filter(segment=>overlapsJakartaDay(segment,day));
   const inventory=allocation?.state==='ready'?allocation.data.inventory:undefined;
   const stock=inventory?.capacity;
@@ -59,6 +60,19 @@ export function BookingSchedule({source={state:'unconnected'},initialMonth,onMon
               <span className={segment.recordedQuantity>=stock?'sl-stock-chip full':'sl-stock-chip'}>{segment.recordedQuantity>=stock?'Habis':`Sisa ${stock-segment.recordedQuantity} ${unit}`}</span>
             </li>)}
           </ul>:<p className="sl-schedule-empty">Belum ada alokasi tercatat pada tanggal ini.</p>}
+          {details.length>0&&<section className="space-y-2" aria-label="Rincian barang pada jadwal">
+            <h4 className="text-sm font-semibold">Rincian barang per jadwal</h4>
+            <ul className="space-y-2">{details.map(entry=>{
+              const overdue=entry.status==='dipinjam'&&Date.parse(entry.endsAt)<Date.parse(allocation!.data.asOf);
+              const state=entry.status==='disetujui'?'Disetujui · menunggu serah terima':overdue?'Masih dipinjam · melewati jadwal kembali':'Sedang dipinjam';
+              return <li key={entry.reference} className="rounded-xl border border-slate-200 bg-white p-3 text-sm">
+                <p className="font-semibold">{scheduleHours(entry.startsAt,entry.endsAt,day)}</p>
+                <p className="text-xs text-slate-600">{state}</p>
+                <ul className="mt-2 space-y-1">{entry.items.map(item=><li key={item.itemId}>{item.name} — {item.quantity} {item.unit}</li>)}</ul>
+              </li>;
+            })}</ul>
+          </section>}
+          {inventory?.available!==undefined&&<p className="text-sm text-slate-600">Katalog saat ini: <strong>{inventory.available} {unit} tersedia</strong> menurut catatan gudang.</p>}
           <p className="text-xs text-slate-600">Jadwal memuat pengajuan yang disetujui dan barang yang sedang dipinjam.</p>
         </div>
       </div>

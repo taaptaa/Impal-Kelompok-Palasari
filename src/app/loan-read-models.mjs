@@ -49,15 +49,36 @@ export function checkedSchedule(value,resource,period) {
   if(!Array.isArray(value.segments)||!count(value.borrowedQuantityPendingReconciliation)||!object(value.availability)||value.availability.verification!=='unverified'||value.availability.availableQuantity!==null||!Array.isArray(value.availability.blockers)||!value.availability.blockers.every(string))return bad();
   if(value.inventory!==undefined&&(resource.type!=='item'||!object(value.inventory)||!count(value.inventory.capacity)))return bad();
   if(value.inventory?.stockTotal!==undefined&&(!count(value.inventory.stockTotal)||value.inventory.stockTotal<value.inventory.capacity))return bad();
+  if((value.inventory?.borrowed===undefined)!==(value.inventory?.available===undefined))return bad();
+  if(value.inventory?.borrowed!==undefined&&(!count(value.inventory.borrowed)||!count(value.inventory.available)||value.inventory.available!==Math.max(0,value.inventory.capacity-value.inventory.borrowed)))return bad();
   let previous=period.startsAt;
   const segments=value.segments.map(segment=>{
     if(!object(segment)||!validInstant(segment.startsAt)||!validInstant(segment.endsAt)||segment.startsAt<previous||segment.startsAt<period.startsAt||segment.endsAt>period.endsAt||segment.endsAt<=segment.startsAt||!positive(segment.recordedQuantity))return bad();
     previous=segment.endsAt;
     return {startsAt:segment.startsAt,endsAt:segment.endsAt,recordedQuantity:segment.recordedQuantity};
   });
-  // Deliberately project public fields; no loan id, status, borrower or reason is invented.
-  const inventory=value.inventory&&{capacity:value.inventory.capacity,...(value.inventory.stockTotal===undefined?{}:{stockTotal:value.inventory.stockTotal})};
-  return {resource:value.resource,period:value.period,interval:value.interval,scope:value.scope,timeBasis:value.timeBasis,segments,borrowedQuantityPendingReconciliation:value.borrowedQuantityPendingReconciliation,availability:value.availability,asOf:value.asOf,...(inventory?{inventory}:{})};
+  let allocations;
+  if(value.allocations!==undefined) {
+    if(resource.type!=='item'||!Array.isArray(value.allocations))return bad();
+    const references=new Set();
+    allocations=value.allocations.map(allocation=>{
+      if(!object(allocation)||!string(allocation.reference)||! /^[A-Za-z0-9_-]{43}$/.test(allocation.reference)||references.has(allocation.reference)||
+        !validInstant(allocation.startsAt)||!validInstant(allocation.endsAt)||allocation.endsAt<=allocation.startsAt||
+        !['disetujui','dipinjam'].includes(allocation.status)||!Array.isArray(allocation.items)||!allocation.items.length)return bad();
+      references.add(allocation.reference);
+      const itemIds=new Set();
+      const items=allocation.items.map(item=>{
+        if(!object(item)||!positive(item.itemId)||itemIds.has(item.itemId)||!string(item.name)||!string(item.unit)||!positive(item.quantity))return bad();
+        itemIds.add(item.itemId);
+        return {itemId:item.itemId,name:item.name,unit:item.unit,quantity:item.quantity};
+      });
+      if(!items.some(item=>item.itemId===resource.id))return bad();
+      return {reference:allocation.reference,startsAt:allocation.startsAt,endsAt:allocation.endsAt,status:allocation.status,items};
+    });
+  }
+  // The schedule shares item names and counts, but never borrower identity or loan IDs.
+  const inventory=value.inventory&&{capacity:value.inventory.capacity,...(value.inventory.stockTotal===undefined?{}:{stockTotal:value.inventory.stockTotal}),...(value.inventory.borrowed===undefined?{}:{borrowed:value.inventory.borrowed,available:value.inventory.available})};
+  return {resource:value.resource,period:value.period,interval:value.interval,scope:value.scope,timeBasis:value.timeBasis,segments,borrowedQuantityPendingReconciliation:value.borrowedQuantityPendingReconciliation,availability:value.availability,asOf:value.asOf,...(inventory?{inventory}:{}),...(allocations?{allocations}:{})};
 }
 export function scheduleChunks(startsAt,endsAt) {
   if(!validInstant(startsAt)||!validInstant(endsAt)||endsAt<=startsAt||Date.parse(endsAt)-Date.parse(startsAt)>366*86400000)throw Error('Rentang pembacaan kalender tidak valid.');

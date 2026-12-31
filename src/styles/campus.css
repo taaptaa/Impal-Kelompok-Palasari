@@ -210,6 +210,7 @@
 .sl-room-picker-copy { display: grid; gap: 5px; min-width: 0; }
 .sl-room-picker-copy strong { overflow-wrap: anywhere; font-size: 16px; line-height: 1.35; }
 .sl-room-picker-copy small { color: #5e555a; font-size: 14px; line-height: 1.4; }
+.sl-room-picker-copy .sl-room-picker-price { color: #861f32; font-weight: 750; }
 .sl-room-picker-note { margin: 0; padding: 11px 13px; border-left: 3px solid var(--inventory-red); background: #faf6f6; color: #51464a; font-size: 14px; line-height: 1.5; }
 .sl-room-picker-actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 14px; border-top: 1px solid var(--inventory-line); }
 .sl-room-picker-actions .sl-room-picker-cancel { min-height: 48px; padding: 10px 16px; border: 1px solid var(--inventory-line); border-radius: 8px; background: #fff; color: #342d31; font-size: 15px; font-weight: 700; }

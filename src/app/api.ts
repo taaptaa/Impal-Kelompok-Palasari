@@ -255,10 +255,16 @@ export interface AdminLoanStats {
   decisions:DecisionReadiness;
   asOf:string;
 }
-export interface AdminReadFilter { status?:SavedLoan['status'];itemId?:number;startsAt?:string;endsAt?:string }
+export interface AdminReadFilter { status?:SavedLoan['status'];kind?:'barang'|'ruangan';itemId?:number;startsAt?:string;endsAt?:string }
 export interface ScheduleResource { type:'item'|'room';id:number }
 export interface SchedulePeriod { startsAt:string;endsAt:string }
 export interface RecordedSegment extends SchedulePeriod { recordedQuantity:number }
+export interface ScheduleAllocationItem { itemId:number;name:string;unit:string;quantity:number }
+export interface ScheduleAllocation extends SchedulePeriod {
+  reference:string;
+  status:'disetujui'|'dipinjam';
+  items:ScheduleAllocationItem[];
+}
 export interface ScheduleResponse {
   resource:ScheduleResource & {code:string;name:string;unit?:string;operationalStatus?:string};
   period:SchedulePeriod;
@@ -266,7 +272,8 @@ export interface ScheduleResponse {
   segments:RecordedSegment[];
   borrowedQuantityPendingReconciliation:number;
   availability:{verification:'unverified';availableQuantity:null;blockers:string[]};
-  inventory?:{capacity:number;stockTotal?:number};
+  inventory?:{capacity:number;stockTotal?:number;borrowed?:number;available?:number};
+  allocations?:ScheduleAllocation[];
   asOf:string;
 }
 function query(values:Record<string,string|number|undefined>) {
@@ -331,6 +338,16 @@ export async function getSchedule(resource:ScheduleResource,period:SchedulePerio
   }));
   // Each part is a separate read snapshot. Do not sum the reconciliation indicator.
   const inventory=parts[0].inventory;
-  if(parts.some(part=>part.inventory?.capacity!==inventory?.capacity||part.inventory?.stockTotal!==inventory?.stockTotal))throw new Error('Stok berubah saat kalender dimuat. Muat ulang jadwal.');
-  return {...parts[0],period,segments:mergeSegments(parts),borrowedQuantityPendingReconciliation:Math.max(...parts.map(part=>part.borrowedQuantityPendingReconciliation)),asOf:parts.map(part=>part.asOf).sort()[0]};
+  if(parts.some(part=>part.inventory?.capacity!==inventory?.capacity||part.inventory?.stockTotal!==inventory?.stockTotal||part.inventory?.borrowed!==inventory?.borrowed||part.inventory?.available!==inventory?.available))throw new Error('Stok berubah saat kalender dimuat. Muat ulang jadwal.');
+  const allocationsByReference=new Map<string,ScheduleAllocation>();
+  for(const allocation of parts.flatMap(part=>part.allocations??[])) {
+    const prior=allocationsByReference.get(allocation.reference);
+    if(prior&&JSON.stringify(prior)!==JSON.stringify(allocation))throw new Error('Jadwal berubah saat kalender dimuat. Muat ulang jadwal.');
+    allocationsByReference.set(allocation.reference,allocation);
+  }
+  const allocations=parts.some(part=>part.allocations!==undefined)
+    ?[...allocationsByReference.values()].sort((left,right)=>left.startsAt.localeCompare(right.startsAt)||left.endsAt.localeCompare(right.endsAt))
+    :undefined;
+  const hasAllocationDetails=parts.some(part=>part.allocations!==undefined);
+  return {...parts[0],period,segments:mergeSegments(parts),...(hasAllocationDetails?{allocations:allocations??[]}:{}),borrowedQuantityPendingReconciliation:Math.max(...parts.map(part=>part.borrowedQuantityPendingReconciliation)),asOf:parts.map(part=>part.asOf).sort()[0]};
 }

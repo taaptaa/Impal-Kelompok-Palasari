@@ -9,7 +9,7 @@ export const publicRoomRequestOptions = Object.freeze({
   ]),
   sport: Object.freeze([
     Object.freeze({ code: 'SPORT-FUTSAL', name: 'Lapangan Futsal', capacity: 50 }),
-    Object.freeze({ code: 'SPORT-VOLLEY', name: 'Lapangan Volley', capacity: 50 }),
+    Object.freeze({ code: 'SPORT-VOLLEY', name: 'Lapangan Voli', capacity: 50 }),
     Object.freeze({ code: 'SPORT-BASKET', name: 'Lapangan Basket', capacity: 50 }),
   ]),
   studentcenter: Object.freeze([

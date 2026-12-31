@@ -40,16 +40,22 @@ function interval(search,required=false) {
   return {startsAt,endsAt};
 }
 function adminFilters(search,paginated) {
-  parameters(search,['status','startsAt','endsAt','itemId','roomId',...(paginated?['limit','offset']:[])]);
+  parameters(search,['status','kind','startsAt','endsAt','itemId','roomId',...(paginated?['limit','offset']:[])]);
   const status=search.get('status');
   if (status!==null && !LOAN_STATUSES.includes(status)) throw loanError(400,'Status tidak dikenal.');
-  return {status,...interval(search),
+  const kind=search.get('kind');
+  if (kind!==null && kind!=='barang' && kind!=='ruangan') throw loanError(400,'Jenis pengajuan tidak dikenal.');
+  return {status,kind,...interval(search),
     itemId:search.has('itemId')?integer(search.get('itemId'),'itemId',1):null,
     roomId:search.has('roomId')?integer(search.get('roomId'),'roomId',1):null};
 }
-function where(filters, demoRoomIds, demoVenueIds) {
+function where(filters, demoRoomIds, demoVenueIds, includeVenueTargets=false) {
   const clauses=[],values=[];
   if (filters.status) {clauses.push('p.status=?');values.push(filters.status);}
+  if (filters.kind==='barang') clauses.push('EXISTS (SELECT 1 FROM detail_barang d WHERE d.id_peminjaman=p.id_peminjaman)');
+  if (filters.kind==='ruangan') clauses.push(includeVenueTargets
+    ? '(EXISTS (SELECT 1 FROM detail_ruangan r WHERE r.id_peminjaman=p.id_peminjaman) OR EXISTS (SELECT 1 FROM target_pengajuan_ruang t WHERE t.id_peminjaman=p.id_peminjaman))'
+    : 'EXISTS (SELECT 1 FROM detail_ruangan r WHERE r.id_peminjaman=p.id_peminjaman)');
   if (filters.startsAt) {
     clauses.push('julianday(p.waktu_mulai)<julianday(?) AND julianday(p.waktu_selesai)>julianday(?)');
     values.push(filters.endsAt,filters.startsAt);
@@ -140,7 +146,7 @@ export class LoanReadService {
     const filters=adminFilters(search,true),limit=search.has('limit')?integer(search.get('limit'),'limit',1,100):25;
     const offset=search.has('offset')?integer(search.get('offset'),'offset',0,1000000):0;
     return this.snapshot((state,asOf)=>{
-      const {sql,values}=where(filters,demoRoomIds,demoVenueIds);
+      const {sql,values}=where(filters,demoRoomIds,demoVenueIds,Boolean(this.venueTargets));
       const total=this.db.prepare(`SELECT COUNT(*) AS n FROM peminjaman p ${demoRoomIds ? 'LEFT JOIN pengajuan_publik g ON g.id_peminjaman=p.id_peminjaman' : ''} ${sql}`).get(...values).n;
       const loans=this.db.prepare(`${this.headerSql(state)} ${sql} ORDER BY p.id_peminjaman DESC LIMIT ? OFFSET ?`).all(...values,limit,offset).map(row=>this.present(row));
       return {loans,pagination:{total,limit,offset,hasMore:offset+loans.length<total},filters,asOf};
@@ -164,7 +170,7 @@ export class LoanReadService {
   stats(search) {
     const filters=adminFilters(search,false);
     return this.snapshot((state,asOf)=>{
-      const {sql,values}=where(filters);
+      const {sql,values}=where(filters,null,null,Boolean(this.venueTargets));
       const roomLoanExpression=this.venueTargets
         ? 'EXISTS (SELECT 1 FROM detail_ruangan r WHERE r.id_peminjaman=p.id_peminjaman) OR EXISTS (SELECT 1 FROM target_pengajuan_ruang t WHERE t.id_peminjaman=p.id_peminjaman)'
         : 'EXISTS (SELECT 1 FROM detail_ruangan r WHERE r.id_peminjaman=p.id_peminjaman)';
@@ -204,15 +210,18 @@ export class LoanReadService {
       // Indikator terpisah: jadwal berakhir tidak membuktikan barang sudah kembali.
       const borrowedQuantityPendingReconciliation=this.db.prepare(`SELECT COALESCE(SUM(${quantity}),0) AS n ${from} AND p.status='dipinjam'`).get(id).n;
       if (!Number.isSafeInteger(borrowedQuantityPendingReconciliation)) throw loanError(503,'Alokasi tercatat perlu diaudit.');
-      const inventory = item&&this.itemWorkflow
+      const stock = item&&this.itemWorkflow
         ? this.itemWorkflow.operations.stock(id)
         : null;
+      const borrowed = stock ? this.itemWorkflow.operations.unitsOut(id) : null;
+      const inventory = stock ? {...stock,borrowed,available:Math.max(0,stock.capacity-borrowed)} : null;
+      const allocations = inventory ? this.itemWorkflow.itemScheduleDetails(id,period.startsAt,period.endsAt,asOf) : null;
       return {resource:{type:item?'item':'room',...resource},period,interval:'[startsAt,endsAt)',
         scope:'direct_details_only',timeBasis:'sqlite_utc_legacy_unverified',
         segments:inventory?this.itemWorkflow.itemAllocations(id,period.startsAt,period.endsAt,asOf):recordedSegments(rows,start,end),
-        borrowedQuantityPendingReconciliation:inventory?this.itemWorkflow.operations.unitsOut(id):borrowedQuantityPendingReconciliation,
+        borrowedQuantityPendingReconciliation:inventory?borrowed:borrowedQuantityPendingReconciliation,
         availability:{verification:'unverified',availableQuantity:null,blockers:decisionReadiness().approval.blockers},
-        ...(inventory?{inventory}:{}),
+        ...(inventory?{inventory,allocations}:{}),
         asOf};
     });
   }

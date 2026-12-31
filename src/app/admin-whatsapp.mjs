@@ -14,6 +14,13 @@ function internationalPhone(phone) {
 
 export const formatRoomTariff = tariff => 'Rp' + new Intl.NumberFormat('id-ID').format(tariff);
 export const SMARTLEND_OPERATIONAL_MAP_URL = 'https://www.google.com/maps/place/Masjid+Syamsul+%27Ulum,+Telkom+University/@-6.9762679,107.631758,213m/data=!3m1!1e3!4m6!3m5!1s0x2e68e9ae37697087:0x51667d11fb745888!8m2!3d-6.9758138!4d107.6322573!16s%2Fg%2F12hrb_g11?entry=ttu';
+export const SMARTLEND_OFFICIAL_PAYMENT_METHODS = Object.freeze([
+  Object.freeze({ name: 'OVO', label: 'Nomor OVO', account: '082110048363' }),
+  Object.freeze({ name: 'SeaBank', label: 'Nomor rekening SeaBank', account: '901816141837' }),
+]);
+export function officialRoomPaymentInstruction() {
+  return `Pembayaran resmi SmartLend melalui ${SMARTLEND_OFFICIAL_PAYMENT_METHODS.map(method => `${method.name} ${method.account}`).join(' atau ')}.`;
+}
 
 export function whatsappDecisionLink({ phone, number, status, rejectionReason, room }) {
   if (status !== 'disetujui' && status !== 'ditolak') return null;
@@ -25,7 +32,7 @@ export function whatsappDecisionLink({ phone, number, status, rejectionReason, r
   const subject = room?.requestMode === 'public' ? 'sewa ruangan' : room ? 'peminjaman ruangan mahasiswa' : 'peminjaman barang';
   const followUp = room
     ? [
-        room.requestMode === 'public' && room.tariff != null ? `Tarif sewa yang telah dikonfirmasi: ${formatRoomTariff(room.tariff)}.` : '',
+        room.requestMode === 'public' && room.tariff != null ? `Tarif sewa flat per sekali pakai yang telah dikonfirmasi: ${formatRoomTariff(room.tariff)}.` : '',
         room.requestMode === 'public'
           ? room.paymentInstruction || (room.tariff == null
             ? 'Mohon menunggu konfirmasi tarif dan petunjuk pembayaran resmi dari pengelola sebelum melakukan pembayaran.'

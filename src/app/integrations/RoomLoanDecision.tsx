@@ -1,7 +1,8 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { decideRoomLoan, type AdminLoan, type RoomLoanAdminDetails } from '../api';
-import { formatRoomTariff } from '../admin-whatsapp.mjs';
+import { formatRoomTariff, officialRoomPaymentInstruction, SMARTLEND_OFFICIAL_PAYMENT_METHODS } from '../admin-whatsapp.mjs';
+import { officialRoomTariff, roomTariffIsDeferred } from '../room-rental-tariffs.mjs';
 import { campusTime } from '../components/LoanSummary';
 
 type Action = 'approve' | 'reject';
@@ -13,14 +14,15 @@ export function RoomLoanDecision({ loan, workflow, notification, onSaving, onCha
   onSaving: (value: boolean) => void;
   onChanged: () => void;
 }) {
+  const publicRental = workflow.requestMode === 'public';
+  const officialTariff = publicRental ? officialRoomTariff(loan.room ?? undefined) : null;
+  const tariffDeferred = publicRental && roomTariffIsDeferred(loan.room?.venueId);
   const [action, setAction] = useState<Action | null>(null);
   const [reason, setReason] = useState('');
-  const [tariff, setTariff] = useState('');
-  const [paymentInstruction, setPaymentInstruction] = useState('');
+  const [tariff, setTariff] = useState(()=>officialTariff!==null?String(officialTariff):'');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const busy = useRef(false);
-  const publicRental = workflow.requestMode === 'public';
   const decision = workflow.decision;
 
   function choose(next: Action | null) {
@@ -31,9 +33,9 @@ export function RoomLoanDecision({ loan, workflow, notification, onSaving, onCha
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!action || busy.current) return;
-    const amount = tariff.trim() ? Number(tariff) : undefined;
+    const amount = officialTariff ?? (tariff.trim() ? Number(tariff) : undefined);
     const input = action === 'reject' ? { reason } : publicRental
-      ? { tariff: amount, paymentInstruction: amount ? paymentInstruction.trim() || undefined : undefined }
+      ? { tariff: amount, paymentInstruction: amount ? officialRoomPaymentInstruction() : undefined }
       : {};
     busy.current = true;
     setSaving(true);
@@ -59,7 +61,7 @@ export function RoomLoanDecision({ loan, workflow, notification, onSaving, onCha
       <p>{decision.action === 'approve' ? 'Disetujui' : 'Ditolak'} · {campusTime(decision.at)}</p>
       {decision.reason && <p>Alasan: {decision.reason}</p>}
       {publicRental && decision.action === 'approve' && <>
-        <p>{decision.tariff == null ? 'Tarif menunggu konfirmasi pengelola.' : `Tarif sewa: ${formatRoomTariff(decision.tariff)}`}</p>
+        <p>{decision.tariff == null ? 'Tarif menunggu konfirmasi pengelola.' : `Tarif flat per sekali pakai: ${formatRoomTariff(decision.tariff)}`}</p>
         {decision.paymentInstruction && <p>{decision.paymentInstruction}</p>}
         <p className="text-slate-600">Pembayaran ditindaklanjuti oleh pengelola ruangan.</p>
       </>}
@@ -76,16 +78,28 @@ export function RoomLoanDecision({ loan, workflow, notification, onSaving, onCha
             : <p>Jadwal ruangan akan diperiksa sebelum persetujuan disimpan.</p>}
           {publicRental && <>
             <div>
-              <label htmlFor="room-decision-tariff" className="mb-2 block font-semibold">Tarif sewa (Rp), opsional</label>
+              <label htmlFor="room-decision-tariff" className="mb-2 block font-semibold">Tarif flat per sekali pakai (Rp)</label>
               <input id="room-decision-tariff" type="number" min={1} max={Number.MAX_SAFE_INTEGER} step={1} inputMode="numeric"
-                value={tariff} onChange={event => setTariff(event.target.value)} className="w-full rounded-lg border border-slate-300 p-3" />
-              <p className="mt-1 text-xs text-slate-600">Isi jika tarif sudah dikonfirmasi. Jika kosong, draf WhatsApp akan meminta peminjam menunggu konfirmasi tarif.</p>
+                value={tariff} onChange={event => setTariff(event.target.value)} readOnly={officialTariff!==null} disabled={tariffDeferred}
+                placeholder={tariffDeferred?'Tarif BTP ditunda':'Isi tarif setelah dikonfirmasi'}
+                aria-describedby="room-decision-tariff-note"
+                className="w-full rounded-lg border border-slate-300 p-3 read-only:bg-slate-50 disabled:bg-slate-50" />
+              <p id="room-decision-tariff-note" className="mt-1 text-xs text-slate-600">{officialTariff!==null
+                ? 'Tarif resmi fasilitas ini sudah ditetapkan dan akan masuk ke draf WhatsApp.'
+                : tariffDeferred
+                  ? 'Tarif BTP ditunda dan belum dicantumkan pada pesan pembayaran.'
+                  : 'Isi hanya jika tarif sudah dikonfirmasi. Jika kosong, draf WhatsApp akan meminta peminjam menunggu tarif.'}</p>
             </div>
-            <div>
-              <label htmlFor="room-payment-instruction" className="mb-2 block font-semibold">Petunjuk pembayaran resmi, opsional</label>
-              <input id="room-payment-instruction" value={paymentInstruction} onChange={event => setPaymentInstruction(event.target.value)}
-                disabled={!tariff.trim()} maxLength={300} className="w-full rounded-lg border border-slate-300 p-3 disabled:bg-slate-50" />
-            </div>
+            <section aria-label="Rekening pembayaran resmi SmartLend" className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <h4 className="font-semibold">Petunjuk pembayaran resmi</h4>
+              <p className="mt-1 text-xs text-slate-600">Setelah tarif diisi dan persetujuan disimpan, kanal ini otomatis dicantumkan pada draf WhatsApp peminjam.</p>
+              <dl className="mt-3 grid gap-2 sm:grid-cols-2">
+                {SMARTLEND_OFFICIAL_PAYMENT_METHODS.map(method => <div key={method.name} className="rounded-md border border-slate-200 bg-white px-3 py-2">
+                  <dt className="text-xs text-slate-600">{method.label}</dt>
+                  <dd className="font-semibold tabular-nums">{method.account}</dd>
+                </div>)}
+              </dl>
+            </section>
           </>}
         </>}
         {error && <p role="alert" className="text-red-800">{error}</p>}

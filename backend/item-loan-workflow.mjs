@@ -151,6 +151,27 @@ export class ItemLoanWorkflow {
     return recordedSegments(segments,Date.parse(startsAt),Date.parse(endsAt));
   }
 
+  itemScheduleDetails(itemId, startsAt, endsAt, now) {
+    const loans=this.db.prepare(`
+      SELECT p.id_peminjaman AS id,p.waktu_mulai AS startsAt,p.waktu_selesai AS endsAt,p.status,
+        EXISTS (SELECT 1 FROM alur_peminjaman_barang a WHERE a.id_peminjaman=p.id_peminjaman) AS tracked
+      FROM detail_barang d JOIN peminjaman p USING (id_peminjaman)
+      WHERE d.id_barang=? AND p.status IN ('disetujui','dipinjam')
+        AND p.waktu_mulai<? AND (p.waktu_selesai>? OR (p.status='dipinjam' AND p.waktu_selesai<=?))
+      ORDER BY p.waktu_mulai,p.id_peminjaman
+    `).all(itemId,endsAt,startsAt,now);
+    return loans.map(loan=>{
+      const items=this.operations.items(loan.id).map(item=>({
+        itemId:item.itemId,name:item.name,unit:item.unit,
+        quantity:loan.status==='dipinjam'&&loan.tracked
+          ?Math.max(0,item.handed-item.good-item.damaged-item.missing)
+          :item.quantity,
+      })).filter(item=>item.quantity>0);
+      if(!items.some(item=>item.itemId===itemId))return null;
+      return {reference:this.token(loan.id,'schedule'),startsAt:loan.startsAt,endsAt:loan.endsAt,status:loan.status,items};
+    }).filter(Boolean);
+  }
+
   change(id, action, actor, input, assertAuthorized) {
     const { from, to } = transitions[action];
     const reason = action==='reject' && typeof input.reason==='string' ? input.reason.trim() : '';

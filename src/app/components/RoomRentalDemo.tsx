@@ -7,6 +7,8 @@ import { campusTime } from './LoanSummary';
 import { LoanPeriodPicker } from './loans/LoanPeriodPicker';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 import { useLanguage } from '../i18n/LanguageProvider';
+import { formatRoomTariff } from '../admin-whatsapp.mjs';
+import { officialRoomTariff, roomTariffIsDeferred } from '../room-rental-tariffs.mjs';
 
 interface RoomRequestOption {
   code: string;
@@ -40,6 +42,12 @@ export function RoomRentalDemo({ venue, label, venueName, mode, available, actio
   const selectedRoom = roomOptions.find(room => room.code === selectedRoomCode) ?? (roomOptions.length === 1 ? roomOptions[0] : undefined);
   const facilityTarget = venueName ?? label;
   const roomTarget = selectedRoom?.name ?? facilityTarget;
+  const officialTariff = student ? null : officialRoomTariff({venueId:venue,code:selectedRoom?.code,name:selectedRoom?.name});
+  const tariffDescription = student ? '' : officialTariff !== null
+    ? `${tr('Tarif flat per sekali pakai', 'Flat rate per booking')}: ${formatRoomTariff(officialTariff)}`
+    : roomTariffIsDeferred(venue)
+      ? tr('Tarif BTP belum ditetapkan.', 'BTP rate has not been set yet.')
+      : tr('Tarif dikonfirmasi pengelola.', 'The manager will confirm the rate.');
 
   useEffect(() => {
     if (open && chooseRoomFirst && roomPickerStep === 'form') formFirstFieldRef.current?.focus({ preventScroll: true });
@@ -137,15 +145,21 @@ export function RoomRentalDemo({ venue, label, venueName, mode, available, actio
         {facilityPhoto && <figure className="sl-room-picker-photo"><img src={facilityPhoto.src} alt={facilityPhoto.alt} /></figure>}
         <fieldset className="sl-room-picker-options" aria-describedby="sl-room-picker-note">
           <legend className="sr-only">{tr('Pilih satu ruang untuk pengajuan', 'Choose one room for your request')}</legend>
-          {roomOptions.map(room => <label key={room.code} className="sl-room-picker-option" data-selected={selectedRoomCode === room.code}>
-            <input type="radio" name="room-selection" value={room.code} checked={selectedRoomCode === room.code}
-              onChange={() => setSelectedRoomCode(room.code)} />
-            <span className="sl-room-picker-copy"><strong>{room.name}</strong><small>{tr('Kapasitas', 'Capacity')} {room.capacity.toLocaleString('id-ID')} {tr('orang', 'people')}</small></span>
-          </label>)}
+          {roomOptions.map(room => {
+            const roomTariff=student?null:officialRoomTariff({venueId:venue,code:room.code,name:room.name});
+            const rateLabel=roomTariff!==null
+              ? `${formatRoomTariff(roomTariff)} · ${tr('sekali pakai','per booking')}`
+              : roomTariffIsDeferred(venue) ? tr('Tarif ditunda','Rate deferred') : tr('Tarif dikonfirmasi pengelola','Manager will confirm rate');
+            return <label key={room.code} className="sl-room-picker-option" data-selected={selectedRoomCode === room.code}>
+              <input type="radio" name="room-selection" value={room.code} checked={selectedRoomCode === room.code}
+                onChange={() => setSelectedRoomCode(room.code)} />
+              <span className="sl-room-picker-copy"><strong>{room.name}</strong><small>{tr('Kapasitas', 'Capacity')} {room.capacity.toLocaleString('id-ID')} {tr('orang', 'people')}</small>{!student&&<small className="sl-room-picker-price">{rateLabel}</small>}</span>
+            </label>;
+          })}
         </fieldset>
         <p id="sl-room-picker-note" className="sl-room-picker-note">{student
           ? tr('Jadwal dan ketersediaan ruang akan dikonfirmasi pengelola.', 'The manager will confirm room availability and scheduling.')
-          : tr('Jadwal, ketersediaan ruang, dan tarif sewa akan dikonfirmasi pengelola.', 'The manager will confirm room availability, scheduling, and rental rate.')}</p>
+          : tr('Tarif yang tercantum berlaku flat per sekali pakai; tarif yang belum ditetapkan akan dikonfirmasi pengelola. Jadwal dan ketersediaan ruang juga dikonfirmasi pengelola.', 'Listed rates are flat per booking; rates that have not been set will be confirmed by the manager. The manager will also confirm room availability and scheduling.')}</p>
         <div className="sl-room-picker-actions">
           <DialogClose asChild><button type="button" className="sl-room-picker-cancel">{tr('Batal', 'Cancel')}</button></DialogClose>
           <button type="button" className="sl-campus-demo-button" disabled={!selectedRoom}
@@ -164,13 +178,18 @@ export function RoomRentalDemo({ venue, label, venueName, mode, available, actio
         <p><strong>{receipt.number}</strong> · Menunggu Persetujuan</p>
         <p>{roomTarget} · {campusTime(receipt.startsAt)} → {campusTime(receipt.endsAt)}</p>
         <p>Simpan nomor pengajuan. Pengelola menggunakan nomor WhatsApp yang Anda isi untuk menyampaikan keputusan.</p>
-        {!student && <p>Tarif dan petunjuk pembayaran dikonfirmasi oleh pengelola setelah pengajuan disetujui.</p>}
+        {!student && <p>{officialTariff!==null
+          ? `Tarif flat per sekali pakai: ${formatRoomTariff(officialTariff)}. Petunjuk pembayaran resmi dikirim setelah keputusan Admin.`
+          : roomTariffIsDeferred(venue)
+            ? 'Tarif BTP belum ditetapkan dan akan dikonfirmasi pengelola. Petunjuk pembayaran resmi dikirim setelah tarif dikonfirmasi.'
+            : 'Tarif akan dikonfirmasi pengelola setelah pengajuan disetujui. Petunjuk pembayaran resmi dikirim bersama keputusan Admin.'}</p>}
       </div> : <form className="sl-campus-demo-form" onSubmit={submit} onChange={() => setMessage('')}>
         <fieldset disabled={pending} className="sl-campus-demo-fields">
           <section className="sl-campus-room-summary" aria-label="Ringkasan ruang yang diajukan">
             <div><span>{tr('Fasilitas', 'Facility')}</span><strong>{facilityTarget}</strong></div>
             <div><span>{tr('Ruang yang diajukan', 'Requested room')}</span><strong>{roomTarget}</strong></div>
             {selectedRoom && <div><span>{tr('Kapasitas', 'Capacity')}</span><strong>{selectedRoom.capacity.toLocaleString('id-ID')} {tr('orang', 'people')}</strong></div>}
+            {!student&&<div><span>{tr('Tarif sewa', 'Rental rate')}</span><strong>{tariffDescription}</strong></div>}
           </section>
           {selectedRoom && <input type="hidden" name="roomCode" value={selectedRoom.code} />}
           <section className="sl-campus-demo-section" aria-labelledby="room-borrower">

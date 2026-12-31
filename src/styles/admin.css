@@ -122,6 +122,12 @@
 .sl-staff-search button { position: absolute; right: 3px; top: 3px; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 6px; color: var(--staff-accent); }
 .sl-staff-search button:focus-visible { outline: 2px solid var(--staff-accent); outline-offset: 2px; }
 .sl-admin-result-count { color: var(--staff-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.sl-admin-request-sections { display: grid; gap: 26px; }
+.sl-admin-request-section { display: grid; gap: 10px; min-width: 0; padding-top: 18px; border-top: 1px solid var(--staff-line, #e4e0dc); }
+.sl-admin-request-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
+.sl-admin-request-heading h3 { font-size: 16px; font-weight: 750; letter-spacing: -.015em; }
+.sl-admin-request-heading p { margin-top: 3px; color: var(--staff-muted, #57545e); font-size: 12px; }
+.sl-admin-request-heading > span { flex: none; border-radius: 999px; background: #f5ecee; color: #762035; padding: 5px 9px; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .sl-admin-table-scroll { max-height: 420px; overflow: auto; border: 1px solid var(--staff-line); border-radius: 10px; }
 .sl-admin-table-scroll:focus-visible { outline: 2px solid var(--staff-accent); outline-offset: 2px; }
 .sl-admin-table { width: 100%; min-width: 760px; border-collapse: separate; border-spacing: 0; color: #302b2e; font-size: 13px; }
@@ -185,6 +191,11 @@
 .sl-admin-readiness details { padding: 0 12px; border: 1px solid var(--staff-line, #e4e0dc); border-radius: 8px; }
 .sl-admin-readiness summary { min-height: 44px; align-content: center; cursor: pointer; font-weight: 700; }
 .sl-admin-readiness ul { list-style: disc; padding: 0 0 10px 20px; }
+@media (max-width: 600px) {
+  .sl-admin-filters { grid-template-columns: minmax(0,1fr); }
+  .sl-admin-request-heading { align-items: flex-start; }
+  .sl-admin-table-footer { align-items: flex-start; }
+}
 
 .sl-warehouse-rentals { display: grid; gap: 13px; }
 .sl-warehouse-rental { display: grid; gap: 10px; padding: 14px 0; overflow-wrap: anywhere; font-size: 14px; }

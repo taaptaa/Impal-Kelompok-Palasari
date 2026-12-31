@@ -111,7 +111,7 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
   const facilities = selectedRoom?.fasilitas ?? activeRooms.find(room => room.id_ruangan === selected?.requestRoomId)?.fasilitas;
   const mappedTerrasBuilding = selected?.id === 'btp' ? 'BATEK (BTP)' : selected?.id === 'sport' ? 'SPORT CENTER' : selected?.id === 'studentcenter' ? 'STUDENT CENTER' : selected?.id === 'tennis' ? 'TENNIS HALL' : selected?.id === 'kawalusu' ? 'KAWALUSU' : selected?.id === 'selaru' ? 'SELARU' : selected?.abbreviation;
   const mappedTerrasRooms = terrasRooms.filter(room => selected?.id !== 'tult' && room.building === mappedTerrasBuilding &&
-    (selected?.id !== 'sport' || ['Lapangan Futsal','Lapangan Basket','Lapangan Volley'].includes(room.name)) &&
+    (selected?.id !== 'sport' || ['Lapangan Futsal','Lapangan Basket','Lapangan Voli'].includes(room.name)) &&
     (selected?.id !== 'gsg' || (mode === 'public' ? room.name === 'Aula Besar Lt 1' : ['Aula Besar Lt 1', 'Lapangan Upacara'].includes(room.name))) &&
     (mode !== 'public' || selected?.id !== 'tult' || room.name === 'Aula TULT Lt 16'));
   const actionVenueLabel = selected?.id === 'gsg' && mode === 'public' ? tr('Auditorium GSG', 'GSG Auditorium')
