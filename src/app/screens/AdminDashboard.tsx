@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { User, LoanRequest, Item } from '../types';
 import { LogOut, Plus, Package, CheckCircle, XCircle, Clock, Search, Filter, Edit2, Trash2, Save, X, BarChart3, Users, AlertCircle, Eye, Check } from 'lucide-react';
 import { toast } from 'sonner';
@@ -24,15 +24,17 @@ interface AdminDashboardProps {
 type TabType = 'pending' | 'approved' | 'active' | 'completed' | 'rejected' | 'all';
 type ViewMode = 'approval' | 'inventory';
 
-export function ReadOnlyAdminDashboard({ onLogout, onBrowse, ...panel }: {
+export function ReadOnlyAdminDashboard({ onLogout, onBrowse, inventoryPanel, ...panel }: {
   onLogout?: () => void;
   onBrowse?: () => void;
+  inventoryPanel?:ReactNode;
 } & AdminRequestsPanelProps) {
   return <div className="sl-admin-shell sl-admin-dashboard">
     <header className="sl-admin-heading">
-      <div><h1>Pengajuan</h1><p>Tinjau permintaan barang dan ruangan dari data SmartLend.</p></div>
+      <div><p className="sl-admin-kicker">Ruang kerja admin</p><h1>Pengajuan</h1><p>Tinjau permintaan peminjaman barang dan ruangan dari SmartLend.</p></div>
       {onLogout && <button type="button" onClick={onLogout} className="min-h-11 px-3 border rounded-lg">Keluar</button>}
     </header>
+    {inventoryPanel}
     <AdminRequestsPanel {...panel} />
     {onBrowse && <button type="button" onClick={onBrowse} className="min-h-11 px-3 border rounded-lg">Lihat Katalog Database</button>}
   </div>;

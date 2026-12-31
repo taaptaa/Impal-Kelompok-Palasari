@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { ArrowLeft, CalendarDays, Check, ClipboardList, FileUp, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Check, ClipboardList, FileUp, ShieldCheck, X } from 'lucide-react';
 import type { User } from '../types';
-import { ApiError, createLoan, createPublicLoan, getPublicIntakeOptions, getLoanFormOptions, legacyFormOptions, loanDocumentType, type LoanFormOptions, type LoanDocuments, type CatalogItem, type LoanInput, type SavedLoan, type FormDetailsInput } from '../api';
+import { ApiError, availableQuantity, createLoan, createPublicLoan, getPublicIntakeOptions, getLoanFormOptions, legacyFormOptions, loanDocumentType, type LoanFormOptions, type LoanDocuments, type CatalogItem, type LoanInput, type SavedLoan, type FormDetailsInput } from '../api';
 import { jakartaToUtc, REASON_MAX, validateLoan } from '../loan-validation.mjs';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -14,10 +14,11 @@ import { ScheduleContainer } from '../integrations/ScheduleContainer';
 import type { BookingScheduleProps } from '../components/loans/view-contracts';
 import { CartSummary } from '../components/CartSummary';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../components/ui/dialog';
-import { emptyFormDetails, normalizeFormDetails, validateFormDetails, FORM_LIMITS, ACKNOWLEDGEMENT_TEXT, ACKNOWLEDGEMENT_VERSION } from '../loan-form-validation.mjs';
+import { emptyFormDetails, normalizeFormDetails, validateFormDetails, FORM_LIMITS, ITEM_LOAN_CONSENT_TEXT, ACKNOWLEDGEMENT_VERSION } from '../loan-form-validation.mjs';
 import { civilDate } from '../components/loans/calendar-dates.mjs';
 import { PolicyDocument } from '../components/PolicyDocument';
 import { useLanguage } from '../i18n/LanguageProvider';
+import { itemLoanTerms } from '../item-loan-terms';
 
 export interface LoanFormDraft {
   start: string;
@@ -32,6 +33,43 @@ export const emptyLoanDraft = (): LoanFormDraft => ({start:'',end:'',reason:'',a
 const WIZARD_KEY = 'wizard-state';
 const wizardSteps = ['Informasi', 'Jadwal', 'Dokumen', 'Tinjau'] as const;
 const clearSavedWizard = () => { try { sessionStorage.removeItem(WIZARD_KEY); } catch { /* The in-memory draft still works. */ } };
+
+function prepareSubmissionSound() {
+  if (typeof window === 'undefined' || typeof window.AudioContext !== 'function') return undefined;
+  try {
+    const context = new window.AudioContext();
+    void context.resume().catch(() => {});
+    let played = false;
+    const close = () => { if (context.state !== 'closed') void context.close().catch(() => {}); };
+    return {
+      play: () => {
+        played = true;
+        void context.resume().then(() => {
+          const now = context.currentTime;
+          [740, 988].forEach((frequency, index) => {
+            const start = now + index * 0.13;
+            const tone = context.createOscillator();
+            const envelope = context.createGain();
+            tone.type = 'sine';
+            tone.frequency.setValueAtTime(frequency, start);
+            envelope.gain.setValueAtTime(0.0001, start);
+            envelope.gain.exponentialRampToValueAtTime(0.045, start + 0.018);
+            envelope.gain.exponentialRampToValueAtTime(0.0001, start + 0.21);
+            tone.connect(envelope);
+            envelope.connect(context.destination);
+            tone.start(start);
+            tone.stop(start + 0.22);
+          });
+          window.setTimeout(close, 520);
+        }).catch(close);
+      },
+      dispose: () => { if (!played) close(); },
+    };
+  } catch {
+    return undefined;
+  }
+}
+
 interface Props {
   user: User | null;
   items: CatalogItem[];
@@ -67,6 +105,8 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onHis
   const [optionsRetry,setOptionsRetry]=useState(0);
   const [publicIntake,setPublicIntake]=useState<Awaited<ReturnType<typeof getPublicIntakeOptions>>|null>(null);
   const [termsOpen,setTermsOpen] = useState(false);
+  const [activeTermsIndex,setActiveTermsIndex] = useState(0);
+  const termsSectionRefs = useRef<Array<HTMLElement|null>>([]);
   const [documentErrors,setDocumentErrors] = useState<Partial<Record<keyof LoanDocuments,string>>>({});
   const [step,setStep] = useState(0);
   const [restored,setRestored] = useState(false);
@@ -77,6 +117,9 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onHis
   const publicEnabled=publicIntake?.enabled===true;
   const uploadsEnabled=publicEnabled&&publicIntake?.documents===true;
   const canSubmit = signedIn || uploadsEnabled;
+  const acknowledgementPending = signedIn ? optionsLoading : publicIntake === null;
+  const acknowledgementAvailable = publicEnabled || (signedIn && options.additionalFields);
+  const acknowledgementUnavailableMessage = 'Server belum mendukung penyimpanan persetujuan ketentuan. Pengajuan belum bisa dikirim.';
   const canEditDetails = !signedIn || options.additionalFields;
   const borrower = draft.borrower ?? { name: '', email: '' };
   useEffect(() => {
@@ -156,22 +199,29 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onHis
     if (!canSubmit || busy.current) return;
     if(!cartValid){setError('Simpan atau perbaiki jumlah Keranjang sebelum mengirim.');return;}
     if(optionsLoading&&!draft.attempt)return;
+    if(!draft.attempt && !acknowledgementAvailable){setError(acknowledgementUnavailableMessage);return;}
     const input: LoanInput = draft.attempt?.input ?? makeInput();
     if(unsupportedDraft){setError('Backend belum mendukung informasi tambahan pada draf ini.');return;}
+    if(input.details?.acknowledgement?.version!==ACKNOWLEDGEMENT_VERSION||input.details.acknowledgement.accepted!==true){
+      if(draft.attempt){setError('Pengiriman sebelumnya tidak memuat persetujuan ketentuan. Draft ini tidak dikirim ulang agar isi pengajuan tidak berubah.');return;}
+      setStep(2);setShowStepErrors(true);setErrors({acknowledgement:'Baca dan setujui ketentuan sebelum mengirim pengajuan.'});return;
+    }
     const fields = validateLoan(input,draft.attempt ? -Infinity : Date.now());
     if (uploadsEnabled&&!documents.identity) fields.identity='Unggah foto identitas peminjam.';
     if (uploadsEnabled&&!documents.proposal) fields.proposal='Unggah proposal kegiatan.';
     if (uploadsEnabled&&documentErrors.identity) fields.identity=documentErrors.identity;
     if (uploadsEnabled&&documentErrors.proposal) fields.proposal=documentErrors.proposal;
-    if (!fields.items && input.items.some(entry=>{const item=items.find(item=>item.id_barang===entry.itemId);return !item || entry.quantity>item.stok_total;})) fields.items='Barang atau jumlah tidak sesuai katalog. Periksa Keranjang.';
+    if (!fields.items && input.items.some(entry=>{const item=items.find(item=>item.id_barang===entry.itemId);return !item || entry.quantity>availableQuantity(item);})){fields.items='Stok terbaru tidak mencukupi. Sesuaikan jumlah di Keranjang sebelum mengirim.';setStep(3);}
     if(Object.keys(fields).length){focusOnSubmitError.current=true;setErrors(fields);return;}
     const attempt = draft.attempt ?? {key:crypto.randomUUID(),input};
+    const submissionSound = prepareSubmissionSound();
     onDraftChange({...draft,attempt});
     busy.current=true;setLoading(true);setError('');setErrors({});
     try {
       const loan = user ? await createLoan(attempt.input,attempt.key,user.id) : await createPublicLoan(attempt.input,borrower,attempt.key,uploadsEnabled?documents:undefined);
       if (!mounted.current) return;
-      toast.success('Pengajuan tersimpan dan menunggu pemeriksaan Admin.',{id:'loan-submitted'});
+      submissionSound?.play();
+      toast.success(tr(`Pengajuan ${loan.number} dikirim. Menunggu persetujuan Admin.`, `Request ${loan.number} sent. Waiting for Admin approval.`),{id:'loan-submitted',duration:5000});
       clearSavedWizard();
       onSuccess(loan,attempt.input);
     } catch (failure) {
@@ -181,13 +231,14 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onHis
         setErrors(failure.fields);onDraftChange({...draft,attempt:null});
       }
       setError(failure instanceof Error ? failure.message : 'Pengajuan belum dapat dikonfirmasi.');
-    } finally {busy.current=false;if(mounted.current)setLoading(false);}
+    } finally {submissionSound?.dispose();busy.current=false;if(mounted.current)setLoading(false);}
   };
   const preview=draft.attempt?.input??makeInput();
   const previewErrors=validateLoan(preview,draft.attempt?-Infinity:Date.now());
   const unsupportedDraft=signedIn&&!options.additionalFields&&!draft.attempt&&(Object.keys(FORM_LIMITS).some(key=>!!details[key as keyof typeof FORM_LIMITS])||details.acknowledgement.accepted);
   const validPublicDetails = !publicEnabled || signedIn || (borrower.name.trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(borrower.email.trim()) && details.activityDescription.trim());
-  const valid=cartValid&&validPublicDetails&&(!uploadsEnabled||(!!documents.identity&&!!documents.proposal&&!documentErrors.identity&&!documentErrors.proposal))&&!unsupportedDraft&&(!optionsLoading||!!draft.attempt)&&Object.keys(previewErrors).length===0&&chosen.every(entry=>{const item=items.find(item=>item.id_barang===entry.itemId);return !!item&&entry.quantity<=item.stok_total;});
+  const requestAcknowledged=preview.details?.acknowledgement?.version===ACKNOWLEDGEMENT_VERSION&&preview.details.acknowledgement.accepted===true;
+  const valid=cartValid&&validPublicDetails&&acknowledgementAvailable&&requestAcknowledged&&(!uploadsEnabled||(!!documents.identity&&!!documents.proposal&&!documentErrors.identity&&!documentErrors.proposal))&&!unsupportedDraft&&(!optionsLoading||!!draft.attempt)&&Object.keys(previewErrors).length===0&&chosen.every(entry=>{const item=items.find(item=>item.id_barang===entry.itemId);return !!item&&entry.quantity<=availableQuantity(item);});
   const detailErrors = canEditDetails ? validateFormDetails(normalizeFormDetails(details)) : {};
   const stepIssues: Record<string,string>[] = [
     {
@@ -202,7 +253,8 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onHis
     {
       ...(uploadsEnabled && !documents.proposal ? {proposal:'Unggah proposal kegiatan.'} : {}),
       ...(uploadsEnabled && !documents.identity ? {identity:'Unggah foto identitas peminjam.'} : {}),
-      ...(detailErrors.acknowledgement && canSubmit && (publicEnabled || options.additionalFields) ? {acknowledgement:detailErrors.acknowledgement} : {}),
+      ...(canSubmit && !acknowledgementPending && !acknowledgementAvailable ? {acknowledgement:acknowledgementUnavailableMessage} : {}),
+      ...(detailErrors.acknowledgement && canSubmit && acknowledgementAvailable ? {acknowledgement:detailErrors.acknowledgement} : {}),
       ...Object.fromEntries(Object.entries(documentErrors).filter(([,message])=>!!message)),
     } as Record<string,string>,
     {...(previewErrors.items || !cartValid ? {items:previewErrors.items || 'Perbaiki Keranjang terlebih dahulu.'} : {})},
@@ -310,14 +362,16 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onHis
         {canSubmit && <section role="group" hidden={step!==2} className="sl-form-section space-y-2 text-sm">
           {signedIn && <PolicyDocument />}
           <div className="sl-checkout-consent">
-            <input id="loan-acknowledgement" type="checkbox" checked={details.acknowledgement.accepted} disabled={locked||(!publicEnabled&&!options.additionalFields)} onChange={event=>acceptTerms(event.target.checked)} className="mt-1 h-5 w-5 shrink-0" />
-            {signedIn ? <label htmlFor="loan-acknowledgement">{ACKNOWLEDGEMENT_TEXT}</label> : <div>
-              <label htmlFor="loan-acknowledgement">Saya menyetujui <span className="sr-only">Syarat &amp; Ketentuan</span></label>{' '}
-              <button ref={termsTrigger} type="button" aria-haspopup="dialog" onClick={()=>setTermsOpen(true)} className="font-semibold underline underline-offset-2">Syarat &amp; Ketentuan</button>{' '}
-              <label htmlFor="loan-acknowledgement">serta mengizinkan SmartLend mengelola data saya untuk verifikasi dan administrasi peminjaman.</label>
-            </div>}
+            <input id="loan-acknowledgement" type="checkbox" aria-label={ITEM_LOAN_CONSENT_TEXT} aria-required="true" aria-invalid={!!(showStepErrors&&detailErrors.acknowledgement)||(!acknowledgementPending&&!acknowledgementAvailable)} aria-describedby="loan-acknowledgement-hint" checked={details.acknowledgement.accepted} disabled={locked||!acknowledgementAvailable} onChange={event=>acceptTerms(event.target.checked)} className="mt-1 h-5 w-5 shrink-0" />
+            <div className="sl-checkout-consent-copy">
+              <p><label htmlFor="loan-acknowledgement">Saya telah membaca dan menyetujui </label><button type="button" aria-haspopup="dialog" disabled={!acknowledgementAvailable} onClick={event=>{termsTrigger.current=event.currentTarget;setTermsOpen(true);}} className="sl-checkout-terms-link">Ketentuan Peminjaman Barang</button><span>.</span></p>
+              <button type="button" aria-haspopup="dialog" disabled={!acknowledgementAvailable} onClick={event=>{termsTrigger.current=event.currentTarget;setTermsOpen(true);}} className="sl-checkout-terms-link sl-checkout-terms-read">Baca ketentuan peminjaman barang <span aria-hidden="true">→</span></button>
+              <p id="loan-acknowledgement-hint" className={acknowledgementAvailable?'sl-checkout-consent-hint':'sl-checkout-consent-hint is-unavailable'}>
+                {acknowledgementAvailable ? (!details.acknowledgement.accepted ? 'Baca dan setujui ketentuan sebelum mengirim pengajuan.' : 'Persetujuan akan dicatat bersama pengajuan.') : acknowledgementPending ? 'Memeriksa dukungan penyimpanan persetujuan...' : acknowledgementUnavailableMessage}
+              </p>
+            </div>
           </div>
-          {fieldError('acknowledgement')}{fieldError('details')}
+          {fieldError('details')}
         </section>}
         {step===3 && <section role="group" aria-labelledby="loan-review-heading" className="sl-wizard-review"><h3 id="loan-review-heading" className="sl-checkout-section-title">Periksa sebelum mengirim</h3><dl>
           <div><dt>Barang</dt><dd>{chosen.length} jenis barang</dd><button type="button" onClick={()=>{onBrowse?.();}}>Edit Keranjang</button></div>
@@ -344,14 +398,28 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onHis
         </div>
       </form>
     </div>
-    <Dialog open={termsOpen} onOpenChange={setTermsOpen}><DialogContent onCloseAutoFocus={event=>{event.preventDefault();termsTrigger.current?.focus({preventScroll:true});}} className="bg-white rounded-2xl p-5 sm:p-6 overflow-y-auto" style={{width:'min(600px, calc(100vw - 32px))',maxWidth:'none',maxHeight:'calc(100dvh - 32px)'}}>
-      <DialogHeader><DialogTitle className="flex items-center gap-2"><ShieldCheck size={20} aria-hidden="true"/> Syarat &amp; Ketentuan</DialogTitle><DialogDescription>Ketentuan pengajuan barang melalui SmartLend.</DialogDescription></DialogHeader>
-      <div className="space-y-4 text-sm">
-        <div><h3 className="font-semibold">Data dan dokumen peminjam</h3><p>SmartLend memakai kontak, identitas, dan informasi kegiatan untuk memeriksa pengajuan dan mengelola peminjaman. Dokumen identitas dapat diakses oleh Admin yang menangani pengajuan.</p></div>
-        <div><h3 className="font-semibold">Persetujuan dan jadwal</h3><p>Admin memeriksa pengajuan dan stok pada jadwal yang dipilih. Pantau hasilnya lewat tautan status yang muncul setelah pengiriman.</p></div>
-        <div><h3 className="font-semibold">Pengambilan dan pengembalian</h3><p>Ambil barang setelah Petugas Gudang menandainya siap. Gunakan barang sesuai tujuan kegiatan dan kembalikan lengkap sesuai jadwal.</p></div>
+    <Dialog open={termsOpen} onOpenChange={setTermsOpen}><DialogContent showCloseButton={false} overlayClassName="sl-item-terms-overlay" onCloseAutoFocus={event=>{event.preventDefault();termsTrigger.current?.focus({preventScroll:true});}} className="sl-item-terms-dialog" style={{width:'min(960px, calc(100vw - 32px))',maxWidth:'none',height:'min(800px, calc(100dvh - 32px))',maxHeight:'calc(100dvh - 32px)'}}>
+      <DialogHeader className="sl-item-terms-header">
+        <div className="sl-item-terms-title-row"><div><DialogTitle className="flex items-center gap-2"><ShieldCheck size={20} aria-hidden="true"/> Ketentuan Peminjaman Barang</DialogTitle><DialogDescription>Harap membaca ketentuan berikut sebelum mengajukan peminjaman inventaris.</DialogDescription></div><button type="button" aria-label="Tutup ketentuan" onClick={()=>setTermsOpen(false)} className="sl-item-terms-close"><X size={20} aria-hidden="true"/></button></div>
+      </DialogHeader>
+      <div className="sl-item-terms-summary" aria-label="Ringkasan penting">
+        <p><span aria-hidden="true">01</span> Pengajuan harus disetujui Admin dan dikonfirmasi Petugas Gudang.</p>
+        <p><span aria-hidden="true">02</span> Barang diperiksa saat diserahkan dan dikembalikan.</p>
+        <p><span aria-hidden="true">03</span> Keterlambatan, kerusakan, atau kehilangan dapat dikenai tindak lanjut sesuai hasil pemeriksaan.</p>
       </div>
-      <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={()=>setTermsOpen(false)}>Tutup</Button><Button type="button" disabled={locked} className="bg-[#BE1E2D] text-white" onClick={()=>{acceptTerms(true);setTermsOpen(false);}}>Saya Setuju</Button></div>
+      <div className="sl-item-terms-layout" data-lenis-prevent>
+        <nav className="sl-item-terms-nav" aria-label="Navigasi pasal">
+          <p className="sl-item-terms-nav-label">Daftar pasal</p>
+          {itemLoanTerms.map((term,index)=><button key={term.title} type="button" aria-current={activeTermsIndex===index?'location':undefined} onClick={()=>{setActiveTermsIndex(index);termsSectionRefs.current[index]?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});}}><span>{String(index+1).padStart(2,'0')}</span><span>{term.title}</span></button>)}
+        </nav>
+        <div className="sl-item-terms-articles" data-lenis-prevent>
+          {itemLoanTerms.map((term,index)=><article id={`item-loan-article-${index+1}`} key={term.title} ref={element=>{termsSectionRefs.current[index]=element;}} className="sl-item-terms-article">
+            <h3><span>Pasal {index+1}</span>{term.title}</h3>
+            <ol>{term.points.map((point,pointIndex)=><li key={pointIndex}>{point}</li>)}</ol>
+          </article>)}
+        </div>
+      </div>
+      <div className="sl-item-terms-footer"><p>Persetujuan ketentuan tidak menggantikan pemeriksaan dan konfirmasi pengelola.</p><Button type="button" onClick={()=>setTermsOpen(false)} className="min-h-11 rounded-lg bg-[#BE1E2D] text-white">Kembali ke Formulir</Button></div>
     </DialogContent></Dialog>
     <Dialog open={scheduleOpen} onOpenChange={setScheduleOpen}><DialogContent onCloseAutoFocus={event=>{event.preventDefault();scheduleTrigger.current?.focus({preventScroll:true});}} className="bg-white rounded-2xl p-4 sm:p-6 overflow-y-auto" style={{width:'min(1040px, calc(100vw - 32px))',maxWidth:'none',maxHeight:'calc(100dvh - 32px)'}}><DialogHeader><DialogTitle>Jadwal alokasi barang</DialogTitle><DialogDescription>Pilih barang dan tanggal untuk melihat jumlah yang teralokasi per jam.</DialogDescription></DialogHeader>
       {scheduleOpen&&(schedule?<BookingSchedule {...schedule} />:<ScheduleContainer items={items} initialItemId={chosen[0]?.itemId} initialMonth={civilDate(draft.start)??undefined} />)}

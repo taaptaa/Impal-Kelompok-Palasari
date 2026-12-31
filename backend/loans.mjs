@@ -50,10 +50,12 @@ export class LoanService {
       }
       const currentErrors = validateLoan(canonical, Date.now(), !!demoRoom);
       if (Object.keys(currentErrors).length) throw loanError(400,'Periksa data pengajuan.',currentErrors);
-      if (demoRoom) {
+      if (demoRoom?.roomId) {
         const room = this.db.prepare('SELECT kapasitas,status_operasional FROM ruangan WHERE id_ruangan=?').get(demoRoom.roomId);
         if (!room || room.status_operasional !== 'aktif') throw loanError(409,'Ruangan belum menerima pengajuan.');
         if (demoRoom.participants > room.kapasitas) throw loanError(400,'Jumlah peserta melebihi kapasitas ruangan.');
+      } else if (demoRoom && (!demoRoom.venueId || !demoRoom.venueName || !Number.isSafeInteger(demoRoom.participants) || demoRoom.participants < 1)) {
+        throw loanError(400,'Target fasilitas pengajuan tidak valid.');
       }
       for (const item of canonical.items) {
         const stock = this.db.prepare('SELECT stok_total,jenis FROM barang WHERE id_barang=?').get(item.itemId);
@@ -61,6 +63,7 @@ export class LoanService {
         if (stock.jenis !== 'portabel') throw loanError(400,'Fasilitas tetap digunakan bersama ruangannya.',{items:'Pilih barang portabel untuk pengajuan barang.'});
         if (item.quantity > stock.stok_total) throw loanError(400,'Jumlah melebihi stok total.',{items:'Jumlah tidak boleh melebihi stok total. Ini bukan verifikasi ketersediaan.'});
       }
+      extension?.validateItems?.(canonical.items);
       // INT PRIMARY KEY existing bukan alias rowid. MAX+1 diserialisasi oleh BEGIN IMMEDIATE,
       // dilindungi PK dan UNIQUE, bukan COUNT+1 dan bukan nomor dari browser.
       const id = Number(this.db.prepare('SELECT COALESCE(MAX(id_peminjaman),0)+1 AS id FROM peminjaman').get().id);
@@ -69,8 +72,10 @@ export class LoanService {
         .run(id,`SL-${id}`,userId,canonical.startsAt,canonical.endsAt,canonical.reason,new Date().toISOString(),key,hash);
       const insert = this.db.prepare('INSERT INTO detail_barang(id_peminjaman,id_barang,jumlah) VALUES(?,?,?)');
       for (const item of canonical.items) insert.run(id,item.itemId,item.quantity);
-      if (demoRoom) this.db.prepare('INSERT INTO detail_ruangan(id_peminjaman,id_ruangan,jumlah_peserta) VALUES(?,?,?)')
+      if (demoRoom?.roomId) this.db.prepare('INSERT INTO detail_ruangan(id_peminjaman,id_ruangan,jumlah_peserta) VALUES(?,?,?)')
         .run(id,demoRoom.roomId,demoRoom.participants);
+      else if (demoRoom?.venueId) this.db.prepare('INSERT INTO target_pengajuan_ruang(id_peminjaman,venue_id,nama_fasilitas,jumlah_peserta) VALUES(?,?,?,?)')
+        .run(id,demoRoom.venueId,demoRoom.venueName,demoRoom.participants);
       if (demoRoom?.mode) this.db.prepare('INSERT INTO kategori_pengajuan_ruang(id_peminjaman,jenis) VALUES(?,?)').run(id,demoRoom.mode);
       if(canonical.details)writeLoanForm(this.db,id,canonical.details,new Date().toISOString());
       if (publicBorrower) this.db.prepare('INSERT INTO pengajuan_publik(id_peminjaman,nama,email) VALUES(?,?,?)').run(id,publicBorrower.name,publicBorrower.email);

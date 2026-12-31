@@ -1,6 +1,16 @@
 import { loanError } from './loans.mjs';
 import { readFileSync } from 'node:fs';
 import { roomRequestModes } from '../src/app/room-request-modes.mjs';
+import { tultRequestRooms } from '../src/app/data/tult-request-rooms.mjs';
+import { publicRoomRequestOptions, studentRoomRequestOptions } from '../src/app/data/public-room-request-options.mjs';
+
+export const demoVenueTargets = new Map([
+  ['btp', { name: 'Bandung Techno Park' }],
+  ['gsg', { name: 'Gedung Serba Guna (GSG)' }],
+  ['sport', { name: 'Telkom University Sport Center' }],
+  ['studentcenter', { name: 'Telkom University Student Center' }],
+  ['tennis', { name: 'Lapangan Tennis Telkom University' }],
+]);
 
 // The caller supplies the disposable, in-memory demo database only.
 export function setupDemoIntake(db) {
@@ -13,8 +23,14 @@ export function setupDemoIntake(db) {
       email TEXT NOT NULL
     ) STRICT;
     CREATE TABLE kategori_pengajuan_ruang (
-      id_peminjaman INTEGER PRIMARY KEY REFERENCES detail_ruangan(id_peminjaman),
+      id_peminjaman INTEGER PRIMARY KEY REFERENCES peminjaman(id_peminjaman),
       jenis TEXT NOT NULL CHECK (jenis IN ('public','student'))
+    ) STRICT;
+    CREATE TABLE target_pengajuan_ruang (
+      id_peminjaman INTEGER PRIMARY KEY REFERENCES peminjaman(id_peminjaman),
+      venue_id TEXT NOT NULL CHECK (venue_id IN ('btp','sport','studentcenter','tennis')),
+      nama_fasilitas TEXT NOT NULL,
+      jumlah_peserta INTEGER NOT NULL CHECK (jumlah_peserta > 0)
     ) STRICT;
   `);
   return 4;
@@ -47,12 +63,11 @@ export function submitDemoLoan(loans, ownerId, key, body, workflow) {
 export function setupDemoRoomRentals(db) {
   const insert = db.prepare('INSERT INTO ruangan(id_ruangan,kode_ruangan,nama_ruangan,kapasitas,lokasi,status_operasional) VALUES(?,?,?,?,?,?)');
   insert.run(9101, 'DEMO-SEWA-TUCH', 'TUCH · Ruang acara', 1000, 'Gedung Benggala', 'aktif');
-  insert.run(9102, 'TULT-07-07', 'Ruang Kelas TULT 07-07', 40, 'TULT · Lantai 7', 'aktif');
-  insert.run(9105, 'TULT-07-09', 'Ruang Kelas TULT 07-09', 40, 'TULT · Lantai 7', 'aktif');
-  insert.run(9106, 'TULT-07-10', 'Ruang Kelas TULT 07-10', 40, 'TULT · Lantai 7', 'aktif');
+  for (const room of tultRequestRooms) {
+    insert.run(room.roomId, room.code, room.name, room.capacity, room.code === 'TULT-AULA-16' ? 'TULT · Lantai 16' : 'TULT · Lantai 7', 'aktif');
+  }
   insert.run(9103, 'DEMO-PINJAM-DAMAR', 'Gedung Damar · Auditorium', 1000, 'Gedung K', 'aktif');
   insert.run(9104, 'DEMO-SEWA-GSG-AUD', 'GSG · Aula Besar Lt 1 (Auditorium)', 800, 'Gedung Pelampong · Gedung H', 'aktif');
-  insert.run(9107, 'DEMO-SEWA-TULT-AUD', 'TULT · Aula Lt 16 (Auditorium)', 400, 'TULT · Lantai 16', 'aktif');
   insert.run(9108, 'DEMO-PINJAM-GSG', 'Gedung Serba Guna (GSG)', 1000, 'Gedung Pelampong', 'aktif');
   insert.run(9109, 'DEMO-KAWALUSU-AULA', 'Gedung Kawalusu · Aula FKS Lantai 5', 400, 'Gedung Kawalusu', 'aktif');
   insert.run(9110, 'DEMO-SELARU-AULA', 'Gedung Selaru · Aula FIT Lantai 4', 800, 'Gedung Selaru', 'aktif');
@@ -65,30 +80,42 @@ export function setupDemoRoomRentals(db) {
   const references = JSON.parse(readFileSync(new URL('../src/app/data/terras-rooms.json', import.meta.url), 'utf8'));
   const addReference = db.prepare('INSERT INTO referensi_ruangan_terras VALUES (?,?,?,?)');
   for (const room of references) addReference.run(room.id, room.name, room.building, room.capacity);
-  return new Map([['tuch', 9101], ['tult', 9102], ['tult-07-09', 9105], ['tult-07-10', 9106], ['damar', 9103], ['gsg', 9104], ['kawalusu', 9109], ['selaru', 9110]]);
+  return new Map([
+    ['tuch', 9101], ['tult', 9102], ['tult-aula-16', 9107], ['tult-07-09', 9105], ['tult-07-10', 9106],
+    ['damar', 9103], ['gsg', 9104], ['gsg-student', 9108], ['kawalusu', 9109], ['selaru', 9110],
+  ]);
 }
 
 export function submitDemoRoomRental(loans, ownerId, demoRooms, key, body, workflow) {
   const { venue, roomCode, participants, borrower, startsAt, endsAt, reason, details, documents, mode } = body;
-  const allowedCodes = ['TULT-AULA-16', 'TULT-07-07', 'TULT-07-09', 'TULT-07-10'];
   const requestMode = venue === 'tuch' && mode === undefined ? 'public' : mode;
-  if (!roomRequestModes[venue].includes(requestMode)) {
+  if (!roomRequestModes[venue]?.includes(requestMode)) {
     throw loanError(400,'Jenis pengajuan tidak sesuai dengan gedung yang dipilih.');
   }
-  if (venue === 'tult' && requestMode === 'student' && !allowedCodes.includes(roomCode)) throw loanError(400,'Pilih salah satu kelas TULT.');
-  if (venue === 'tult' && requestMode === 'public' && roomCode !== undefined) throw loanError(400,'Sewa umum TULT hanya tersedia untuk auditorium.');
-  if (venue !== 'tult' && roomCode !== undefined) throw loanError(400,'Pilihan kelas hanya tersedia untuk TULT.');
-  const roomId = venue === 'tult' && (requestMode === 'public' || roomCode === 'TULT-AULA-16')
-    ? 9107
+  const tultRoom = venue === 'tult' ? tultRequestRooms.find(room => room.code === roomCode) : null;
+  const roomOptions = requestMode === 'student' ? studentRoomRequestOptions[venue] : publicRoomRequestOptions[venue];
+  const requestedRoom = roomOptions?.find(room => room.code === roomCode);
+  if (venue === 'tult' && requestMode === 'student' && !tultRoom?.modes.includes('student')) throw loanError(400,'Pilih ruang TULT yang dapat diajukan mahasiswa.');
+  if (venue === 'tult' && requestMode === 'public' && roomCode !== undefined && !tultRoom?.modes.includes('public')) throw loanError(400,'Sewa umum TULT hanya tersedia untuk auditorium.');
+  if (venue !== 'tult' && roomCode !== undefined && !requestedRoom) throw loanError(400,'Pilih ruang yang tersedia untuk jenis pengajuan ini di fasilitas tersebut.');
+  const roomId = venue === 'tult'
+    ? (tultRoom?.roomId ?? tultRequestRooms.find(room => room.code === 'TULT-AULA-16')?.roomId)
+    : requestedRoom
+      ? null
     : venue === 'gsg' && requestMode === 'student'
       ? 9108
-      : demoRooms.get(venue === 'tult' && roomCode !== 'TULT-07-07' ? roomCode.toLowerCase() : venue);
-  if (!roomId) throw loanError(400,'Pilih gedung yang menerima pengajuan melalui SmartLend.');
+      : demoRooms.get(venue);
+  const venueTarget = demoVenueTargets.get(venue);
+  if (!roomId && !venueTarget) throw loanError(400,'Pilih fasilitas yang menerima pengajuan melalui SmartLend.');
   const student = requestMode === 'student';
-  if (student && !workflow) throw loanError(503,'Unggahan dokumen peminjaman mahasiswa belum aktif.');
-  if (!student && documents !== undefined) throw loanError(400,'Unggah dokumen melalui jalur peminjaman mahasiswa.');
+  if (!workflow) throw loanError(503,'Penyimpanan dokumen pengajuan ruangan belum aktif.');
+  if (!documents?.proposal) throw loanError(400,'Proposal kegiatan wajib diunggah dalam format PDF.');
   if (!Number.isSafeInteger(participants) || participants < 1) {
     throw loanError(400,'Jumlah peserta minimal satu orang.');
+  }
+  const selectedRoom = tultRoom ?? requestedRoom;
+  if (selectedRoom && participants > selectedRoom.capacity) {
+    throw loanError(400,'Jumlah peserta melebihi kapasitas ruang yang dipilih.');
   }
   const fields = {};
   if ((student || details !== undefined) && (typeof details?.activityDescription !== 'string' || !details.activityDescription.trim())) {
@@ -99,7 +126,10 @@ export function submitDemoRoomRental(loans, ownerId, demoRooms, key, body, workf
   }
   const identity = publicIdentity(borrower, fields);
   const input = { items: [], startsAt, endsAt, reason, ...(details === undefined ? {} : { details }) };
-  const extension = student ? workflow.documents(documents, {trackItem:false}) : undefined;
-  const result = loans.create(ownerId,key,input,()=>{},identity,{roomId,participants,mode:requestMode},extension);
+  const extension = workflow.documents(documents, {trackItem:false});
+  const roomTarget = roomId
+    ? {roomId,participants,mode:requestMode}
+    : {roomId:null,venueId:venue,venueName:selectedRoom?.name ?? venueTarget.name,participants,mode:requestMode};
+  const result = loans.create(ownerId,key,input,()=>{},identity,roomTarget,extension);
   return { ...result, loan: { ...result.loan, borrower: { ...identity, role: 'public' } } };
 }

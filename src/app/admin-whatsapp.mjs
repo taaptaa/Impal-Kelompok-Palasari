@@ -13,6 +13,7 @@ function internationalPhone(phone) {
 }
 
 export const formatRoomTariff = tariff => 'Rp' + new Intl.NumberFormat('id-ID').format(tariff);
+export const SMARTLEND_OPERATIONAL_MAP_URL = 'https://www.google.com/maps/place/Masjid+Syamsul+%27Ulum,+Telkom+University/@-6.9762679,107.631758,213m/data=!3m1!1e3!4m6!3m5!1s0x2e68e9ae37697087:0x51667d11fb745888!8m2!3d-6.9758138!4d107.6322573!16s%2Fg%2F12hrb_g11?entry=ttu';
 
 export function whatsappDecisionLink({ phone, number, status, rejectionReason, room }) {
   if (status !== 'disetujui' && status !== 'ditolak') return null;
@@ -29,9 +30,13 @@ export function whatsappDecisionLink({ phone, number, status, rejectionReason, r
           ? room.paymentInstruction || (room.tariff == null
             ? 'Mohon menunggu konfirmasi tarif dan petunjuk pembayaran resmi dari pengelola sebelum melakukan pembayaran.'
             : 'Mohon lakukan pembayaran setelah pengelola menyampaikan petunjuk pembayaran resmi.')
-          : 'Silakan berkoordinasi dengan pengelola terkait penggunaan ruangan sesuai jadwal yang disetujui.',
+          : 'Silakan datang ke Kantor Operasional SmartLend sesuai jadwal yang disetujui untuk konfirmasi akses ruangan.',
+        `Lokasi Kantor Operasional SmartLend (Google Maps): ${SMARTLEND_OPERATIONAL_MAP_URL}`,
       ]
-    : ['Petugas Gudang akan menyiapkan barang yang tercantum dalam pengajuan. Mohon menunggu konfirmasi kesiapan barang sebelum datang untuk pengambilan.'];
+    : [
+        'Petugas Gudang akan menyiapkan barang yang tercantum dalam pengajuan. Mohon tunggu konfirmasi dari Petugas bahwa barang sudah siap sebelum datang untuk pengambilan.',
+        `Setelah menerima konfirmasi kesiapan, silakan datang ke Gudang Operasional SmartLend dan sebutkan nomor pengajuan ${number}. Lokasi (Google Maps): ${SMARTLEND_OPERATIONAL_MAP_URL}`,
+      ];
   const message = [
     'Yth. Bapak/Ibu Peminjam,',
     `Kami dari Tim SmartLend Telkom University menyampaikan bahwa pengajuan ${subject} dengan nomor ${number} telah ${status} setelah ditinjau oleh Admin SmartLend.`,

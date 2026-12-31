@@ -50,13 +50,33 @@ try {
   await until("!!document.querySelector('#catalog-search')", 'katalog publik siap');
   assert.equal(await evaluate(`fetch('${rentalsPath}').then(response => response.status)`), 401);
 
-  async function enterRoomRental(building, width, student, invalidTime = false) {
-    const action = (student ? 'Ajukan pinjam ' : 'Ajukan sewa ') + building;
+  async function enterRoomRental(building, width, student, invalidTime = false, actionName = building) {
+    const action = (student ? 'Ajukan pinjam ' : 'Ajukan sewa ') + actionName;
     const submit = student ? 'Kirim pengajuan peminjaman' : 'Kirim pengajuan sewa';
     await until(`[...document.querySelectorAll('button')].some(button => button.textContent.trim()===${JSON.stringify(action)})`, 'fitur pengajuan aktif');
     await click(action);
+    await until("!!document.querySelector('[role=dialog]')", 'dialog pengajuan');
+    const pickerCount = await evaluate("document.querySelectorAll('[role=dialog] input[name=\"room-selection\"]').length");
+    let requestedRoom = '', requestedRoomCode = '';
+    if (pickerCount > 1) {
+      assert.equal(await evaluate("document.querySelector('[role=dialog] input[name=\"room-selection\"]:checked')"), null, 'pilihan ruang TULT tidak dipilih otomatis');
+      await evaluate("document.querySelector('[role=dialog] input[name=\"room-selection\"][value=\"TULT-07-09\"]').click()");
+      requestedRoom = 'TULT-07-09 · Lantai 7';
+      requestedRoomCode = 'TULT-07-09';
+      await click('Lanjutkan pengajuan');
+    } else if (pickerCount === 1) {
+      requestedRoomCode = await evaluate("document.querySelector('[role=dialog] input[name=\"room-selection\"]').value");
+      if (building === 'TULT') {
+        assert.equal(requestedRoomCode, 'TULT-AULA-16', 'sewa umum TULT hanya menargetkan Aula Lantai 16');
+        requestedRoom = 'Aula TULT Lantai 16';
+      } else {
+        assert.equal(requestedRoomCode, 'GSG-AULA-BESAR-LT1', 'sewa umum GSG hanya menargetkan Aula Besar Lantai 1');
+        requestedRoom = 'Aula Besar Lt 1 (Auditorium)';
+      }
+    }
     await until("!!document.querySelector('[role=dialog] [name=check-in]')", 'form demo');
-    assert.equal(await evaluate("!!document.querySelector('[name=identity]')"), student);
+    assert.equal(await evaluate("!!document.querySelector('[name=identity]')"), true);
+    if (requestedRoomCode && building === 'TULT') assert.equal(await evaluate("document.querySelector('[role=dialog] [name=roomCode]')?.value"), requestedRoomCode);
     assert.equal(await evaluate("/demo/i.test(document.querySelector('[role=dialog]').innerText)"), false);
     await fill('[name=name]', 'Peminjam ' + width);
     await fill('[name=email]', address);
@@ -66,13 +86,11 @@ try {
     await evaluate("document.querySelector('[name=acknowledgement]').click()");
     await fill('[name=participants]', '24');
     await fill('[name=reason]', reason);
-    if (student) {
-      await fill('[name=borrowerIdentifier]', 'NIM-UJI');
-      const { root } = await send('DOM.getDocument');
-      for (const [field,path] of [['identity',identity],['proposal',proposal]]) {
-        const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: `input[name="${field}"]` });
-        await send('DOM.setFileInputFiles', { nodeId, files: [path] });
-      }
+    if (student) await fill('[name=borrowerIdentifier]', 'NIM-UJI');
+    const { root } = await send('DOM.getDocument');
+    for (const [field,path] of [['identity',identity],['proposal',proposal]]) {
+      const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: `input[name="${field}"]` });
+      await send('DOM.setFileInputFiles', { nodeId, files: [path] });
     }
     await fill('[name=check-in]', '2030-02-05T10:00');
     if (invalidTime) {
@@ -83,7 +101,7 @@ try {
     await fill('[name=check-out]', '2030-02-05T12:00');
     await click(submit);
     await until("document.querySelector('[role=dialog] [role=status]')?.textContent.includes('Menunggu Persetujuan')", 'bukti pengajuan demo');
-    created.push({ number: await evaluate("document.querySelector('[role=dialog] [role=status] strong').textContent"), building, width, student });
+    created.push({ number: await evaluate("document.querySelector('[role=dialog] [role=status] strong').textContent"), building, width, student, requestedRoom });
     await noOverflow();
     await click('Close');
     await until("!document.querySelector('[role=dialog]')", 'tutup demo');
@@ -105,11 +123,8 @@ try {
     await until("!!document.querySelector('[data-nav=rooms]')", 'menu Ruangan');
     await navigate('rooms');
     await until("document.querySelector('[data-venue-pin=tuch]')?.style.visibility === 'visible'", 'TUCH dimuat');
+    await evaluate("document.querySelector('[data-venue-option=tuch]').click()");
     await until("!!document.querySelector('[data-venue-detail=tuch]')", 'panel TUCH');
-    await click('Bandung Raya');
-    await until("document.querySelector('[data-campus-pin]')?.style.visibility==='visible' && document.querySelector('[data-venue-pin=tuch]')?.style.visibility==='hidden'", 'Bandung Raya menampilkan penanda kampus');
-    await click('Telkom University');
-    await until("document.querySelector('[data-venue-pin=tuch]')?.style.visibility==='visible'", 'kembali ke tampilan kampus');
     assert.equal(await evaluate("document.querySelectorAll('.sl-campus-map-switch button').length"), 0);
     assert.equal(await evaluate("document.querySelectorAll('.sl-campus-map-switch a.sl-campus-open-maps').length"), 1);
     assert.equal(await evaluate("[...document.querySelectorAll('#main-content button')].some(button => button.textContent.includes('Kembali ke Katalog'))"), false);
@@ -129,7 +144,7 @@ try {
       await click('Seluruh kampus');
       await until("document.querySelector('[data-venue-pin=tult]')?.style.visibility === 'visible' && !document.querySelector('[data-venue-detail]')", 'reset setelah klik model');
     }
-    await click('Pilih Telkom University Landmark Tower');
+    await evaluate("document.querySelector('[data-venue-option=tult]').click()");
     await until("!!document.querySelector('[data-venue-detail=tult]')", 'pin memilih TULT');
     await until("document.querySelector('[data-venue-pin=tult]')?.style.visibility === 'visible'", 'kamera mencapai TULT');
 
@@ -144,8 +159,13 @@ try {
       await evaluate("new Promise(resolve => setTimeout(resolve, 350))");
     }
 
+    await click('Pinjam Mahasiswa');
+    await until("document.querySelector('[data-venue-option=tult]')?.textContent.includes('TULT')", 'kategori mahasiswa untuk TULT');
     await enterRoomRental('TULT', width, true, true);
     await click('Sewa Umum');
+    await evaluate("document.querySelector('[data-venue-option=tult]').click()");
+    await until("!!document.querySelector('[data-venue-detail=tult]')", 'pilih kembali TULT untuk sewa umum');
+    await enterRoomRental('TULT', width, false, false, 'Auditorium TULT');
     await evaluate("document.querySelector('[data-venue-option=tuch]').click()");
     await until("!!document.querySelector('[data-venue-detail=tuch]')", 'pindah ke TUCH');
     if (width === 1366) {
@@ -154,10 +174,11 @@ try {
       await until("document.querySelector('[data-venue-detail=damar]')?.textContent.includes('Fasilitas tetap uji')", 'fasilitas tetap terkait Damar');
       await enterRoomRental('Damar', width, false);
       await evaluate("document.querySelector('[data-venue-option=gsg]').click()");
-      await enterRoomRental('GSG', width, false);
+      await enterRoomRental('GSG', width, false, false, 'Auditorium GSG');
     }
     await evaluate("document.querySelector('[data-venue-option=btp]').click()");
     await until("document.querySelector('[data-venue-detail=btp]')?.textContent.includes('Rp2.700.000')", 'tarif paket BTP');
+      await enterRoomRental('Bandung Techno Park', width, false, false, 'BTP');
     await click('Pinjam Mahasiswa');
     await until("!!document.querySelector('[data-venue-detail=damar]')", 'model dan pengajuan Gedung Damar');
     await evaluate("document.querySelector('[data-venue-option=gsg]').click()");
@@ -182,14 +203,14 @@ try {
   await signIn('admin');
   await until("!!document.querySelector('[data-workspace=admin]')", 'area Admin');
   assert.equal(await evaluate("!!document.querySelector('[data-nav=catalog], [data-nav=rooms], [data-nav=plan], .sl-site-footer')"), false);
-  for (const { number, building, width, student } of created) {
+  for (const { number, building, width, student, requestedRoom } of created) {
     await until(`[...document.querySelectorAll('[data-admin-detail]')].some(button => button.textContent.trim()==='Detail ${number}')`, 'pengajuan muncul untuk Admin');
     await click('Detail ' + number);
     await until("!!document.querySelector('[data-admin-receipt]')", 'detail Admin');
     const text = await evaluate("document.querySelector('[data-admin-receipt]').innerText");
-    for (const value of [number, building, '24 peserta', reason, address, phone, activity, 'Peminjam ' + width, 'Menunggu Persetujuan', student ? 'Pinjam Mahasiswa' : 'Sewa Umum']) assert.ok(text.includes(value), value);
+    for (const value of [number, building, ...(requestedRoom ? [requestedRoom] : []), '24 peserta', reason, address, phone, activity, 'Peminjam ' + width, 'Menunggu Persetujuan', student ? 'Pinjam Mahasiswa' : 'Sewa Umum']) assert.ok(text.includes(value), value);
     assert.equal(await evaluate("!!document.querySelector('[role=dialog] a[href^=\"https://wa.me/\"]')"), false);
-    assert.equal(await evaluate("document.querySelectorAll('[role=dialog] a[download]').length"), student ? 2 : 0);
+    assert.equal(await evaluate("document.querySelectorAll('[role=dialog] a[download]').length"), 2);
     await click('Tutup Detail Admin');
     await until("!document.querySelector('[role=dialog]')", 'tutup detail Admin');
   }

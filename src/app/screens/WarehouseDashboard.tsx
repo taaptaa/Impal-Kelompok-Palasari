@@ -4,6 +4,7 @@ import { LogOut, Search, Package, QrCode, CheckCircle, AlertCircle, Scan, User a
 import { toast } from 'sonner';
 import { WarehouseRoomRentals } from '../integrations/WarehouseRoomRentals';
 import { WarehouseItemLoans } from '../integrations/WarehouseItemLoans';
+import { StaffInventoryPanel } from '../integrations/StaffInventoryPanel';
 import type { WarehouseStage } from '../navigation';
 import telkomLogo from 'figma:asset/623803f2801f48df421c6a73b102830c97d7f2c1.png';
 import telkomBg from 'figma:asset/0e86c95630b818072ace687907edb996034e5029.png';
@@ -31,6 +32,7 @@ export function ReadOnlyWarehouseDashboard({stage='dashboard'}:{stage?:Warehouse
     <header className="sl-admin-heading">
       <div><h1>{warehouseTitles[stage]}</h1><p>{warehouseDescriptions[stage]}</p></div>
     </header>
+    {stage==='dashboard'&&<StaffInventoryPanel/>}
     <WarehouseItemLoans key={stage} stage={stage} />
     {stage==='dashboard'&&<WarehouseRoomRentals />}
   </div>;

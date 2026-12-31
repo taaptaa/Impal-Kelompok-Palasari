@@ -28,7 +28,7 @@ export function StaffWorkspace({ user, screen, onNavigate, onLogout, children }:
   return <div className="sl-staff-workspace" data-workspace={user.role}>
     <header className="sl-staff-rail">
       <div className="sl-staff-brand">
-        <div><span className="sl-staff-brand"><span className="sl-telkom-icon-crop"><img src={telkomLogo} alt="" /></span><strong>SmartLend</strong></span><small>Telkom University · {role}</small></div>
+        <span className="sl-staff-brand"><span className="sl-telkom-icon-crop"><img src={telkomLogo} alt="" /></span><strong>SmartLend</strong></span>
       </div>
       <nav className="sl-admin-tabs sl-staff-tabs" aria-label={'Navigasi ' + role}>
         {links.map(({ screen: target, label, icon: Icon }) => (

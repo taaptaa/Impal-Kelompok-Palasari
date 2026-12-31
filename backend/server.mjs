@@ -7,12 +7,12 @@ import { AuthService } from './auth.mjs';
 import { LoanService, loanError } from './loans.mjs';
 import { LoanReadService, decisionReadiness } from './loan-reads.mjs';
 import { loanFormOptions } from './loan-form.mjs';
-import { submitDemoLoan, submitDemoRoomRental } from './public-loans.mjs';
+import { demoVenueTargets, submitDemoLoan, submitDemoRoomRental } from './public-loans.mjs';
 import { maxItemLoanBody } from './item-loan-workflow.mjs';
 import { RoomLoanWorkflow } from './room-loan-workflow.mjs';
 export function makeServer(db,origin='http://127.0.0.1:3000',{demoIntakeOwner,demoRooms,itemWorkflow,demoStaffAccounts}={}) {
- const auth=new AuthService(db),loans=new LoanService(db),reads=new LoanReadService(db,!!demoIntakeOwner,itemWorkflow),dist=resolve(root,'dist');
- const roomWorkflow=demoIntakeOwner&&demoRooms?.size?new RoomLoanWorkflow(db,demoRooms.values()):null;
+ const auth=new AuthService(db),loans=new LoanService(db),reads=new LoanReadService(db,!!demoIntakeOwner,itemWorkflow,demoIntakeOwner?demoVenueTargets:null),dist=resolve(root,'dist');
+ const roomWorkflow=demoIntakeOwner&&demoRooms?.size?new RoomLoanWorkflow(db,demoRooms.values(),demoVenueTargets):null;
  let incomingUploads=0;
  return createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');
@@ -28,20 +28,34 @@ export function makeServer(db,origin='http://127.0.0.1:3000',{demoIntakeOwner,de
     if(req.method==='GET'&&path==='/api/catalog') {
      const barang=db.prepare("SELECT id_barang, kode_barang, nama_barang, jenis, satuan, stok_total FROM barang WHERE jenis='portabel' ORDER BY id_barang").all();
      const ruangan=db.prepare('SELECT id_ruangan, kode_ruangan, nama_ruangan, kapasitas, lokasi, status_operasional FROM ruangan ORDER BY id_ruangan').all();
+     const liveInventory=itemWorkflow?new Map(itemWorkflow.operations.inventorySummary().items.map(item=>[item.itemId,item])):null;
      const facilities=db.prepare(`SELECT f.id_ruangan,b.id_barang,b.nama_barang,b.satuan,f.jumlah
       FROM fasilitas_ruangan f JOIN barang b USING (id_barang) WHERE b.jenis='tetap' ORDER BY b.nama_barang,b.id_barang`).all();
      const byRoom=new Map(ruangan.map(room=>[room.id_ruangan,room]));
      for (const {id_ruangan,...facility} of facilities) (byRoom.get(id_ruangan).fasilitas ??= []).push(facility);
-     return send(200,{barang,ruangan});
+     return send(200,{barang:liveInventory?barang.map(item=>{
+      const inventory=liveInventory.get(item.id_barang);
+      return inventory?{...item,inventory:{available:inventory.available,borrowed:inventory.borrowed,damaged:inventory.damaged,missing:inventory.missing,serviceable:inventory.serviceable,verification:'unverified'}}:item;
+     }):barang,ruangan});
     }
      if(req.method==='GET'&&path==='/api/me') {const data=auth.current(token);return send(data?200:401,data || {error:'Silakan login.'});}
       if(req.method==='GET'&&path==='/api/admin') {const data=auth.current(token);return send(!data?401:data.user.role==='admin'?200:403,!data?{error:'Silakan login.'}:data.user.role==='admin'?{message:'Akses admin terverifikasi.'}:{error:'Akses ditolak.'});}
+     if(path==='/api/staff/inventory') {
+      if(req.method!=='GET')return send(405,{error:'Metode tidak diizinkan.'});
+      const session=auth.current(token);
+      if(!session)return send(401,{error:'Silakan masuk sebagai pengelola.'});
+      if(!['admin','warehouse'].includes(session.user.role))return send(403,{error:'Akses ditolak.'});
+      if(!itemWorkflow)return send(404,{error:'Ringkasan inventaris belum tersedia.'});
+      return send(200,itemWorkflow.operations.inventorySummary());
+     }
      if(path==='/api/schedule') {
       if(req.method!=='GET')return send(405,{error:'Metode tidak diizinkan.'});
       return send(200,reads.schedule(requestUrl.searchParams));
      }
      const adminLoanPath=path==='/api/admin/loans'||path.startsWith('/api/admin/loans/');
      const decision=path.match(/^\/api\/admin\/loans\/([1-9]\d*)\/(approve|reject)$/);
+     const roomConfirmationAdmin=path.match(/^\/api\/admin\/loans\/([1-9]\d*)\/room-confirmation\/(reissue|review)$/);
+     const roomConfirmationPublic=path==='/api/public/room-rental-confirmations/verify'||path==='/api/public/room-rental-confirmations/submit';
      const adminDocument=path.match(/^\/api\/admin\/loans\/([1-9]\d*)\/documents\/(identity|proposal)$/);
      const warehouseAction=path.match(/^\/api\/warehouse\/item-loans\/([1-9]\d*)\/(ready|pickup|return|loss)$/);
      const warehouseQueue=path==='/api/warehouse/item-loans';
@@ -83,21 +97,23 @@ export function makeServer(db,origin='http://127.0.0.1:3000',{demoIntakeOwner,de
        return send(200,{...result,decisions:adminReadiness(),...(roomWorkflow&&result.loan.room?{roomWorkflow:roomWorkflow.adminDetails(id)}:{}),...(itemWorkflow?{itemWorkflow:itemWorkflow.adminDetails(id),
          ...(result.loan.room?{roomDocuments:itemWorkflow.listFiles(id)}:{})}:{})});
       }
-      if(!decision)return send(404,{error:'Endpoint tidak ditemukan.'});
+      if(!decision&&!roomConfirmationAdmin)return send(404,{error:'Endpoint tidak ditemukan.'});
       if(req.method!=='POST')return send(405,{error:'Metode tidak diizinkan.'});
       if(req.headers['x-csrf-token']!==adminSession.csrf)return send(403,{error:'CSRF tidak valid.'});
      }
      const publicRoomRental=path==='/api/public-room-rentals';
+     if (roomConfirmationPublic && !roomWorkflow) return send(404,{error:'Konfirmasi sewa ruangan belum tersedia.'});
+     if (roomConfirmationPublic && req.method!=='POST') return send(405,{error:'Metode tidak diizinkan.'});
      const roomRentalEnabled=!!demoIntakeOwner && !!demoRooms?.size;
      if (publicRoomRental && !roomRentalEnabled) return send(404,{error:'Layanan pengajuan ruangan belum tersedia.'});
-     if (publicRoomRental && req.method==='GET') return send(200,{enabled:true,studentDocuments:!!itemWorkflow,sharedVenues:true});
+     if (publicRoomRental && req.method==='GET') return send(200,{enabled:true,studentDocuments:!!itemWorkflow,sharedVenues:!!itemWorkflow});
      if (path==='/api/warehouse/room-rentals') {
        const session=auth.current(token);
        if (!session) return send(401,{error:'Silakan login.'});
        if (session.user.role!=='warehouse') return send(403,{error:'Akses ditolak.'});
        if (req.method!=='GET') return send(405,{error:'Metode tidak diizinkan.'});
        if (!roomRentalEnabled) return send(404,{error:'Simulasi sewa ruangan belum aktif.'});
-       return send(200,reads.demoRoomRentals(requestUrl.searchParams,[...demoRooms.values()]));
+       return send(200,reads.demoRoomRentals(requestUrl.searchParams,[...demoRooms.values()],[...demoVenueTargets.keys()]));
      }
      const publicIntake=path==='/api/public-loans';
      if (path==='/api/public-loans/status'&&req.method==='GET'&&itemWorkflow) {
@@ -152,15 +168,30 @@ export function makeServer(db,origin='http://127.0.0.1:3000',{demoIntakeOwner,de
       if(current.user.role!==role)return send(403,{error:'Akses ditolak.'});
       if(req.headers['x-csrf-token']!==current.csrf)return send(403,{error:'CSRF tidak valid.'});
       if(adminLoanPath) {
-       const id=Number(decision[1]);
-       const workflow=itemWorkflow?.adminDetails(id)?itemWorkflow:roomWorkflow?.request(id)?roomWorkflow:null;
-       if(workflow) {
+       const id=Number(decision?.[1] ?? roomConfirmationAdmin?.[1]);
+       const workflow=decision?(itemWorkflow?.adminDetails(id)?itemWorkflow:roomWorkflow?.request(id)?roomWorkflow:null):null;
+       if(decision&&workflow) {
         return send(200,workflow.change(id,decision[2],Number(current.user.id),input,()=>assertStaff('admin',true)));
        }
-       const blocked=decisionReadiness()[decision[2]==='approve'?'approval':'rejection'];
+       if(roomConfirmationAdmin&&roomWorkflow) {
+        if(roomConfirmationAdmin[2]==='reissue') {
+         const issued=roomWorkflow.confirmations.reissue(Number(roomConfirmationAdmin[1]),Number(current.user.id),input.reason,()=>assertStaff('admin',true));
+         return send(200,issued);
+        }
+        const result=roomWorkflow.confirmations.review(Number(roomConfirmationAdmin[1]),Number(current.user.id),input.action,input.note,()=>assertStaff('admin',true));
+        return send(200,result);
+       }
+       if(roomConfirmationAdmin)return send(404,{error:'Pengajuan sewa ruangan tidak ditemukan.'});
+       const blocked=decisionReadiness()[decision?.[2]==='approve'?'approval':'rejection'];
        return send(503,{error:'Keputusan belum diaktifkan; prasyarat perlu disepakati dan diverifikasi.',...blocked});
       }
       loanSession=current;
+     }
+     if(roomConfirmationPublic) {
+      const result=path.endsWith('/verify')
+       ? roomWorkflow.confirmations.verify(input,req.socket.remoteAddress)
+       : roomWorkflow.confirmations.submit(input,req.socket.remoteAddress);
+      return send(200,result);
      }
     const cookie=`Path=/; HttpOnly; SameSite=Strict${origin.startsWith('https:')?'; Secure':''}`;
     if(path==='/api/login'){ const result=auth.login(input.email,input.password,input.role,token);res.setHeader('Set-Cookie',`sid=${result.token}; Max-Age=3600; ${cookie}`);return send(200,{user:result.user,csrf:result.csrf}); }

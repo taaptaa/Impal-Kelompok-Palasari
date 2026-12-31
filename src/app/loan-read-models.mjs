@@ -20,7 +20,13 @@ export function checkedAdminLoan(value) {
   for(const item of value.items)if(!object(item)||!positive(item.itemId)||!positive(item.quantity)||!['code','name','unit'].every(key=>string(item[key])))return bad();
   if(!count(value.totalTypes)||value.totalTypes!==value.items.length||!count(value.totalUnits)||value.totalUnits!==value.items.reduce((sum,item)=>sum+item.quantity,0))return bad();
   if(value.admin!==null&&(!object(value.admin)||!positive(value.admin.id)||!string(value.admin.name)))return bad();
-  if(value.room!==null&&(!object(value.room)||!positive(value.room.roomId)||!string(value.room.code)||!string(value.room.name)||!positive(value.room.participants)))return bad();
+  if(value.room!==null) {
+    const room=value.room;
+    const venueIds=['btp','sport','studentcenter','tennis'];
+    const roomIdValid=object(room)&&positive(room.roomId)&&room.venueId===undefined;
+    const venueTargetValid=object(room)&&room.roomId===null&&venueIds.includes(room.venueId)&&room.code===room.venueId;
+    if(!object(room)||(!roomIdValid&&!venueTargetValid)||!string(room.code)||!string(room.name)||!positive(room.participants))return bad();
+  }
   if(value.details!==undefined&&!validSavedFormDetails(value.details))return bad();
   return value;
 }

@@ -1,16 +1,32 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createDemoRoomRental, loanDocumentType, type DemoRoomRentalInput, type LoanDocuments, type SavedLoan } from '../api';
 import type { RoomRequestMode, VenueId } from '../data/campus-venues';
 import { jakartaToUtc, REASON_MAX } from '../loan-validation.mjs';
 import { ACKNOWLEDGEMENT_VERSION, FORM_LIMITS, ROOM_ACKNOWLEDGEMENT_TEXT } from '../loan-form-validation.mjs';
 import { campusTime } from './LoanSummary';
 import { LoanPeriodPicker } from './loans/LoanPeriodPicker';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
+import { useLanguage } from '../i18n/LanguageProvider';
 
-export function RoomRentalDemo({ venue, label, mode, available, actionLabel }: {
-  venue: VenueId; label: string; mode: RoomRequestMode; available: boolean | null; actionLabel?: string;
+interface RoomRequestOption {
+  code: string;
+  name: string;
+  capacity: number;
+}
+
+interface FacilityPhoto {
+  src: string;
+  alt: string;
+}
+
+export function RoomRentalDemo({ venue, label, venueName, mode, available, actionLabel, roomOptions = [], facilityPhoto }: {
+  venue: VenueId; label: string; venueName?: string; mode: RoomRequestMode; available: boolean | null; actionLabel?: string;
+  roomOptions?: readonly RoomRequestOption[]; facilityPhoto?: FacilityPhoto;
 }) {
+  const { tr } = useLanguage();
   const [open, setOpen] = useState(false);
+  const [roomPickerStep, setRoomPickerStep] = useState<'choose' | 'form'>('form');
+  const [selectedRoomCode, setSelectedRoomCode] = useState('');
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState(false);
   const [receipt, setReceipt] = useState<SavedLoan | null>(null);
@@ -18,17 +34,30 @@ export function RoomRentalDemo({ venue, label, mode, available, actionLabel }: {
   const [end, setEnd] = useState('');
   const inFlight = useRef(false);
   const attempt = useRef<{ payload: string; key: string; files?: LoanDocuments } | null>(null);
+  const formFirstFieldRef = useRef<HTMLInputElement | null>(null);
   const student = mode === 'student';
+  const chooseRoomFirst = roomOptions.length > 1;
+  const selectedRoom = roomOptions.find(room => room.code === selectedRoomCode) ?? (roomOptions.length === 1 ? roomOptions[0] : undefined);
+  const facilityTarget = venueName ?? label;
+  const roomTarget = selectedRoom?.name ?? facilityTarget;
+
+  useEffect(() => {
+    if (open && chooseRoomFirst && roomPickerStep === 'form') formFirstFieldRef.current?.focus({ preventScroll: true });
+  }, [open, chooseRoomFirst, roomPickerStep]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (inFlight.current || !available) return;
+    if (chooseRoomFirst && !selectedRoom) {
+      setMessage(tr('Pilih ruang sebelum melanjutkan pengajuan.', 'Choose a room before continuing the request.'));
+      return;
+    }
     const form = event.currentTarget;
     const values = new FormData(form);
     const value = (field: string) => String(values.get(field) ?? '').trim();
     const input: DemoRoomRentalInput = {
       venue,
-      ...(venue === 'tult' ? { roomCode: value('roomCode') } : {}),
+      ...(selectedRoom ? { roomCode: selectedRoom.code } : {}),
       mode,
       participants: Number(value('participants')),
       borrower: { name: value('name'), email: value('email') },
@@ -95,8 +124,36 @@ export function RoomRentalDemo({ venue, label, mode, available, actionLabel }: {
       setEnd('');
     }
   }}>
-    <DialogTrigger className="sl-campus-demo-button">{actionLabel ?? (student ? 'Ajukan pinjam' : 'Ajukan sewa')}</DialogTrigger>
-    <DialogContent className="sl-campus-demo-dialog">
+    <DialogTrigger className="sl-campus-demo-button" onClick={() => setRoomPickerStep(chooseRoomFirst ? 'choose' : 'form')}>
+      {actionLabel ?? (student ? tr('Ajukan pinjam', 'Request a booking') : tr('Ajukan sewa', 'Request a rental'))}
+    </DialogTrigger>
+    <DialogContent className={`sl-campus-demo-dialog${roomPickerStep === 'choose' && chooseRoomFirst ? ' sl-campus-room-picker' : ''}`}>
+      {roomPickerStep === 'choose' && chooseRoomFirst ? <>
+        <DialogHeader className="pr-8">
+          <span className="sl-room-picker-kicker">{student ? tr('PINJAM MAHASISWA', 'STUDENT BOOKING') : tr('SEWA UMUM', 'PUBLIC RENTAL')}</span>
+          <DialogTitle>{tr(`Pilih ruang ${venueName ?? label}`, `Choose a room at ${venueName ?? label}`)}</DialogTitle>
+          <DialogDescription>{tr('Pilih satu ruang yang ingin diajukan. Formulir akan menampilkan pilihan ini sebelum dikirim.', 'Choose one room to request. The form will show your choice before you submit.')}</DialogDescription>
+        </DialogHeader>
+        {facilityPhoto && <figure className="sl-room-picker-photo"><img src={facilityPhoto.src} alt={facilityPhoto.alt} /></figure>}
+        <fieldset className="sl-room-picker-options" aria-describedby="sl-room-picker-note">
+          <legend className="sr-only">{tr('Pilih satu ruang untuk pengajuan', 'Choose one room for your request')}</legend>
+          {roomOptions.map(room => <label key={room.code} className="sl-room-picker-option" data-selected={selectedRoomCode === room.code}>
+            <input type="radio" name="room-selection" value={room.code} checked={selectedRoomCode === room.code}
+              onChange={() => setSelectedRoomCode(room.code)} />
+            <span className="sl-room-picker-copy"><strong>{room.name}</strong><small>{tr('Kapasitas', 'Capacity')} {room.capacity.toLocaleString('id-ID')} {tr('orang', 'people')}</small></span>
+          </label>)}
+        </fieldset>
+        <p id="sl-room-picker-note" className="sl-room-picker-note">{student
+          ? tr('Jadwal dan ketersediaan ruang akan dikonfirmasi pengelola.', 'The manager will confirm room availability and scheduling.')
+          : tr('Jadwal, ketersediaan ruang, dan tarif sewa akan dikonfirmasi pengelola.', 'The manager will confirm room availability, scheduling, and rental rate.')}</p>
+        <div className="sl-room-picker-actions">
+          <DialogClose asChild><button type="button" className="sl-room-picker-cancel">{tr('Batal', 'Cancel')}</button></DialogClose>
+          <button type="button" className="sl-campus-demo-button" disabled={!selectedRoom}
+            onClick={() => { if (selectedRoom) { setMessage(''); setRoomPickerStep('form'); } }}>
+            {tr('Lanjutkan pengajuan', 'Continue request')}
+          </button>
+        </div>
+      </> : <>
       <DialogHeader className="pr-8">
         <DialogTitle>{student ? 'Peminjaman Mahasiswa' : 'Sewa Umum'} · {label}</DialogTitle>
         <DialogDescription>{student
@@ -105,16 +162,21 @@ export function RoomRentalDemo({ venue, label, mode, available, actionLabel }: {
       </DialogHeader>
       {receipt ? <div role="status" className="sl-campus-demo-success">
         <p><strong>{receipt.number}</strong> · Menunggu Persetujuan</p>
-        <p>{label} · {campusTime(receipt.startsAt)} → {campusTime(receipt.endsAt)}</p>
+        <p>{roomTarget} · {campusTime(receipt.startsAt)} → {campusTime(receipt.endsAt)}</p>
         <p>Simpan nomor pengajuan. Pengelola menggunakan nomor WhatsApp yang Anda isi untuk menyampaikan keputusan.</p>
         {!student && <p>Tarif dan petunjuk pembayaran dikonfirmasi oleh pengelola setelah pengajuan disetujui.</p>}
       </div> : <form className="sl-campus-demo-form" onSubmit={submit} onChange={() => setMessage('')}>
         <fieldset disabled={pending} className="sl-campus-demo-fields">
-          {student && venue === 'tult' && <section className="sl-campus-demo-section" aria-labelledby="tult-rooms"><h3 id="tult-rooms" className="font-bold">Pilih ruang TULT</h3><label>Ruang yang diajukan<select name="roomCode" required defaultValue=""><option value="" disabled>Pilih aula atau kelas</option><option value="TULT-AULA-16">Aula TULT · Lantai 16</option><option value="TULT-07-07">TULT-07-07 · Lantai 7</option><option value="TULT-07-09">TULT-07-09 · Lantai 7</option><option value="TULT-07-10">TULT-07-10 · Lantai 7</option></select></label><p className="text-xs text-slate-600">Jadwal kuliah dan izin penggunaan dikonfirmasi pengelola.</p></section>}
+          <section className="sl-campus-room-summary" aria-label="Ringkasan ruang yang diajukan">
+            <div><span>{tr('Fasilitas', 'Facility')}</span><strong>{facilityTarget}</strong></div>
+            <div><span>{tr('Ruang yang diajukan', 'Requested room')}</span><strong>{roomTarget}</strong></div>
+            {selectedRoom && <div><span>{tr('Kapasitas', 'Capacity')}</span><strong>{selectedRoom.capacity.toLocaleString('id-ID')} {tr('orang', 'people')}</strong></div>}
+          </section>
+          {selectedRoom && <input type="hidden" name="roomCode" value={selectedRoom.code} />}
           <section className="sl-campus-demo-section" aria-labelledby="room-borrower">
             <h3 id="room-borrower" className="font-bold">Informasi peminjam</h3>
             <div className="sl-campus-demo-grid">
-              <label>Nama penanggung jawab<input name="name" maxLength={100} autoComplete="name" required /></label>
+              <label>Nama penanggung jawab<input ref={formFirstFieldRef} name="name" maxLength={100} autoComplete="name" required /></label>
               <label>Email<input type="email" name="email" maxLength={100} autoComplete="email" required /></label>
               <label>Nomor telepon / WhatsApp<input type="tel" name="phone" pattern="[+]?[0-9]{8,15}" maxLength={16} autoComplete="tel" placeholder="08… atau +62…" required /></label>
               {student && <label>NIM mahasiswa<input name="borrowerIdentifier" maxLength={FORM_LIMITS.borrowerIdentifier} required /></label>}
@@ -163,6 +225,7 @@ export function RoomRentalDemo({ venue, label, mode, available, actionLabel }: {
         </fieldset>
         {message && <p role="alert">{message}</p>}
       </form>}
+      </>}
     </DialogContent>
   </Dialog>;
 }

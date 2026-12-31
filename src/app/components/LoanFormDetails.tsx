@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { SavedFormDetails } from '../api';
-import { ACKNOWLEDGEMENT_TEXT, ROOM_ACKNOWLEDGEMENT_TEXT } from '../loan-form-validation.mjs';
+import { ITEM_LOAN_CONSENT_TEXT, ROOM_ACKNOWLEDGEMENT_TEXT } from '../loan-form-validation.mjs';
 import { campusTime } from './LoanSummary';
 
 export function LoanFormDetails({details,phoneAction,room}: {details?:SavedFormDetails;phoneAction?:ReactNode;room?:boolean}) {
@@ -16,6 +16,6 @@ export function LoanFormDetails({details,phoneAction,room}: {details?:SavedFormD
       {label==='Nomor telepon'&&phoneAction&&<dd className="mt-2">{phoneAction}</dd>}
     </div>)}</dl>
     <p className="text-xs text-slate-600">Kontak, ID dan unit adalah data isian peminjam, bukan identitas institusional yang telah diverifikasi.</p>
-    <p>{room ? ROOM_ACKNOWLEDGEMENT_TEXT : ACKNOWLEDGEMENT_TEXT}</p><p>Konfirmasi informatif: {details.acknowledgement.version} · {campusTime(details.acknowledgedAt)}. Bukan persetujuan legal atau keputusan Admin.</p>
+    <p>{room ? ROOM_ACKNOWLEDGEMENT_TEXT : ITEM_LOAN_CONSENT_TEXT}</p><p>Konfirmasi informatif: {details.acknowledgement.version} · {campusTime(details.acknowledgedAt)}. Bukan persetujuan legal atau keputusan Admin.</p>
   </section>;
 }

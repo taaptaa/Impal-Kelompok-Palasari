@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getAdminLoans, getAdminLoanStats, getAdminLoan, getAdminReadiness, type DecisionReadiness, type SavedLoan } from '../api';
 import { ItemLoanDecision } from './ItemLoanDecision';
 import { RoomLoanDecision } from './RoomLoanDecision';
@@ -9,11 +9,13 @@ import { campusTime, loanStatusLabels } from '../components/LoanSummary';
 import { toast } from 'sonner';
 import { LoanFormDetails } from '../components/LoanFormDetails';
 import { whatsappDecisionLink } from '../admin-whatsapp.mjs';
+import { StaffInventoryPanel } from './StaffInventoryPanel';
 
 const blockers:Record<string,string>={capacity_baseline_unverified:'Baseline stok layak pinjam belum diverifikasi.',facility_allocation_policy_unresolved:'Kebijakan alokasi fasilitas ruangan belum disepakati.',return_reconciliation_unverified:'Kondisi dan pengembalian belum direkonsiliasi.',allocation_completeness_unverified:'Kelengkapan alokasi belum terbukti.',legacy_time_zone_unverified:'Zona waktu transaksi legacy belum diverifikasi.',atomic_allocation_contract_missing:'Kontrak alokasi atomik belum diterapkan.',decision_audit_contract_missing:'Kontrak audit keputusan belum diterapkan.'};
 export function AdminDashboardContainer() {
   const [status,setStatus]=useState('all'),[offset,setOffset]=useState(0),[limit,setLimit]=useState(10),[retry,setRetry]=useState(0);
-  const key=`${status}:${offset}:${limit}:${retry}`;
+  const key=`${status}:${offset}:${limit}`;
+  const previousQuery=useRef('');
   const [state,setState]=useState<{key:string;view:RemoteView<AdminOverview>}>({key:'',view:{state:'loading'}});
   const [gates,setGates]=useState<DecisionReadiness|null>(null);
   const [selected,setSelected]=useState<number|null>(null),[detailRetry,setDetailRetry]=useState(0);
@@ -21,16 +23,22 @@ export function AdminDashboardContainer() {
   const [detail,setDetail]=useState<{key:string;view:RemoteView<Awaited<ReturnType<typeof getAdminLoan>>>}>({key:'',view:{state:'loading'}});
   const [saving,setSaving]=useState(false);
   useEffect(()=>{
+    const refresh=()=>{if(document.visibilityState==='visible')setRetry(value=>value+1);};
+    const timer=window.setInterval(refresh,10_000);
+    document.addEventListener('visibilitychange',refresh);
+    return()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',refresh);};
+  },[]);
+  useEffect(()=>{
     const controller=new AbortController();let active=true;
     const filter=status==='all'?{}:{status:status as SavedLoan['status']};
-    setState({key,view:{state:'loading'}});setGates(null);
+    if(previousQuery.current!==key){previousQuery.current=key;setState({key,view:{state:'loading'}});setGates(null);}
     Promise.all([getAdminLoans(filter,limit,offset,controller.signal),getAdminLoanStats(filter,controller.signal),getAdminReadiness(controller.signal)]).then(([list,stats,decisions])=>{
       if(!active)return;
       setGates(decisions);
       setState({key,view:{state:'ready',data:{statistics:{total:stats.total,waiting:stats.byStatus.menunggu,approved:stats.byStatus.disetujui,active:stats.byStatus.dipinjam,completed:stats.byStatus.selesai,rejected:stats.byStatus.ditolak,cancelled:stats.byStatus.dibatalkan},requests:list.loans.map(loan=>({id:loan.id,number:loan.number,borrowerName:loan.borrower.name,startsAt:loan.startsAt,endsAt:loan.endsAt,status:loan.status,reason:loan.reason,itemSummary:[...loan.items.map(item=>`${item.code} · ${item.name}: ${item.quantity} ${item.unit}`),...(loan.room?[`${loan.room.code} · ${loan.room.name}: ${loan.room.participants} peserta`]:[])].join('; ')||'Tidak ada detail barang atau ruangan',createdAt:loan.createdAt,totalTypes:loan.totalTypes,totalUnits:loan.totalUnits})),pagination:list.pagination,asOf:stats.asOf}}});
     }).catch(failure=>{if(active)setState({key,view:{state:'error',message:failure instanceof Error?failure.message:'Data Admin gagal dimuat.'}});});
     return()=>{active=false;controller.abort();};
-  },[key]);
+  },[key,retry]);
   useEffect(()=>{
     if(selected===null)return;
     const controller=new AbortController();let active=true;
@@ -61,16 +69,18 @@ export function AdminDashboardContainer() {
     ? <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <a href={whatsappLink} target="_blank" rel="noopener noreferrer"
         className="inline-flex min-h-11 items-center rounded-lg border border-emerald-800 px-3 font-semibold text-emerald-900 hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2">
-        Buka WhatsApp
+        Siapkan Pesan WhatsApp
       </a>
-      <span className="text-xs text-slate-600">Tinjau pesan, lalu tekan Kirim di WhatsApp.</span>
+      <span className="text-xs text-slate-600">{loan.room&&loan.status==='disetujui'
+        ? 'Draf memuat jadwal dan lokasi Kantor Operasional di Google Maps. Tinjau, lalu kirim dari WhatsApp.'
+        : 'Tinjau pesan, lalu tekan Kirim di WhatsApp.'}</span>
     </div>
     : <p className="text-xs text-slate-600">{loan.details?.phone
       ? 'Nomor telepon belum sesuai format WhatsApp. Gunakan nomor seluler Indonesia atau awali nomor internasional dengan +.'
       : 'Nomor telepon peminjam belum tercatat untuk WhatsApp.'}</p>);
   const refreshDecision=()=>{setDetailRetry(value=>value+1);setRetry(value=>value+1);};
   return <>
-    <ReadOnlyAdminDashboard source={state.key===key?state.view:{state:'loading'}} filterStatus={status} onStatusChange={value=>{setStatus(value);setOffset(0);}} onPageChange={setOffset} onPageSizeChange={value=>{setLimit(value);setOffset(0);}} onDetail={id=>{toast.dismiss();setSelected(id);}} onRetry={()=>setRetry(value=>value+1)} itemWorkflow={gates?.itemWorkflow||gates?.roomWorkflow} />
+    <ReadOnlyAdminDashboard source={state.key===key?state.view:{state:'loading'}} filterStatus={status} onStatusChange={value=>{setStatus(value);setOffset(0);}} onPageChange={setOffset} onPageSizeChange={value=>{setLimit(value);setOffset(0);}} onDetail={id=>{toast.dismiss();setSelected(id);}} onRetry={()=>setRetry(value=>value+1)} itemWorkflow={gates?.itemWorkflow||gates?.roomWorkflow} inventoryPanel={<StaffInventoryPanel/>} />
     {!gates?.itemWorkflow&&!gates?.roomWorkflow&&<section className="sl-admin-shell sl-admin-readiness" aria-label="Prasyarat keputusan Admin">
       <details>
         <summary>Prasyarat persetujuan dan penolakan</summary>

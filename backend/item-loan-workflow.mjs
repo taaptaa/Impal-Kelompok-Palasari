@@ -80,6 +80,17 @@ export class ItemLoanWorkflow {
     const files = [readUpload(input?.identity, 'identity'), readUpload(input?.proposal, 'proposal')].filter(Boolean);
     return {
       fingerprint: files.map(({kind,name,type,data}) => ({kind,name,type,hash:hash(data)})),
+      validateItems: items => {
+        for (const item of items) {
+          const available=Math.max(0,this.operations.stock(item.itemId).capacity-this.operations.unitsOut(item.itemId));
+          if (item.quantity>available) {
+            const message=available===0
+              ? 'Barang sedang tidak tersedia. Muat ulang katalog dan pilih barang lain.'
+              : `Jumlah melebihi stok yang tersedia saat ini (${available} unit). Perbarui Keranjang.`;
+            throw loanError(409,message,{items:message});
+          }
+        }
+      },
       write: (id,key) => {
         if (trackItem) this.db.prepare('INSERT INTO alur_peminjaman_barang VALUES (?,?)').run(id,hash(this.token(id,key)));
         const insert = this.db.prepare('INSERT INTO dokumen_peminjaman_barang VALUES (?,?,?,?,?)');

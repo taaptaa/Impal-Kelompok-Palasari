@@ -65,12 +65,38 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
+    let loaded=false;
+    let timer=0;
+    let current:AbortController|undefined;
     setCatalogLoading(true);
     setCatalogError('');
-    getCatalog().then(data => { if (active) { setItems(data.barang); setRooms(data.ruangan); } })
-      .catch(error => { if (active) setCatalogError(error instanceof Error ? error.message : 'Katalog gagal dimuat.'); })
-      .finally(() => { if (active) setCatalogLoading(false); });
-    return () => { active = false; };
+    const refresh=async()=>{
+      if(!active)return;
+      if(document.visibilityState==='hidden'){
+        timer=window.setTimeout(refresh,10_000);
+        return;
+      }
+      current?.abort();
+      const controller=new AbortController();
+      current=controller;
+      try {
+        const data=await getCatalog(controller.signal);
+        if(active&&!controller.signal.aborted){setItems(data.barang);setRooms(data.ruangan);setCatalogError('');}
+      } catch(error) {
+        if(active&&!controller.signal.aborted&&!loaded)setCatalogError(error instanceof Error?error.message:'Katalog gagal dimuat.');
+      } finally {
+        if(active&&!controller.signal.aborted){loaded=true;setCatalogLoading(false);timer=window.setTimeout(refresh,10_000);}
+      }
+    };
+    const onVisibility=()=>{
+      if(document.visibilityState==='visible'){
+        window.clearTimeout(timer);
+        void refresh();
+      }
+    };
+    void refresh();
+    document.addEventListener('visibilitychange',onVisibility);
+    return () => { active = false;window.clearTimeout(timer);current?.abort();document.removeEventListener('visibilitychange',onVisibility); };
   }, [sessionAttempt]);
 
   const updatePlan = (id: number, quantity: number) => {

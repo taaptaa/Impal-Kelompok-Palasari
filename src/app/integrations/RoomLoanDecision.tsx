@@ -54,6 +54,7 @@ export function RoomLoanDecision({ loan, workflow, notification, onSaving, onCha
 
   return <section aria-label="Keputusan pengajuan ruangan" className="rounded-xl border border-slate-200 p-4 space-y-3 text-sm">
     <h3 className="font-semibold">Keputusan Pengajuan Ruangan</h3>
+    {!decision&&loan.status==='menunggu'&&<p className="text-slate-600">Setelah Admin menyetujui pengajuan, tombol untuk menyiapkan pesan WhatsApp berisi jadwal dan lokasi Google Maps akan muncul di sini.</p>}
     {decision ? <>
       <p>{decision.action === 'approve' ? 'Disetujui' : 'Ditolak'} · {campusTime(decision.at)}</p>
       {decision.reason && <p>Alasan: {decision.reason}</p>}
@@ -70,7 +71,9 @@ export function RoomLoanDecision({ loan, workflow, notification, onSaving, onCha
           <input id="room-decision-reason" value={reason} onChange={event => setReason(event.target.value)}
             required maxLength={300} className="w-full rounded-lg border border-slate-300 p-3" />
         </div> : <>
-          <p>Jadwal ruangan akan diperiksa sebelum persetujuan disimpan.</p>
+          {loan.room?.venueId
+            ? <p>Pengajuan ini meminta fasilitas {loan.room.name} tanpa memilih ruang tertentu. Pastikan ruang yang digunakan dan ketersediaannya sebelum menyetujui.</p>
+            : <p>Jadwal ruangan akan diperiksa sebelum persetujuan disimpan.</p>}
           {publicRental && <>
             <div>
               <label htmlFor="room-decision-tariff" className="mb-2 block font-semibold">Tarif sewa (Rp), opsional</label>

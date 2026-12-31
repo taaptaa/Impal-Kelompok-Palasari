@@ -198,6 +198,27 @@
 .sl-campus-demo-dialog[data-slot='dialog-content'] { width: min(680px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); overflow: auto; background: #fff; font-size: 16px; line-height: 1.5; }
 .sl-campus-demo-dialog [data-slot='dialog-title'] { font-size: 22px; font-weight: 750; line-height: 1.25; }
 .sl-campus-demo-dialog [data-slot='dialog-description'] { color: #514c51; font-size: 15px; line-height: 1.55; }
+.sl-campus-room-picker[data-slot='dialog-content'] { width: min(700px, calc(100vw - 24px)); gap: 14px; }
+.sl-room-picker-kicker { color: var(--inventory-red); font-size: 12px; font-weight: 800; letter-spacing: .08em; }
+.sl-room-picker-photo { width: 100%; margin: 0; overflow: hidden; aspect-ratio: 2.35 / 1; border-radius: 10px; background: #f2efef; }
+.sl-room-picker-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.sl-room-picker-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.sl-room-picker-option { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: start; gap: 11px; min-width: 0; min-height: 76px; padding: 13px 14px; border: 1px solid var(--inventory-line); border-radius: 10px; background: #fff; color: var(--inventory-ink); cursor: pointer; }
+.sl-room-picker-option[data-selected='true'] { border-color: var(--inventory-red); background: #fff3f4; }
+.sl-room-picker-option:focus-within { outline: 2px solid var(--inventory-red); outline-offset: 2px; }
+.sl-room-picker-option input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--inventory-red); }
+.sl-room-picker-copy { display: grid; gap: 5px; min-width: 0; }
+.sl-room-picker-copy strong { overflow-wrap: anywhere; font-size: 16px; line-height: 1.35; }
+.sl-room-picker-copy small { color: #5e555a; font-size: 14px; line-height: 1.4; }
+.sl-room-picker-note { margin: 0; padding: 11px 13px; border-left: 3px solid var(--inventory-red); background: #faf6f6; color: #51464a; font-size: 14px; line-height: 1.5; }
+.sl-room-picker-actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 14px; border-top: 1px solid var(--inventory-line); }
+.sl-room-picker-actions .sl-room-picker-cancel { min-height: 48px; padding: 10px 16px; border: 1px solid var(--inventory-line); border-radius: 8px; background: #fff; color: #342d31; font-size: 15px; font-weight: 700; }
+.sl-room-picker-actions .sl-campus-demo-button { width: auto; min-height: 48px; padding-inline: 17px; }
+.sl-room-picker-actions .sl-campus-demo-button:disabled { color: #fff; background: #8a7378; opacity: 1; }
+.sl-campus-room-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); gap: 12px; padding: 13px 14px; border-left: 3px solid var(--inventory-red); border-radius: 8px; background: #faf6f6; }
+.sl-campus-room-summary div { display: grid; gap: 4px; min-width: 0; }
+.sl-campus-room-summary span { color: #655b60; font-size: 13px; line-height: 1.35; }
+.sl-campus-room-summary strong { overflow-wrap: anywhere; color: var(--inventory-ink); font-size: 15px; line-height: 1.4; }
 .sl-campus-demo-dialog h3 { font-size: 17px; line-height: 1.35; }
 .sl-campus-demo-dialog button, .sl-campus-demo-dialog summary { font-size: 15px; }
 .sl-campus-demo-dialog .sl-campus-demo-button { font-size: 16px; }
@@ -223,6 +244,12 @@
 .sl-room-modes button[aria-pressed='true'] { border-color: #d396a0; color: var(--inventory-red); background: #fff2f4; }
 .sl-room-modes button:focus-visible { outline: 2px solid var(--inventory-red); outline-offset: 2px; }
 @media (max-width: 640px) {
+  .sl-room-picker-options { grid-template-columns: minmax(0, 1fr); }
+  .sl-room-picker-photo { aspect-ratio: 1.85 / 1; }
+  .sl-room-picker-actions { justify-content: stretch; }
+  .sl-room-picker-actions > * { flex: 1 1 0; }
+  .sl-room-picker-actions .sl-room-picker-cancel { padding-inline: 12px; }
+  .sl-room-picker-actions .sl-campus-demo-button { padding-inline: 12px; }
   .sl-campus-process-heading { align-items: start; }
   .sl-campus-process-heading h2 { max-width: 22ch; }
   .sl-campus-process-mode { margin-top: 2px; }

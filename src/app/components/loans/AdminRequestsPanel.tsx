@@ -50,6 +50,19 @@ export function AdminRequestsPanel({source={state:'unconnected'},onRetry,filterS
   const pageCount=pagination?Math.max(1,Math.ceil(pagination.total/pagination.limit)):1;
   const toggleSort=(key:typeof columns[number]['key'])=>setSort(previous=>previous?.key!==key?{key,direction:'ascending'}:previous.direction==='ascending'?{key,direction:'descending'}:null);
   return <section aria-label="Pengajuan dan statistik Admin" className="space-y-5">
+    <div className="sl-admin-stats" aria-label="Ringkasan status pengajuan">
+      <div data-admin-stat="waiting" className="sl-admin-priority">
+        <p>Menunggu Persetujuan</p>
+        <strong aria-label={overview?.statistics.waiting==null?'Data belum dapat dibaca':undefined}>{overview?.statistics.waiting ?? '—'}</strong>
+        {onStatusChange && <button type="button" aria-pressed={activeStatus==='menunggu'} onClick={() => {
+          setQuery('');
+          onStatusChange(activeStatus === 'menunggu' ? 'all' : 'menunggu');
+        }}>{activeStatus === 'menunggu' ? 'Lihat semua status' : 'Lihat antrean'} <ArrowRight size={15} aria-hidden="true" /></button>}
+      </div>
+      <div className="sl-admin-metrics">{metrics.map(stat => <div key={stat.key} data-admin-stat={stat.key}>
+        <p>{stat.label}</p><strong aria-label={overview?.statistics[stat.key]==null?'Data belum dapat dibaca':undefined}>{overview?.statistics[stat.key] ?? '—'}</strong>
+      </div>)}</div>
+    </div>
     <div className="sl-admin-queue space-y-4">
       <div className="sl-staff-section-heading"><div><p className="sl-staff-eyebrow">Pekerjaan utama</p><h2>Antrean pengajuan</h2></div>{onRetry&&<button type="button" onClick={onRetry} disabled={source.state==='loading'} className="sl-staff-action"><RefreshCw size={16} aria-hidden="true" /> Muat Ulang Pengajuan</button>}</div>
       <RemoteViewNotice source={source} onRetry={onRetry} />
@@ -76,19 +89,6 @@ export function AdminRequestsPanel({source={state:'unconnected'},onRetry,filterS
         {!itemWorkflow&&<p id="admin-approval-blocked" className="sl-admin-status-note">Persetujuan dan penolakan belum aktif. Ketersediaan barang belum diverifikasi.</p>}
         {overview.asOf&&<p className="text-xs text-slate-600">Statistik mengikuti filter status · {campusTime(overview.asOf)}</p>}
       </>}
-    </div>
-    <div className="sl-admin-stats" aria-label="Ringkasan status pengajuan">
-      <div data-admin-stat="waiting" className="sl-admin-priority">
-        <p>Menunggu Persetujuan</p>
-        <strong aria-label={overview?.statistics.waiting==null?'Data belum dapat dibaca':undefined}>{overview?.statistics.waiting ?? '—'}</strong>
-        {onStatusChange && <button type="button" aria-pressed={activeStatus==='menunggu'} onClick={() => {
-          setQuery('');
-          onStatusChange(activeStatus === 'menunggu' ? 'all' : 'menunggu');
-        }}>{activeStatus === 'menunggu' ? 'Lihat semua status' : 'Lihat antrean'} <ArrowRight size={15} aria-hidden="true" /></button>}
-      </div>
-      <div className="sl-admin-metrics">{metrics.map(stat => <div key={stat.key} data-admin-stat={stat.key}>
-        <p>{stat.label}</p><strong aria-label={overview?.statistics[stat.key]==null?'Data belum dapat dibaca':undefined}>{overview?.statistics[stat.key] ?? '—'}</strong>
-      </div>)}</div>
     </div>
   </section>;
 }

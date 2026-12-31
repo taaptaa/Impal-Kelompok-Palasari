@@ -1,5 +1,6 @@
 import type { User, UserRole } from './types';
 import type { WarehouseStage } from './navigation';
+import type { VenueId } from './data/campus-venues';
 import { checkedAdminList, checkedAdminLoan, checkedDecisions, checkedStats, checkedSchedule, scheduleChunks, mergeSegments } from './loan-read-models.mjs';
 import { ACKNOWLEDGEMENT_VERSION, ACKNOWLEDGEMENT_TEXT, FORM_LIMITS, validSavedFormDetails, type FormDetailsInput, type SavedFormDetails } from './loan-form-validation.mjs';
 export type { FormDetailsInput, SavedFormDetails } from './loan-form-validation.mjs';
@@ -58,6 +59,7 @@ export interface CatalogItem {
   jenis: 'portabel' | 'tetap';
   satuan: string;
   stok_total: number;
+  inventory?: {available:number;borrowed:number;damaged:number;missing:number;serviceable:number;verification:'unverified'};
 }
 
 export interface CatalogRoom {
@@ -70,8 +72,8 @@ export interface CatalogRoom {
   fasilitas?: { id_barang: number; nama_barang: string; satuan: string; jumlah: number }[];
 }
 
-export async function getCatalog(): Promise<{ barang: CatalogItem[]; ruangan: CatalogRoom[] }> {
-  return jsonResponse(await fetch('/api/catalog'));
+export async function getCatalog(signal?:AbortSignal): Promise<{ barang: CatalogItem[]; ruangan: CatalogRoom[] }> {
+  return jsonResponse(await fetch('/api/catalog',{credentials:'same-origin',signal}));
 }
 
 export interface LoanInput {
@@ -170,7 +172,7 @@ export async function getPublicLoanStatus(token:string,signal?:AbortSignal):Prom
   return jsonResponse(await fetch('/api/public-loans/status',{headers:{Authorization:`Bearer ${token}`},signal}));
 }
 export interface DemoRoomRentalInput extends Pick<LoanInput, 'details'> {
-  venue: 'tuch' | 'tult' | 'btp' | 'damar' | 'gsg';
+  venue: VenueId;
   roomCode?: string;
   mode: 'public' | 'student';
   participants: number;
@@ -221,6 +223,11 @@ export type WarehouseItemLoan = Pick<SavedLoan,'id'|'number'|'status'|'startsAt'
 export type WarehouseItem = Pick<SavedLoan['items'][number],'itemId'|'name'|'quantity'|'unit'> &
   Partial<{prepared:number;handed:number;good:number;damaged:number;missing:number}>;
 export interface WarehouseItemLoanList {loans:WarehouseItemLoan[];hasMore:boolean;conditionTracking?:boolean}
+export interface StaffInventoryItem {
+  itemId:number;code:string;name:string;unit:string;stockTotal:number;borrowed:number;
+  damaged:number;missing:number;serviceable:number;available:number;
+}
+export interface StaffInventorySnapshot {verification:'unverified';asOf:string;items:StaffInventoryItem[]}
 export type WarehouseItemAction='ready'|'pickup'|'return'|'loss';
 export interface WarehouseActionInput {
   requestKey:string;
@@ -231,7 +238,7 @@ export interface WarehouseActionInput {
 export interface AdminLoan extends Omit<SavedLoan,'borrower'> {
   borrower:{id:number;name:string;email:string;role:UserRole|'public'};
   admin:{id:number;name:string}|null;
-  room:{roomId:number;code:string;name:string;participants:number;requestMode?:'public'|'student'|null}|null;
+  room:{roomId:number|null;venueId?:VenueId;code:string;name:string;participants:number;requestMode?:'public'|'student'|null}|null;
 }
 export interface AdminPagination { total:number; limit:number; offset:number; hasMore:boolean }
 export interface WarehouseRoomRental extends Pick<SavedLoan, 'id' | 'number' | 'startsAt' | 'endsAt' | 'reason' | 'status'> {
@@ -304,6 +311,18 @@ export const processItemLoan=(id:number,action:WarehouseItemAction,input?:Wareho
 export async function getWarehouseItemLoans(offset:number,stage:WarehouseStage,signal:AbortSignal):Promise<WarehouseItemLoanList|null> {
   try { return await readJson('/api/warehouse/item-loans?'+query({offset,stage}),signal); }
   catch(error) { if(error instanceof ApiError&&error.status===404)return null; throw error; }
+}
+export async function getStaffInventorySnapshot(signal?:AbortSignal):Promise<StaffInventorySnapshot> {
+  const data=await readJson('/api/staff/inventory',signal);
+  if(data?.verification!=='unverified'||typeof data.asOf!=='string'||!Number.isFinite(Date.parse(data.asOf))||!Array.isArray(data.items))throw new Error('Ringkasan stok dari server tidak valid.');
+  for(const item of data.items) {
+    if(!item||![item.itemId,item.stockTotal,item.borrowed,item.damaged,item.missing,item.serviceable,item.available].every(value=>Number.isSafeInteger(value)&&value>=0)||
+      !['code','name','unit'].every(key=>typeof item[key]==='string')||item.serviceable>item.stockTotal||item.available>item.serviceable)throw new Error('Rincian stok dari server tidak valid.');
+  }
+  return data as StaffInventorySnapshot;
+}
+export function availableQuantity(item:CatalogItem) {
+  return item.inventory?.available ?? item.stok_total;
 }
 export async function getSchedule(resource:ScheduleResource,period:SchedulePeriod,signal?:AbortSignal):Promise<ScheduleResponse> {
   const parts=await Promise.all(scheduleChunks(period.startsAt,period.endsAt).map(async chunk=>{

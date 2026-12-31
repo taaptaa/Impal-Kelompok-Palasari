@@ -26,14 +26,22 @@ export function WarehouseItemLoans({stage='dashboard'}:{stage?:WarehouseStage}) 
   const [target,setTarget]=useState<{loan:WarehouseItemLoan;action:WarehouseItemAction;conditionTracking:boolean}|null>(null);
   const trigger=useRef<HTMLButtonElement|null>(null);
   const heading=useRef<HTMLHeadingElement>(null);
+  const previousQuery=useRef('');
 
   useEffect(()=>{
     const id=window.setInterval(()=>setNow(new Date().toISOString()),15_000);
     return()=>window.clearInterval(id);
   },[]);
   useEffect(()=>{
+    const refresh=()=>{if(document.visibilityState==='visible')setRevision(value=>value+1);};
+    const timer=window.setInterval(refresh,10_000);
+    document.addEventListener('visibilitychange',refresh);
+    return()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',refresh);};
+  },[]);
+  useEffect(()=>{
     const controller=new AbortController();
-    setView({state:'loading'});
+    const queryKey=`${stage}:${offset}`;
+    if(previousQuery.current!==queryKey){previousQuery.current=queryKey;setView({state:'loading'});}
     getWarehouseItemLoans(offset,stage,controller.signal).then(data=>{
       if(!controller.signal.aborted)setView({state:'ready',data});
     }).catch(failure=>{
@@ -121,6 +129,6 @@ export function WarehouseItemLoans({stage='dashboard'}:{stage?:WarehouseStage}) 
     {target&&<WarehouseOperationDialog {...target}
       onClose={()=>setTarget(null)}
       onRestoreFocus={()=>{if(trigger.current?.isConnected&&!trigger.current.disabled)trigger.current.focus({preventScroll:true});else heading.current?.focus({preventScroll:true});}}
-      onSaved={value=>{setTarget(null);setMessage(value);setOffset(0);setRevision(revision=>revision+1);}} />}
+      onSaved={value=>{window.dispatchEvent(new Event('smartlend:inventory-changed'));setTarget(null);setMessage(value);setOffset(0);setRevision(revision=>revision+1);}} />}
   </section>;
 }

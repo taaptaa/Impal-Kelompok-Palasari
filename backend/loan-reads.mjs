@@ -47,7 +47,7 @@ function adminFilters(search,paginated) {
     itemId:search.has('itemId')?integer(search.get('itemId'),'itemId',1):null,
     roomId:search.has('roomId')?integer(search.get('roomId'),'roomId',1):null};
 }
-function where(filters, demoRoomIds) {
+function where(filters, demoRoomIds, demoVenueIds) {
   const clauses=[],values=[];
   if (filters.status) {clauses.push('p.status=?');values.push(filters.status);}
   if (filters.startsAt) {
@@ -56,10 +56,17 @@ function where(filters, demoRoomIds) {
   }
   if (filters.itemId) {clauses.push('EXISTS (SELECT 1 FROM detail_barang d WHERE d.id_peminjaman=p.id_peminjaman AND d.id_barang=?)');values.push(filters.itemId);}
   if (filters.roomId) {clauses.push('EXISTS (SELECT 1 FROM detail_ruangan r WHERE r.id_peminjaman=p.id_peminjaman AND r.id_ruangan=?)');values.push(filters.roomId);}
-  if (demoRoomIds) {
-    clauses.push('g.id_peminjaman IS NOT NULL',
-      `EXISTS (SELECT 1 FROM detail_ruangan r WHERE r.id_peminjaman=p.id_peminjaman AND r.id_ruangan IN (${demoRoomIds.map(() => '?').join(',')}))`);
-    values.push(...demoRoomIds);
+  if (demoRoomIds || demoVenueIds) {
+    const demoTargets=[];
+    if (demoRoomIds?.length) {
+      demoTargets.push(`EXISTS (SELECT 1 FROM detail_ruangan r WHERE r.id_peminjaman=p.id_peminjaman AND r.id_ruangan IN (${demoRoomIds.map(() => '?').join(',')}))`);
+      values.push(...demoRoomIds);
+    }
+    if (demoVenueIds?.length) {
+      demoTargets.push(`EXISTS (SELECT 1 FROM target_pengajuan_ruang t WHERE t.id_peminjaman=p.id_peminjaman AND t.venue_id IN (${demoVenueIds.map(() => '?').join(',')}))`);
+      values.push(...demoVenueIds);
+    }
+    clauses.push('g.id_peminjaman IS NOT NULL', `(${demoTargets.join(' OR ') || '0'})`);
   }
   return {sql:clauses.length?'WHERE '+clauses.join(' AND '):'',values};
 }
@@ -88,7 +95,7 @@ export function recordedSegments(rows,start,end) {
 }
 
 export class LoanReadService {
-  constructor(db, publicIntake = false, itemWorkflow) {this.db=db;this.publicIntake=publicIntake;this.itemWorkflow=itemWorkflow;}
+  constructor(db, publicIntake = false, itemWorkflow, venueTargets = null) {this.db=db;this.publicIntake=publicIntake;this.itemWorkflow=itemWorkflow;this.venueTargets=venueTargets;}
   snapshot(read) {
     this.db.exec('BEGIN');
     try {
@@ -113,29 +120,35 @@ export class LoanReadService {
     const items=this.db.prepare(`SELECT b.id_barang AS itemId,b.kode_barang AS code,b.nama_barang AS name,
       b.satuan AS unit,d.jumlah AS quantity FROM detail_barang d JOIN barang b ON b.id_barang=d.id_barang
       WHERE d.id_peminjaman=? ORDER BY b.id_barang`).all(loan.id);
-    const room=this.db.prepare(`SELECT r.id_ruangan AS roomId,r.kode_ruangan AS code,r.nama_ruangan AS name,
+    let room=this.db.prepare(`SELECT r.id_ruangan AS roomId,r.kode_ruangan AS code,r.nama_ruangan AS name,
       d.jumlah_peserta AS participants${this.publicIntake ? ', k.jenis AS requestMode' : ''}
       FROM detail_ruangan d JOIN ruangan r ON r.id_ruangan=d.id_ruangan
       ${this.publicIntake ? 'LEFT JOIN kategori_pengajuan_ruang k ON k.id_peminjaman=d.id_peminjaman' : ''}
       WHERE d.id_peminjaman=?`).get(loan.id) || null;
+    if (!room && this.venueTargets) {
+      const target=this.db.prepare(`SELECT t.venue_id AS venueId,t.nama_fasilitas AS name,t.jumlah_peserta AS participants${this.publicIntake ? ', k.jenis AS requestMode' : ''}
+        FROM target_pengajuan_ruang t ${this.publicIntake ? 'LEFT JOIN kategori_pengajuan_ruang k ON k.id_peminjaman=t.id_peminjaman' : ''}
+        WHERE t.id_peminjaman=?`).get(loan.id);
+      if (target && this.venueTargets.has(target.venueId)) room={roomId:null,code:target.venueId,venueId:target.venueId,...target,requestMode:target.requestMode ?? null};
+    }
     const details=readLoanForm(this.db,loan.id);
     return {...loan,...(details?{details}:{}),borrower:{id:borrowerId,name:borrowerName,email:borrowerEmail,role:borrowerRole==='public'?'public':roles[borrowerRole]},
       admin:adminId===null?null:{id:adminId,name:adminName},items,room,totalTypes:items.length,
       totalUnits:items.reduce((sum,item)=>sum+item.quantity,0)};
   }
-  list(search, demoRoomIds) {
+  list(search, demoRoomIds, demoVenueIds) {
     const filters=adminFilters(search,true),limit=search.has('limit')?integer(search.get('limit'),'limit',1,100):25;
     const offset=search.has('offset')?integer(search.get('offset'),'offset',0,1000000):0;
     return this.snapshot((state,asOf)=>{
-      const {sql,values}=where(filters,demoRoomIds);
+      const {sql,values}=where(filters,demoRoomIds,demoVenueIds);
       const total=this.db.prepare(`SELECT COUNT(*) AS n FROM peminjaman p ${demoRoomIds ? 'LEFT JOIN pengajuan_publik g ON g.id_peminjaman=p.id_peminjaman' : ''} ${sql}`).get(...values).n;
       const loans=this.db.prepare(`${this.headerSql(state)} ${sql} ORDER BY p.id_peminjaman DESC LIMIT ? OFFSET ?`).all(...values,limit,offset).map(row=>this.present(row));
       return {loans,pagination:{total,limit,offset,hasMore:offset+loans.length<total},filters,asOf};
     });
   }
-  demoRoomRentals(search, demoRoomIds) {
+  demoRoomRentals(search, demoRoomIds, demoVenueIds = []) {
     parameters(search, ['limit','offset']);
-    const { loans, pagination } = this.list(search, demoRoomIds);
+    const { loans, pagination } = this.list(search, demoRoomIds, demoVenueIds);
     return { pagination, loans: loans.map(({ id, number, startsAt, endsAt, reason, status, borrower, room }) => ({
       id, number, startsAt, endsAt, reason, status, borrowerName: borrower.name, room,
     })) };
@@ -152,9 +165,12 @@ export class LoanReadService {
     const filters=adminFilters(search,false);
     return this.snapshot((state,asOf)=>{
       const {sql,values}=where(filters);
+      const roomLoanExpression=this.venueTargets
+        ? 'EXISTS (SELECT 1 FROM detail_ruangan r WHERE r.id_peminjaman=p.id_peminjaman) OR EXISTS (SELECT 1 FROM target_pengajuan_ruang t WHERE t.id_peminjaman=p.id_peminjaman)'
+        : 'EXISTS (SELECT 1 FROM detail_ruangan r WHERE r.id_peminjaman=p.id_peminjaman)';
       const rows=this.db.prepare(`SELECT p.status,COUNT(*) AS loans,
         SUM((SELECT COALESCE(SUM(d.jumlah),0) FROM detail_barang d WHERE d.id_peminjaman=p.id_peminjaman)) AS itemUnits,
-        SUM(EXISTS (SELECT 1 FROM detail_ruangan r WHERE r.id_peminjaman=p.id_peminjaman)) AS roomLoans
+        SUM(${roomLoanExpression}) AS roomLoans
         FROM peminjaman p ${sql} GROUP BY p.status`).all(...values);
       const byStatus=Object.fromEntries(LOAN_STATUSES.map(status=>[status,0]));
       const itemUnitsByStatus={...byStatus},roomLoansByStatus={...byStatus};

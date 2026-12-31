@@ -1,7 +1,8 @@
 // Draft lokal: tidak memanggil API dan tidak pernah mengubah inventaris.
 export function changePlan(previous, items, id, quantity) {
   const item = items.find(entry => entry.id_barang === id);
-  if (!item || !Number.isSafeInteger(quantity) || quantity < 0 || quantity > item.stok_total) return previous;
+  const max=item?.inventory?.available??item?.stok_total;
+  if (!item || !Number.isSafeInteger(quantity) || quantity < 0 || quantity > max) return previous;
   const next = { ...previous };
   if (quantity === 0) delete next[id]; else next[id] = quantity;
   return next;

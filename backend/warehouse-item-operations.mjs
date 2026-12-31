@@ -59,6 +59,22 @@ export class WarehouseItemOperations {
     return {capacity:Math.max(0,total-unavailable),stockTotal:total};
   }
 
+  inventorySummary() {
+    const rows=this.db.prepare(`SELECT b.id_barang AS itemId,b.kode_barang AS code,b.nama_barang AS name,b.satuan AS unit,
+      b.stok_total AS stockTotal,COALESCE(SUM(v.damaged),0) AS damaged,COALESCE(SUM(v.missing),0) AS missing
+      FROM barang b LEFT JOIN progres_barang v USING (id_barang)
+      WHERE b.jenis='portabel' GROUP BY b.id_barang ORDER BY b.nama_barang COLLATE NOCASE,b.kode_barang`).all();
+    return {
+      verification:'unverified',
+      asOf:new Date().toISOString(),
+      items:rows.map(row=>{
+        const serviceable=Math.max(0,row.stockTotal-row.damaged-row.missing);
+        const borrowed=this.unitsOut(row.itemId);
+        return {...row,borrowed,serviceable,available:Math.max(0,serviceable-borrowed)};
+      }),
+    };
+  }
+
   unitsOut(itemId) {
     return this.db.prepare(`SELECT COALESCE(SUM(
       CASE WHEN a.id_peminjaman IS NULL THEN d.jumlah ELSE COALESCE(v.handed-v.good-v.damaged-v.missing,0) END

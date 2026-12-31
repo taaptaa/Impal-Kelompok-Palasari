@@ -101,12 +101,6 @@ export function MainApp({ user, onLogout, catalog, rooms, initialView, onLogin, 
     window.history.replaceState(null,'',window.location.pathname+window.location.search+(id===null?'#loans':`#loans/${id}`));
     scrollToTop();
   };
-  const openTracking=(token:string)=>{
-    setTrackingToken(token);
-    window.history.replaceState(null,'',`#pengajuan/${token}`);
-    scrollToTop();
-  };
-
   if (staff) return <StaffWorkspace user={staff} screen={screen==='profile'||isWarehouseScreen(screen)?screen:'dashboard'} onNavigate={navigate} onLogout={onLogout}>
     {staff.role === 'admin' ? <AdminDashboardContainer /> : <ReadOnlyWarehouseDashboard stage={isWarehouseScreen(screen)?warehouseStages[screen]:'dashboard'} />}
   </StaffWorkspace>;
@@ -138,14 +132,13 @@ export function MainApp({ user, onLogout, catalog, rooms, initialView, onLogin, 
         onSuccess={(loan, input) => {
           onSubmitted(input.items);
           setLoanDraft(emptyLoanDraft());
-          setConfirmation(loan);
           if (!user) {
+            setConfirmation(null);
+            setTrackingToken(undefined);
             navigate('catalog');
-            if(loan.trackingToken) {
-              openTracking(loan.trackingToken);
-            }
             return;
           }
+          setConfirmation(loan);
           setSelectedLoanId(loan.id);
           setScreen('loans');
           window.history.replaceState(null, '', `#loans/${loan.id}`);

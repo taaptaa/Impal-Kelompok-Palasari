@@ -1,4 +1,5 @@
 import { loanError } from './loans.mjs';
+import { RoomRentalConfirmationWorkflow } from './room-rental-confirmation.mjs';
 
 function decisionInput(action, requestMode, input) {
   const reason = typeof input.reason === 'string' ? input.reason.trim() : '';
@@ -24,9 +25,10 @@ function decisionInput(action, requestMode, input) {
 }
 
 export class RoomLoanWorkflow {
-  constructor(db, roomIds) {
+  constructor(db, roomIds, venueTargets = new Map()) {
     this.db = db;
     this.roomIds = new Set(roomIds);
+    this.venueTargets = venueTargets;
     db.exec(`
       CREATE TABLE IF NOT EXISTS keputusan_pengajuan_ruang (
         id_peminjaman INTEGER PRIMARY KEY REFERENCES kategori_pengajuan_ruang(id_peminjaman),
@@ -40,19 +42,27 @@ export class RoomLoanWorkflow {
         CHECK (petunjuk_pembayaran IS NULL OR tarif_rupiah IS NOT NULL)
       ) STRICT;
     `);
+    this.confirmations = new RoomRentalConfirmationWorkflow(db, id => this.request(id));
   }
 
   request(id) {
     const row = this.db.prepare(`
       SELECT p.status,p.waktu_mulai AS startsAt,p.waktu_selesai AS endsAt,k.jenis AS requestMode,
-        d.id_ruangan AS roomId,d.jumlah_peserta AS participants,r.kapasitas AS capacity,r.status_operasional AS roomStatus
+        d.id_ruangan AS roomId,d.jumlah_peserta AS participants,r.kapasitas AS capacity,r.status_operasional AS roomStatus,
+        t.venue_id AS venueId,t.nama_fasilitas AS venueName,t.jumlah_peserta AS venueParticipants
       FROM kategori_pengajuan_ruang k
-      JOIN detail_ruangan d USING (id_peminjaman)
       JOIN peminjaman p USING (id_peminjaman)
-      JOIN ruangan r USING (id_ruangan)
+      LEFT JOIN detail_ruangan d USING (id_peminjaman)
+      LEFT JOIN ruangan r USING (id_ruangan)
+      LEFT JOIN target_pengajuan_ruang t USING (id_peminjaman)
       WHERE p.id_peminjaman=? AND NOT EXISTS (SELECT 1 FROM detail_barang b WHERE b.id_peminjaman=p.id_peminjaman)
     `).get(id);
-    return row && this.roomIds.has(row.roomId) ? row : null;
+    if (!row) return null;
+    if (row.roomId && this.roomIds.has(row.roomId)) return row;
+    if (row.venueId && this.venueTargets.has(row.venueId)) {
+      return {...row,participants:row.venueParticipants,roomStatus:'manual-review',capacity:null};
+    }
+    return null;
   }
 
   decision(id) {
@@ -64,11 +74,12 @@ export class RoomLoanWorkflow {
 
   adminDetails(id) {
     const loan = this.request(id);
-    return loan ? { requestMode: loan.requestMode, decision: this.decision(id) } : null;
+    return loan ? { requestMode: loan.requestMode, decision: this.decision(id), confirmation: this.confirmations.adminDetails(id) } : null;
   }
 
   assertRoomAvailable(id, loan, now) {
     if (now >= loan.endsAt) throw loanError(409, 'Periode pengajuan ruangan sudah berakhir.');
+    if (loan.venueId) return;
     if (loan.roomStatus !== 'aktif' || loan.participants > loan.capacity) {
       throw loanError(409, 'Status operasional atau kapasitas ruangan tidak memenuhi pengajuan ini.');
     }
@@ -106,8 +117,9 @@ export class RoomLoanWorkflow {
         VALUES (?,?,?,?,?,?,?)
       `).run(id, action, actor, now, reason, tariff, paymentInstruction);
       this.db.prepare('UPDATE peminjaman SET status=?,id_admin=? WHERE id_peminjaman=?').run(status, actor, id);
+      const confirmation = approved ? this.confirmations.issueAfterApproval(id, actor) : null;
       this.db.exec('COMMIT');
-      return { status };
+      return { status, ...(confirmation ? { confirmationCode: confirmation.confirmationCode, confirmationExpiresAt: confirmation.expiresAt } : {}) };
     } catch (error) {
       this.db.exec('ROLLBACK');
       throw error;

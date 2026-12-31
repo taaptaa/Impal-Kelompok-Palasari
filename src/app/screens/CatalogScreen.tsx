@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Search, Package, ArrowLeft, CalendarDays, ChevronRight, Info, ShoppingCart, X } from 'lucide-react';
 import { toast } from 'sonner';
-import type { CatalogItem } from '../api';
+import { availableQuantity, type CatalogItem } from '../api';
 import { ItemCard } from '../components/ItemCard';
 import { Skeleton } from '../components/ui/skeleton';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
@@ -42,6 +42,7 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
   const [quantityErrors, setQuantityErrors] = useState<Record<number, string>>({});
   const [planMessage, setPlanMessage] = useState('');
   const [addFeedback, setAddFeedback] = useState({ itemId: 0, sequence: 0 });
+  const quantityLimit = (item:CatalogItem) => Math.max(0,availableQuantity(item));
 
   useEffect(() => {
     if (focusPlan && !loading) {
@@ -57,9 +58,10 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
   };
   const saveToPlan = (item: CatalogItem) => {
     const quantity = Number(quantityDrafts[item.id_barang] ?? plan[item.id_barang] ?? 1);
-    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > item.stok_total) {
+    const max=quantityLimit(item);
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > max) {
       setPlanMessage('');
-      setQuantityErrors(previous => ({ ...previous, [item.id_barang]: `Masukkan jumlah bulat 1–${item.stok_total}. Batas ini stok total, bukan jaminan ketersediaan.` }));
+      setQuantityErrors(previous => ({ ...previous, [item.id_barang]: max===0?'Barang sedang habis menurut catatan gudang. Coba lagi setelah tersedia.':`Maksimal ${max} ${item.satuan} tersedia menurut catatan gudang. Sesuaikan jumlah keranjang.` }));
       return;
     }
     const updated = !!plan[item.id_barang];
@@ -84,6 +86,7 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
   );
   const kinds = Array.from(new Set(items.map(item => item.jenis))).sort();
   const cartCount = items.filter(item => plan[item.id_barang] > 0).length;
+  const currentSelectedItem=selectedItem?items.find(item=>item.id_barang===selectedItem.id_barang)??selectedItem:null;
   const cart=<CartSummary items={items} plan={plan} onChange={changeCartQuantity} disabled={loading||!!error}
     inSheet={!focusPlan}
     onBrowse={focusPlan ? onBrowse??(()=>document.getElementById('catalog-search')?.focus()) : ()=>setCartOpen(false)}
@@ -120,7 +123,9 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
       </div> : <section className="sl-shell sl-catalog-content" data-catalog-content aria-label="Katalog barang">
         <div className="sl-catalog-heading">
           <h2>{tr('Katalog Barang', 'Item Catalog')}</h2>
-          <p role="note"><Info size={16} aria-hidden="true" /> {tr('Ketersediaan barang belum diverifikasi.', 'Item availability has not been verified.')}</p>
+          <p role="note"><Info size={16} aria-hidden="true" /> {items.some(item=>item.inventory)
+            ? tr('Stok mengikuti catatan gudang dan diperbarui otomatis. Pemeriksaan fisik tetap diperlukan.', 'Stock follows warehouse records and updates automatically. Physical verification is still required.')
+            : tr('Ketersediaan barang belum diverifikasi.', 'Item availability has not been verified.')}</p>
         </div>
         <div className="sl-catalog-search sl-catalog-toolbar">
           <div className="relative">
@@ -214,9 +219,9 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
                     <label htmlFor={`plan-${item.id_barang}`} className="sr-only">{tr('Jumlah', 'Quantity')} {itemName(item.kode_barang, item.nama_barang)}</label>
                     <input
                       id={`plan-${item.id_barang}`}
-                      type="number" min="1" max={item.stok_total} step="1"
+                      type="number" min="1" max={quantityLimit(item)} step="1"
                       value={quantityDrafts[item.id_barang] ?? plan[item.id_barang] ?? 1}
-                      disabled={item.stok_total === 0}
+                      disabled={quantityLimit(item) === 0}
                       aria-invalid={!!quantityErrors[item.id_barang]}
                       aria-describedby={quantityErrors[item.id_barang] ? `plan-error-${item.id_barang}` : undefined}
                       onChange={event => editQuantity(item.id_barang, event.target.value)}
@@ -229,17 +234,17 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
                       addTrigger.current = event.currentTarget;
                       saveToPlan(item);
                     }}
-                    disabled={item.stok_total === 0}
+                    disabled={quantityLimit(item) === 0}
                     data-plan-add={item.id_barang}
-                    aria-label={`${tr('Tambah ke keranjang', 'Add to cart')} ${itemName(item.kode_barang, item.nama_barang)}`}
+                    aria-label={`${quantityLimit(item) === 0 ? tr('Stok habis', 'Out of stock') : tr('Tambah ke keranjang', 'Add to cart')} ${itemName(item.kode_barang, item.nama_barang)}`}
                     className="sl-item-add"
                   >
-                    <ShoppingCart
+                    {quantityLimit(item) === 0 ? <span>{tr('Stok habis', 'Out of stock')}</span> : <><ShoppingCart
                       key={addFeedback.itemId === item.id_barang ? addFeedback.sequence : 0}
                       className={addFeedback.itemId === item.id_barang ? 'sl-item-add-confirmed' : undefined}
                       size={16}
                       aria-hidden="true"
-                    /> {tr('Tambah ke keranjang', 'Add to cart')}
+                    /> {tr('Tambah ke keranjang', 'Add to cart')}</>}
                   </button>
                 </div>
                 {quantityErrors[item.id_barang] && (
@@ -258,6 +263,7 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
                 >
                   {tr('Lihat detail', 'View details')} <ChevronRight size={16} aria-hidden="true" />
                 </button>
+                {item.inventory&&plan[item.id_barang]>quantityLimit(item)&&<p role="alert" className="text-xs text-amber-900">Jumlah di keranjang melebihi stok terbaru. Buka keranjang untuk menyesuaikannya.</p>}
               </ItemCard>
             ))}
           </div>
@@ -291,7 +297,7 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
       </Sheet>}
 
       {/* Detail read-only menggunakan data katalog asli */}
-      <Dialog open={selectedItem !== null} onOpenChange={open => { if (!open) setSelectedItem(null); }}>
+      <Dialog open={currentSelectedItem !== null} onOpenChange={open => { if (!open) setSelectedItem(null); }}>
         <DialogContent
           className="sl-item-detail-dialog z-[60] min-w-0 overflow-y-auto"
           style={{ width: 'min(640px, calc(100vw - 32px))', maxWidth: 'none', left: '50vw', top: '50dvh', maxHeight: 'calc(100dvh - 32px)', overflowWrap: 'anywhere' }}
@@ -300,17 +306,17 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
           <DialogHeader className="sl-item-detail-header min-w-0">
             <span className="sl-item-detail-kicker">{tr('Ringkasan barang', 'Item overview')}</span>
             <DialogTitle className="sl-item-detail-title">{tr('Detail Barang', 'Item Details')}</DialogTitle>
-            <DialogDescription className="sl-item-detail-name">{selectedItem ? itemName(selectedItem.kode_barang, selectedItem.nama_barang) : ''}</DialogDescription>
+            <DialogDescription className="sl-item-detail-name">{currentSelectedItem ? itemName(currentSelectedItem.kode_barang, currentSelectedItem.nama_barang) : ''}</DialogDescription>
           </DialogHeader>
-          {selectedItem && <>
-            <InventoryVisual name={selectedItem.nama_barang} code={selectedItem.kode_barang} className="sl-item-detail-visual" credits />
+          {currentSelectedItem && <>
+            <InventoryVisual name={currentSelectedItem.nama_barang} code={currentSelectedItem.kode_barang} className="sl-item-detail-visual" credits />
             <dl className="sl-item-detail-meta min-w-0">
-              <div><dt>{tr('Kode barang', 'Item code')}</dt><dd>{selectedItem.kode_barang}</dd></div>
-              <div><dt>{tr('Jenis', 'Type')}</dt><dd className="capitalize">{selectedItem.jenis}</dd></div>
-              <div><dt>{tr('Stok tercatat', 'Recorded stock')}</dt><dd>{selectedItem.stok_total} {selectedItem.satuan}</dd></div>
-              <div><dt>{tr('Status saat ini', 'Current status')}</dt><dd className="sl-item-detail-status">{tr('Belum diverifikasi', 'Not verified')}</dd></div>
+              <div><dt>{tr('Kode barang', 'Item code')}</dt><dd>{currentSelectedItem.kode_barang}</dd></div>
+              <div><dt>{tr('Jenis', 'Type')}</dt><dd className="capitalize">{currentSelectedItem.jenis}</dd></div>
+              <div><dt>{tr('Stok tercatat', 'Recorded stock')}</dt><dd>{currentSelectedItem.stok_total} {currentSelectedItem.satuan}</dd></div>
+              <div><dt>{currentSelectedItem.inventory?tr('Tersedia menurut catatan','Available in records'):tr('Status saat ini', 'Current status')}</dt><dd className="sl-item-detail-status">{currentSelectedItem.inventory?`${currentSelectedItem.inventory.available} ${currentSelectedItem.satuan}`:tr('Belum diverifikasi', 'Not verified')}</dd></div>
             </dl>
-            <p className="sl-item-detail-availability">{tr('Ketersediaan untuk tanggal pilihanmu akan diperiksa petugas setelah pengajuan dikirim.', 'Staff will check availability for your selected dates after you submit a request.')}</p>
+            <p className="sl-item-detail-availability">{currentSelectedItem.inventory?tr('Jumlah diperbarui dari catatan gudang. Petugas tetap memeriksa kondisi fisik dan jadwal sebelum pengajuan disetujui.', 'Quantity updates from warehouse records. Staff still verify physical condition and schedule before approval.'):tr('Ketersediaan untuk tanggal pilihanmu akan diperiksa petugas setelah pengajuan dikirim.', 'Staff will check availability for your selected dates after you submit a request.')}</p>
           </>}
           <div className="sl-item-detail-footer">
             <span>{tr('Data mengikuti inventaris SmartLend', 'Data follows the SmartLend inventory')}</span>

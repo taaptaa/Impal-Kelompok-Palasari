@@ -16,12 +16,14 @@ export function CartSummary({items,plan,onChange,onBrowse,onApply,applyLabel='Aj
   const [message,setMessage]=useState('');
   const chosen=items.filter(item=>plan[item.id_barang]>0);
   const signature=JSON.stringify(plan);
+  const overAvailability=chosen.some(item=>item.inventory&&plan[item.id_barang]>item.inventory.available);
   const pending=chosen.some(item=>drafts[item.id_barang]!==undefined&&drafts[item.id_barang]!==String(plan[item.id_barang]))||Object.values(errors).some(Boolean);
-  useEffect(()=>{onValidityChange?.(!pending);},[pending,onValidityChange]);
+  useEffect(()=>{onValidityChange?.(!pending&&!overAvailability);},[pending,overAvailability,onValidityChange]);
   useEffect(()=>{setDrafts({});setErrors({});},[signature]);
   const save=(item:CatalogItem,value:string)=>{
+    const max=Math.max(0,item.inventory?.available??item.stok_total);
     const quantity=Number(value);
-    if(!Number.isSafeInteger(quantity)||quantity<1||quantity>item.stok_total){setErrors(previous=>({...previous,[item.id_barang]:`Jumlah harus bulat 1–${item.stok_total}. Ini batas stok total, bukan ketersediaan.`}));return;}
+    if(!Number.isSafeInteger(quantity)||quantity<1||quantity>max){setErrors(previous=>({...previous,[item.id_barang]:max===0?'Barang sedang tidak tersedia menurut catatan gudang. Hapus dari keranjang atau pilih barang lain.':`Jumlah harus bulat 1–${max} ${item.satuan} sesuai stok terbaru.`}));return;}
     onChange?.(item.id_barang,quantity);setDrafts(previous=>({...previous,[item.id_barang]:String(quantity)}));setErrors(previous=>({...previous,[item.id_barang]:''}));setMessage(`Jumlah ${item.nama_barang} diperbarui. Stok tidak berubah.`);
   };
   const headingId = form ? 'checkout-cart-heading' : 'plan-heading';
@@ -35,24 +37,27 @@ export function CartSummary({items,plan,onChange,onBrowse,onApply,applyLabel='Aj
       <ul>{chosen.map(item=><li className="sl-cart-row" key={item.id_barang} data-loan-form-item={form?item.id_barang:undefined}>
       <InventoryVisual name={item.nama_barang} code={item.kode_barang} className="h-20" />
       <div className="min-w-0 text-sm break-words"><h3 className="font-semibold text-base">{itemName(item.kode_barang, item.nama_barang)}</h3><p className="text-xs text-slate-600">{item.kode_barang} · {item.jenis}</p>
-        <p data-plan-summary={item.id_barang}>{plan[item.id_barang]} {item.satuan}</p><p className="text-xs text-slate-600">{tr('Stok total:', 'Total stock:')} {item.stok_total} {item.satuan}</p></div>
+        <p data-plan-summary={item.id_barang}>{plan[item.id_barang]} {item.satuan}</p><p className="text-xs text-slate-600">{tr('Stok tercatat:', 'Recorded stock:')} {item.stok_total} {item.satuan}</p>
+        {item.inventory&&<p className="text-xs text-slate-600">Tersedia menurut catatan: {item.inventory.available} {item.satuan}</p>}</div>
       {onChange&&<div className="sl-cart-controls">
         <button type="button" disabled={disabled||plan[item.id_barang]<=1} aria-label={`Kurangi ${item.nama_barang}`} onClick={()=>save(item,String(plan[item.id_barang]-1))} className="border rounded-lg px-4 disabled:opacity-40">−</button>
-        <label className="text-xs text-slate-600">{tr('Jumlah', 'Quantity')} ({item.satuan})<input id={`${form?'checkout':'summary-plan'}-${item.id_barang}`} type="number" min={1} max={item.stok_total} step={1} disabled={disabled} value={drafts[item.id_barang]??plan[item.id_barang]} onChange={event=>setDrafts(previous=>({...previous,[item.id_barang]:event.target.value}))} aria-label={`${tr('Jumlah keranjang', 'Cart quantity')} ${item.nama_barang}`} aria-invalid={!!errors[item.id_barang]} aria-describedby={errors[item.id_barang]?`cart-error-${item.id_barang}`:undefined} className="block mt-1 border rounded-lg px-2 bg-white" /></label>
-        <button type="button" disabled={disabled||plan[item.id_barang]>=item.stok_total} aria-label={`Tambah jumlah ${item.nama_barang}`} onClick={()=>save(item,String(plan[item.id_barang]+1))} className="border rounded-lg px-4 disabled:opacity-40">+</button>
+        <label className="text-xs text-slate-600">{tr('Jumlah', 'Quantity')} ({item.satuan})<input id={`${form?'checkout':'summary-plan'}-${item.id_barang}`} type="number" min={1} max={Math.max(0,item.inventory?.available??item.stok_total)} step={1} disabled={disabled||(item.inventory?.available===0)} value={drafts[item.id_barang]??plan[item.id_barang]} onChange={event=>setDrafts(previous=>({...previous,[item.id_barang]:event.target.value}))} aria-label={`${tr('Jumlah keranjang', 'Cart quantity')} ${item.nama_barang}`} aria-invalid={!!errors[item.id_barang]||!!(item.inventory&&plan[item.id_barang]>item.inventory.available)} aria-describedby={errors[item.id_barang]?`cart-error-${item.id_barang}`:item.inventory&&plan[item.id_barang]>item.inventory.available?`cart-stock-error-${item.id_barang}`:undefined} className="block mt-1 border rounded-lg px-2 bg-white" /></label>
+        <button type="button" disabled={disabled||plan[item.id_barang]>=Math.max(0,item.inventory?.available??item.stok_total)} aria-label={`Tambah jumlah ${item.nama_barang}`} onClick={()=>save(item,String(plan[item.id_barang]+1))} className="border rounded-lg px-4 disabled:opacity-40">+</button>
         <button type="button" disabled={disabled} data-plan-save={item.id_barang} onClick={()=>save(item,drafts[item.id_barang]??String(plan[item.id_barang]))} className="border rounded-lg px-3 font-semibold disabled:opacity-40">{tr('Simpan jumlah', 'Save quantity')}</button>
         <button type="button" disabled={disabled} onClick={()=>{onChange(item.id_barang,0);setMessage(`${item.nama_barang} dihapus dari keranjang. Stok tidak berubah.`);}} className="text-[#9A1823] px-2 underline disabled:opacity-40" aria-label={`${tr('Hapus dari Keranjang', 'Remove from Cart')} ${item.nama_barang}`}>{tr('Hapus', 'Remove')} {item.nama_barang}</button>
       </div>}
       {errors[item.id_barang]&&<p id={`cart-error-${item.id_barang}`} role="alert" className="col-span-full text-sm text-red-700">{errors[item.id_barang]}</p>}
+      {item.inventory&&plan[item.id_barang]>item.inventory.available&&<p id={`cart-stock-error-${item.id_barang}`} role="alert" className="col-span-full text-sm text-amber-900">Stok terbaru hanya {item.inventory.available} {item.satuan}. Sesuaikan jumlah atau hapus barang dari keranjang.</p>}
       </li>)}</ul>
     </div>
     <div className="sl-cart-footer">
     <p className="font-semibold text-sm my-4" data-cart-totals>{chosen.length} {tr('jenis barang', 'item types')} · {chosen.reduce((total,item)=>total+plan[item.id_barang],0)} {tr('unit barang', 'units')}</p>
     {pending&&<p role="status" className="text-sm text-amber-900">Simpan atau perbaiki perubahan jumlah sebelum melanjutkan. Jumlah terkirim masih mengikuti ringkasan.</p>}
+    {overAvailability&&<p role="alert" className="text-sm text-amber-900">Stok berubah sejak barang masuk ke keranjang. Sesuaikan jumlah setiap barang sebelum melanjutkan.</p>}
     <p role="status" className="text-sm text-slate-600" aria-live="polite">{message}</p>
     <div className="flex flex-wrap gap-3 mt-4">
       {onBrowse&&<button type="button" disabled={disabled} onClick={onBrowse} className="px-4 min-h-11 border rounded-xl bg-white font-semibold disabled:opacity-40">{tr('Tambah Barang', 'Add Items')}</button>}
-      {onApply&&<button type="button" data-loan-apply disabled={disabled||pending||!chosen.length} onClick={onApply} className="px-5 min-h-11 rounded-xl bg-[#BE1E2D] text-white font-semibold disabled:opacity-50">{tr(applyLabel, applyLabel === 'Ajukan Peminjaman' ? 'Request Loan' : applyLabel)}</button>}
+      {onApply&&<button type="button" data-loan-apply disabled={disabled||pending||overAvailability||!chosen.length} onClick={onApply} className="px-5 min-h-11 rounded-xl bg-[#BE1E2D] text-white font-semibold disabled:opacity-50">{tr(applyLabel, applyLabel === 'Ajukan Peminjaman' ? 'Request Loan' : applyLabel)}</button>}
     </div>
     </div>
   </section>;

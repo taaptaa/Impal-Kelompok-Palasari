@@ -1,6 +1,7 @@
 // Proposed optional form contract. No institutional NIM or legal-policy claims.
 export const ACKNOWLEDGEMENT_VERSION='submission-info-v1';
 export const ACKNOWLEDGEMENT_TEXT='Saya memahami bahwa pengajuan menunggu pemeriksaan Admin, bukan reservasi atau persetujuan, dan ketersediaan barang belum diverifikasi.';
+export const ITEM_LOAN_CONSENT_TEXT='Saya telah membaca dan menyetujui Ketentuan Peminjaman Barang.';
 export const ROOM_ACKNOWLEDGEMENT_TEXT='Saya memahami bahwa pengajuan menunggu pemeriksaan Admin dan ketersediaan ruangan perlu dikonfirmasi.';
 export const FORM_LIMITS=Object.freeze({phone:24,borrowerIdentifier:40,unit:120,activityName:120,activityLocation:160,activityDescription:1000});
 export const emptyFormDetails=()=>({phone:'',borrowerIdentifier:'',unit:'',activityName:'',activityLocation:'',activityDescription:'',acknowledgement:{version:ACKNOWLEDGEMENT_VERSION,accepted:false}});
@@ -18,7 +19,7 @@ export function validateFormDetails(value) {
   if(!errors.borrowerIdentifier&&/[\r\n\t]/.test(value.borrowerIdentifier))errors.borrowerIdentifier='ID peminjam tidak boleh berisi baris baru atau tab.';
   for(const key of ['activityName','activityLocation'])if(!errors[key]&&!value[key].trim())errors[key]='Wajib diisi untuk formulir lengkap.';
   const ack=value.acknowledgement;
-  if(!ack||typeof ack!=='object'||Array.isArray(ack)||Object.keys(ack).sort().join(',')!=='accepted,version'||ack.version!==ACKNOWLEDGEMENT_VERSION||ack.accepted!==true)errors.acknowledgement='Baca dan centang konfirmasi informasi pengajuan.';
+  if(!ack||typeof ack!=='object'||Array.isArray(ack)||Object.keys(ack).sort().join(',')!=='accepted,version'||ack.version!==ACKNOWLEDGEMENT_VERSION||ack.accepted!==true)errors.acknowledgement='Baca dan setujui ketentuan sebelum mengirim pengajuan.';
   return errors;
 }
 // Read model differs from input: acknowledgement time is always assigned by server.
