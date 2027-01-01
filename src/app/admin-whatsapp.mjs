@@ -34,9 +34,9 @@ export function whatsappDecisionLink({ phone, number, status, rejectionReason, r
     ? [
         room.requestMode === 'public' && room.tariff != null ? `Tarif sewa flat per sekali pakai yang telah dikonfirmasi: ${formatRoomTariff(room.tariff)}.` : '',
         room.requestMode === 'public'
-          ? room.paymentInstruction || (room.tariff == null
-            ? 'Mohon menunggu konfirmasi tarif dan petunjuk pembayaran resmi dari pengelola sebelum melakukan pembayaran.'
-            : 'Mohon lakukan pembayaran setelah pengelola menyampaikan petunjuk pembayaran resmi.')
+          ? room.tariff == null
+            ? `Mohon menunggu konfirmasi tarif sebelum melakukan pembayaran. ${room.paymentInstruction || officialRoomPaymentInstruction()}`
+            : room.paymentInstruction || officialRoomPaymentInstruction()
           : 'Silakan datang ke Kantor Operasional SmartLend sesuai jadwal yang disetujui untuk konfirmasi akses ruangan.',
         `Lokasi Kantor Operasional SmartLend (Google Maps): ${SMARTLEND_OPERATIONAL_MAP_URL}`,
       ]
