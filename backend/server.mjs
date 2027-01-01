@@ -58,7 +58,7 @@ export function makeServer(db,origin='http://127.0.0.1:3000',{demoIntakeOwner,de
      const roomConfirmationPublic=path==='/api/public/room-rental-confirmations/verify'||path==='/api/public/room-rental-confirmations/submit';
      const adminDocument=path.match(/^\/api\/admin\/loans\/([1-9]\d*)\/documents\/(identity|proposal)$/);
      const warehouseAction=path.match(/^\/api\/warehouse\/item-loans\/([1-9]\d*)\/(ready|pickup|return|loss)$/);
-     const warehouseQueue=path==='/api/warehouse/item-loans';
+      const warehouseQueue=path==='/api/warehouse/item-loans';
      const adminReadiness=()=>({...decisionReadiness(),...(itemWorkflow?{itemWorkflow:true}:{}),...(roomWorkflow?{roomWorkflow:true}:{})});
      const assertStaff=(role,mutation=false)=>{
       const session=auth.current(token);
@@ -73,7 +73,8 @@ export function makeServer(db,origin='http://127.0.0.1:3000',{demoIntakeOwner,de
       if (warehouseQueue && req.method==='GET') {
        const offset=Number(requestUrl.searchParams.get('offset')??'0');
        if (!Number.isSafeInteger(offset)||offset<0||offset>1_000_000) return send(400,{error:'Halaman tidak valid.'});
-       return send(200,itemWorkflow.queue(offset,10,requestUrl.searchParams.get('stage')??'dashboard'));
+       for(const key of requestUrl.searchParams.keys())if(!['offset','stage','q','status'].includes(key)||requestUrl.searchParams.getAll(key).length!==1)return send(400,{error:'Filter antrean tidak valid.'});
+       return send(200,itemWorkflow.queue(offset,10,requestUrl.searchParams.get('stage')??'dashboard',requestUrl.searchParams.get('q')??'',requestUrl.searchParams.get('status')??'all'));
       }
       if (!warehouseAction||req.method!=='POST') return send(405,{error:'Metode tidak diizinkan.'});
      }

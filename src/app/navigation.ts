@@ -2,9 +2,14 @@ export const warehouseStages = {
   'warehouse-prepare': 'prepare',
   'warehouse-handoff': 'handoff',
   'warehouse-returns': 'returns',
+  'warehouse-inventory': 'inventory',
+  'warehouse-room-dashboard': 'room-dashboard',
+  'warehouse-room-requests': 'room-requests',
+  'warehouse-room-schedule': 'room-schedule',
 } as const;
 export type WarehouseScreen = keyof typeof warehouseStages;
-export type WarehouseStage = 'dashboard' | typeof warehouseStages[WarehouseScreen];
+export type WarehouseItemStage = 'dashboard' | 'prepare' | 'handoff' | 'returns';
+export type WarehouseStage = WarehouseItemStage | 'inventory' | 'room-dashboard' | 'room-requests' | 'room-schedule';
 export type MainScreen = 'home' | 'catalog' | 'rooms' | 'plan' | 'profile' | 'dashboard' | 'loan-form' | 'loans' | 'schedule' | 'credits' | WarehouseScreen;
 
 export function isWarehouseScreen(screen:MainScreen):screen is WarehouseScreen {

@@ -1,19 +1,30 @@
-import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, PackageCheck, RefreshCw } from 'lucide-react';
-import { getStaffInventorySnapshot, type StaffInventorySnapshot } from '../api';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, ArrowRight, PackageCheck, RefreshCw, Search } from 'lucide-react';
+import { getStaffInventorySnapshot, type StaffInventoryItem, type StaffInventorySnapshot } from '../api';
 
 const refreshEvery=10_000;
+type InventoryMode='summary'|'inventory';
+type InventoryFilter='all'|'available'|'low'|'empty';
 function displayTime(value:string) {
-  return new Intl.DateTimeFormat('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(new Date(value));
+  return new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(new Date(value))+' WIB';
 }
+function stockState(item:StaffInventoryItem):Exclude<InventoryFilter,'all'> {
+  if(item.available===0)return 'empty';
+  if(item.available<=2)return 'low';
+  return 'available';
+}
+const stateLabel:Record<Exclude<InventoryFilter,'all'>,string>={available:'Tersedia',low:'Sisa ≤ 2',empty:'Habis'};
 
-export function StaffInventoryPanel() {
+export function StaffInventoryPanel({mode='inventory',onNavigate}:{mode?:InventoryMode;onNavigate?:()=>void}) {
   const [snapshot,setSnapshot]=useState<StaffInventorySnapshot|null>(null);
   const [error,setError]=useState('');
   const [loading,setLoading]=useState(true);
   const [refreshing,setRefreshing]=useState(false);
   const [revision,setRevision]=useState(0);
+  const [search,setSearch]=useState('');
+  const [filter,setFilter]=useState<InventoryFilter>('all');
   const hasSnapshot=useRef(false);
+  const summary=mode==='summary';
 
   useEffect(()=>{
     let active=true;
@@ -50,36 +61,60 @@ export function StaffInventoryPanel() {
     return()=>{active=false;window.clearTimeout(timer);controller?.abort();document.removeEventListener('visibilitychange',onVisibility);window.removeEventListener('smartlend:inventory-changed',onInventoryChanged);};
   },[revision]);
 
-  return <section aria-labelledby="staff-inventory-title" className="sl-admin-queue sl-staff-inventory-panel">
+  const items=useMemo(()=>{
+    const rows=snapshot?.items??[];
+    const term=search.trim().toLocaleLowerCase('id-ID');
+    return rows.filter(item=>(!term||`${item.name} ${item.code}`.toLocaleLowerCase('id-ID').includes(term))&&(filter==='all'||stockState(item)===filter))
+      .sort((a,b)=>a.name.localeCompare(b.name,'id-ID')||a.code.localeCompare(b.code,'id-ID'));
+  },[snapshot,search,filter]);
+  const shown=summary?items.slice(0,5):items;
+
+  return <section aria-labelledby="staff-inventory-title" className={`sl-admin-queue sl-staff-inventory-panel${summary?' is-summary':''}`}>
     <div className="sl-staff-section-heading">
-      <div><p className="sl-staff-eyebrow">Pemantauan inventaris</p><h2 id="staff-inventory-title">Stok barang</h2></div>
-      <button type="button" className="sl-staff-action" disabled={loading||refreshing} onClick={()=>setRevision(value=>value+1)}>
-        <RefreshCw size={16} aria-hidden="true"/>{refreshing?'Memperbarui…':'Muat ulang stok'}
-      </button>
+      <div><p className="sl-staff-eyebrow">{summary?'Ringkasan stok gudang':'Catatan inventaris'}</p><h2 id="staff-inventory-title">{summary?'Stok tercatat':'Inventaris barang'}</h2></div>
+      <div className="sl-inventory-heading-actions">
+        {summary&&onNavigate&&<button type="button" className="sl-staff-action" onClick={onNavigate}>Lihat semua inventaris <ArrowRight size={16} aria-hidden="true"/></button>}
+        <button type="button" className="sl-staff-action" disabled={loading||refreshing} onClick={()=>setRevision(value=>value+1)}>
+          <RefreshCw size={16} aria-hidden="true"/>{refreshing?'Memperbarui…':'Muat ulang'}
+        </button>
+      </div>
     </div>
-    <p className="mt-2 text-sm text-slate-600">Jumlah berubah otomatis mengikuti catatan serah terima, pengembalian, kerusakan, dan kehilangan.</p>
+    {!summary&&<div className="sl-inventory-filters">
+      <label className="sl-staff-search"><span className="sr-only">Cari nama atau kode barang</span><Search size={16} aria-hidden="true"/><input value={search} onChange={event=>setSearch(event.target.value)} placeholder="Cari nama atau kode barang" /></label>
+      <label><span className="sr-only">Filter ketersediaan menurut catatan</span><select value={filter} onChange={event=>setFilter(event.target.value as InventoryFilter)}>
+        <option value="all">Semua status</option><option value="available">Tersedia</option><option value="low">Sisa ≤ 2</option><option value="empty">Habis</option>
+      </select></label>
+    </div>}
+    <p className="sl-inventory-explainer">Unit tersedia dihitung dari stok layak dikurangi jumlah yang masih tercatat dipinjam. Angka ini belum mencocokkan kondisi fisik.</p>
     {loading&&!snapshot&&<p role="status" className="mt-4 text-sm text-slate-600">Memuat stok inventaris…</p>}
-    {error&&!snapshot&&<p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-    {error&&snapshot&&<p role="status" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Pembaruan otomatis gagal. Angka yang terlihat adalah pembacaan terakhir.</p>}
+    {error&&!snapshot&&<p role="alert" className="sl-staff-load-error">{error}</p>}
+    {error&&snapshot&&<p role="status" className="sl-staff-stale-note">Pembaruan gagal: {error} Data di bawah adalah pembacaan terakhir.</p>}
     {snapshot&&<>
-      <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-600">
-        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 font-semibold text-amber-900"><AlertTriangle size={13} aria-hidden="true"/>Baseline belum diverifikasi</span>
-        <span>Terakhir dibaca {displayTime(snapshot.asOf)} · pembaruan otomatis tiap 10 detik</span>
-      </p>
-      {!snapshot.items.length?<p className="sl-staff-empty mt-4"><PackageCheck size={22} aria-hidden="true"/>Belum ada barang portabel pada inventaris.</p>:
-        <ul className="sl-staff-inventory-list mt-4">
-          {snapshot.items.map(item=><li key={item.itemId} className="sl-staff-inventory-item" data-inventory-item={item.code}>
-            <div className="sl-staff-inventory-item-heading"><div><h3>{item.name}</h3><p>{item.code}</p></div><strong data-inventory-available={item.available} className={item.available===0?'is-empty':''}>{item.available===0?'Habis':`${item.available} ${item.unit} di gudang`}</strong></div>
-            <dl className="sl-staff-inventory-metrics">
-              <div><dt>Stok tercatat</dt><dd>{item.stockTotal} {item.unit}</dd></div>
-              <div><dt>Sedang dipinjam</dt><dd>{item.borrowed} {item.unit}</dd></div>
-              <div><dt>Rusak</dt><dd>{item.damaged} {item.unit}</dd></div>
-              <div><dt>Hilang</dt><dd>{item.missing} {item.unit}</dd></div>
-              <div><dt>Layak menurut catatan</dt><dd>{item.serviceable} {item.unit}</dd></div>
-            </dl>
-          </li>)}
-        </ul>}
-      <p className="mt-4 text-xs leading-5 text-slate-600">Angka “di gudang” dihitung dari stok tercatat dikurangi unit rusak, hilang, dan yang masih dipinjam. Petugas tetap perlu mencocokkan angka dengan kondisi fisik sebelum memastikan ketersediaan.</p>
+      <p className="sl-inventory-meta"><span><AlertTriangle size={14} aria-hidden="true"/>Catatan fisik belum dicocokkan</span><span>Data dibaca {displayTime(snapshot.asOf)} · diperbarui tiap 10 detik</span>{!summary&&<span>{items.length} barang ditampilkan</span>}</p>
+      {!items.length?<p className="sl-staff-empty"><PackageCheck size={22} aria-hidden="true"/>{search||filter!=='all'?'Tidak ada barang yang cocok dengan filter.':'Belum ada barang portabel pada inventaris.'}</p>:
+        <>
+          <div className="sl-inventory-table-wrap">
+            <table className="sl-inventory-table"><caption className="sr-only">Stok barang yang tercatat dalam SmartLend</caption>
+              <thead><tr><th scope="col">Barang</th><th scope="col">Kode</th><th scope="col">Total</th><th scope="col">Dipinjam</th>{!summary&&<><th scope="col">Rusak</th><th scope="col">Hilang</th><th scope="col">Layak</th></>}<th scope="col">Tersedia menurut catatan</th>{!summary&&<th scope="col">Indikator</th>}</tr></thead>
+              <tbody>{shown.map(item=><tr key={item.itemId}>
+                <th scope="row">{item.name}</th><td>{item.code}</td><td>{item.stockTotal} {item.unit}</td><td>{item.borrowed} {item.unit}</td>
+                {!summary&&<><td>{item.damaged} {item.unit}</td><td>{item.missing} {item.unit}</td><td>{item.serviceable} {item.unit}</td></>}
+                <td><strong className={item.available===0?'is-empty':''}>{item.available===0?'Habis':`${item.available} ${item.unit}`}</strong></td>
+                {!summary&&<td><span className={`sl-inventory-status is-${stockState(item)}`}>{stateLabel[stockState(item)]}</span></td>}
+              </tr>)}</tbody>
+            </table>
+          </div>
+          <ul className="sl-inventory-mobile-list" aria-label="Inventaris barang">
+            {shown.map(item=><li key={item.itemId}>
+              <div><h3>{item.name}</h3><p>{item.code} · {item.unit}</p></div>
+              <strong className={item.available===0?'is-empty':''}>{item.available===0?'Habis':`${item.available} tersedia`}</strong>
+              <dl><div><dt>Total</dt><dd>{item.stockTotal}</dd></div><div><dt>Dipinjam</dt><dd>{item.borrowed}</dd></div>
+                {!summary&&<><div><dt>Rusak</dt><dd>{item.damaged}</dd></div><div><dt>Hilang</dt><dd>{item.missing}</dd></div><div><dt>Layak</dt><dd>{item.serviceable}</dd></div></>}
+              </dl>
+            </li>)}
+          </ul>
+        </>}
+      <p className="sl-inventory-footnote">Status “Sisa ≤ 2” adalah penanda tampilan untuk stok tercatat, bukan batas ketersediaan resmi. Cocokkan kondisi dan jadwal sebelum memastikan barang tersedia.</p>
     </>}
   </section>;
 }

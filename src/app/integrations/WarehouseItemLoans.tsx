@@ -1,26 +1,29 @@
 import { useEffect, useRef, useState } from 'react';
-import { Package, RefreshCw } from 'lucide-react';
+import { Package, RefreshCw, Search } from 'lucide-react';
 import { getWarehouseItemLoans, type WarehouseItemAction, type WarehouseItemLoan, type WarehouseItemLoanList } from '../api';
 import { campusTime, loanStatusLabels } from '../components/LoanSummary';
 import type { RemoteView } from '../components/loans/view-contracts';
-import type { WarehouseStage } from '../navigation';
+import type { WarehouseItemStage } from '../navigation';
 import { outstanding, remainingPickup, warehouseActionLabels, WarehouseOperationDialog } from './WarehouseOperationDialog';
 
-const stageTitles={dashboard:'Antrean Peminjaman Barang',prepare:'Barang Perlu Disiapkan',handoff:'Daftar Serah Terima',returns:'Pengembalian dan Insiden'};
+const stageTitles={dashboard:'Antrean yang perlu tindakan',prepare:'Barang perlu disiapkan',handoff:'Daftar serah terima',returns:'Pengembalian dan insiden'};
 const eventLabels={ready:'Barang disiapkan',pickup:'Serah terima',return:'Pengembalian',loss:'Laporan kehilangan'};
 const rowLabels={ready:'Periksa dan Siapkan',pickup:'Catat Serah Terima',return:'Catat Pengembalian',loss:'Laporkan Barang Hilang'};
 
-function matchesStage(loan:WarehouseItemLoan,stage:WarehouseStage) {
+function matchesStage(loan:WarehouseItemLoan,stage:WarehouseItemStage) {
   if(stage==='prepare')return loan.status==='disetujui'&&!loan.ready;
   if(stage==='handoff')return ['disetujui','dipinjam'].includes(loan.status)&&loan.ready&&loan.items.some(item=>remainingPickup(loan,item)>0);
   if(stage==='returns')return loan.status==='dipinjam'||loan.status==='selesai';
   return true;
 }
 
-export function WarehouseItemLoans({stage='dashboard'}:{stage?:WarehouseStage}) {
+export function WarehouseItemLoans({stage='dashboard'}:{stage?:WarehouseItemStage}) {
   const [view,setView]=useState<RemoteView<WarehouseItemLoanList|null>>({state:'loading'});
+  const [lastData,setLastData]=useState<WarehouseItemLoanList|null>(null);
   const [offset,setOffset]=useState(0);
   const [revision,setRevision]=useState(0);
+  const [search,setSearch]=useState('');
+  const [status,setStatus]=useState('all');
   const [now,setNow]=useState(()=>new Date().toISOString());
   const [message,setMessage]=useState('');
   const [target,setTarget]=useState<{loan:WarehouseItemLoan;action:WarehouseItemAction;conditionTracking:boolean}|null>(null);
@@ -40,29 +43,41 @@ export function WarehouseItemLoans({stage='dashboard'}:{stage?:WarehouseStage}) 
   },[]);
   useEffect(()=>{
     const controller=new AbortController();
-    const queryKey=`${stage}:${offset}`;
-    if(previousQuery.current!==queryKey){previousQuery.current=queryKey;setView({state:'loading'});}
-    getWarehouseItemLoans(offset,stage,controller.signal).then(data=>{
-      if(!controller.signal.aborted)setView({state:'ready',data});
+    const queryKey=`${stage}:${offset}:${search.trim()}:${status}`;
+    if(previousQuery.current!==queryKey){previousQuery.current=queryKey;setView({state:'loading'});setLastData(null);}
+    getWarehouseItemLoans(offset,stage,controller.signal,search.trim(),status).then(data=>{
+      if(!controller.signal.aborted){setView({state:'ready',data});setLastData(data);}
     }).catch(failure=>{
       if(!controller.signal.aborted)setView({state:'error',message:failure instanceof Error?failure.message:'Antrean barang gagal dimuat.'});
     });
     return()=>controller.abort();
-  },[offset,revision,stage]);
-  const data=view.state==='ready'?view.data:null;
+  },[offset,revision,stage,search,status]);
+  const data=view.state==='ready'?view.data:lastData;
   const conditionTracking=data?.conditionTracking===true;
   const loans=data?.loans.filter(loan=>matchesStage(loan,stage))??[];
   if(view.state==='ready'&&!data)return null;
 
   return <section aria-labelledby="warehouse-items-title" className="sl-admin-queue sl-warehouse-rentals">
     <div className="sl-staff-section-heading">
-      <h2 id="warehouse-items-title" ref={heading} tabIndex={-1}>{stageTitles[stage]}</h2>
-      <button type="button" className="sl-staff-action" disabled={view.state==='loading'} onClick={()=>setRevision(value=>value+1)}><RefreshCw size={16} aria-hidden="true"/> Muat Ulang Barang</button>
+      <div><h2 id="warehouse-items-title" ref={heading} tabIndex={-1}>{stageTitles[stage]}</h2>{data?.asOf&&<p className="sl-staff-muted">Data dibaca {campusTime(data.asOf)} · diperbarui otomatis tiap 10 detik</p>}</div>
+      <button type="button" className="sl-staff-action" disabled={view.state==='loading'&&!data} onClick={()=>setRevision(value=>value+1)}><RefreshCw size={16} aria-hidden="true"/> Muat ulang</button>
+    </div>
+    <div className="sl-warehouse-filters">
+      <label className="sl-staff-search"><span className="sr-only">Cari nomor pengajuan, nama peminjam, atau barang</span><Search size={16} aria-hidden="true"/><input value={search} maxLength={80} onChange={event=>{setSearch(event.target.value);setOffset(0);}} placeholder="Cari nomor, peminjam, atau barang…" /></label>
+      <label><span className="sr-only">Filter status pengajuan barang</span><select value={status} onChange={event=>{setStatus(event.target.value);setOffset(0);}}><option value="all">Semua status</option>{Object.entries(loanStatusLabels).map(([value,label])=><option value={value} key={value}>{label}</option>)}</select></label>
     </div>
     {message&&<p className="sl-logistics-success" role="status">{message}</p>}
     {view.state==='loading'&&<p role="status">Memuat antrean peminjaman barang…</p>}
-    {view.state==='error'&&<p role="alert" className="text-red-800">{view.message}</p>}
+    {view.state==='error'&&!data&&<p role="alert" className="text-red-800">{view.message}</p>}
+    {view.state==='error'&&data&&<p role="status" className="sl-staff-stale-note">Pembaruan gagal: {view.message} Data di bawah adalah pembacaan terakhir.</p>}
     {data&&<>
+      {stage==='dashboard'&&data.summary&&<dl className="sl-warehouse-summary" aria-label="Ringkasan pekerjaan barang">
+        <div><dt>Perlu disiapkan</dt><dd>{data.summary.needsPreparation}</dd></div>
+        <div><dt>Siap diambil</dt><dd>{data.summary.readyPickup}</dd></div>
+        <div><dt>Sedang dipinjam</dt><dd>{data.summary.borrowed}</dd></div>
+        <div><dt>Terlambat kembali</dt><dd>{data.summary.overdue}</dd></div>
+      </dl>}
+      {typeof data.total==='number'&&<p className="sl-admin-result-count">{data.total} pengajuan cocok dengan filter ini</p>}
       {!loans.length&&<p className="sl-staff-empty"><Package size={24} aria-hidden="true"/> Belum ada pengajuan pada tahap ini.</p>}
       <ul className="sl-warehouse-rental-list">
         {loans.map(loan=>{

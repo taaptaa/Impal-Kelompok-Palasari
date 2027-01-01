@@ -154,9 +154,9 @@ export class LoanReadService {
   }
   demoRoomRentals(search, demoRoomIds, demoVenueIds = []) {
     parameters(search, ['limit','offset']);
-    const { loans, pagination } = this.list(search, demoRoomIds, demoVenueIds);
-    return { pagination, loans: loans.map(({ id, number, startsAt, endsAt, reason, status, borrower, room }) => ({
-      id, number, startsAt, endsAt, reason, status, borrowerName: borrower.name, room,
+    const { loans, pagination, asOf } = this.list(search, demoRoomIds, demoVenueIds);
+    return { asOf, pagination, loans: loans.map(({ id, number, startsAt, endsAt, reason, status, borrower, room, details }) => ({
+      id, number, startsAt, endsAt, reason, status, borrowerName: borrower.name, borrowerPhone: details?.phone ?? null, room,
     })) };
   }
   detail(id) {

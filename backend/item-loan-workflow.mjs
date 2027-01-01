@@ -17,7 +17,11 @@ const transitions = {
   reject: { from: 'menunggu', to: 'ditolak' },
 };
 const warehouseStages = {
-  dashboard: '',
+  dashboard: `AND (
+    (p.status='disetujui' AND NOT EXISTS (SELECT 1 FROM riwayat_peminjaman_barang WHERE id_peminjaman=p.id_peminjaman AND aksi='ready'))
+    OR EXISTS (SELECT 1 FROM progres_barang v WHERE v.id_peminjaman=p.id_peminjaman AND v.prepared>v.handed)
+    OR EXISTS (SELECT 1 FROM progres_barang v WHERE v.id_peminjaman=p.id_peminjaman AND v.handed>v.good+v.damaged+v.missing)
+  )`,
   prepare: "AND p.status='disetujui' AND NOT EXISTS (SELECT 1 FROM operasi_barang WHERE id_peminjaman=p.id_peminjaman AND tipe='ready')",
   handoff: `AND p.status IN ('disetujui','dipinjam') AND EXISTS (
     SELECT 1 FROM progres_barang v WHERE v.id_peminjaman=p.id_peminjaman AND v.prepared>v.handed)`,
@@ -210,15 +214,52 @@ export class ItemLoanWorkflow {
     } catch (error) { this.db.exec('ROLLBACK'); throw error; }
   }
 
-  queue(offset, limit, stage) {
+  queue(offset, limit, stage, search='', status='all') {
     if (!Object.hasOwn(warehouseStages,stage)) throw loanError(400,'Tahap logistik tidak dikenal.');
+    const term=typeof search==='string'?search.trim():'';
+    const statuses=['menunggu','disetujui','dipinjam','selesai','ditolak','dibatalkan'];
+    if(term.length>80||/[\p{Cc}]/u.test(term)||!['all',...statuses].includes(status)) throw loanError(400,'Filter antrean tidak valid.');
+    const asOf=new Date().toISOString();
+    const conditions=[];
+    const values=[];
+    if(term){
+      const pattern=`%${term.replace(/[\\%_]/g,'\\$&')}%`;
+      conditions.push(`AND (p.kode_peminjaman LIKE ? ESCAPE '\\' OR g.nama LIKE ? ESCAPE '\\' OR EXISTS (
+        SELECT 1 FROM detail_barang d JOIN barang b USING (id_barang) WHERE d.id_peminjaman=p.id_peminjaman AND (b.nama_barang LIKE ? ESCAPE '\\' OR b.kode_barang LIKE ? ESCAPE '\\')
+      ))`);
+      values.push(pattern,pattern,pattern,pattern);
+    }
+    if(status!=='all'){conditions.push('AND p.status=?');values.push(status);}
+    const where=`WHERE 1=1 ${warehouseStages[stage]} ${conditions.join(' ')}`;
+    const total=this.db.prepare(`SELECT COUNT(*) AS total FROM alur_peminjaman_barang a JOIN peminjaman p USING (id_peminjaman) JOIN pengajuan_publik g USING (id_peminjaman) ${where}`).get(...values).total;
     const loans = this.db.prepare(`SELECT p.id_peminjaman AS id,p.kode_peminjaman AS number,p.waktu_mulai AS startsAt,p.waktu_selesai AS endsAt,p.status,g.nama AS borrowerName,
       (SELECT COALESCE(MAX(id_operasi),0) FROM operasi_barang WHERE id_peminjaman=p.id_peminjaman) AS version,
       EXISTS (SELECT 1 FROM riwayat_peminjaman_barang WHERE id_peminjaman=p.id_peminjaman AND aksi='ready') AS ready
       FROM alur_peminjaman_barang a JOIN peminjaman p USING (id_peminjaman) JOIN pengajuan_publik g USING (id_peminjaman)
-      WHERE 1=1 ${warehouseStages[stage]}
-      ORDER BY CASE p.status WHEN 'dipinjam' THEN 0 WHEN 'disetujui' THEN 1 WHEN 'menunggu' THEN 2 ELSE 3 END,p.id_peminjaman DESC LIMIT ? OFFSET ?`).all(limit+1,offset);
+      ${where}
+      ORDER BY CASE p.status WHEN 'dipinjam' THEN 0 WHEN 'disetujui' THEN 1 WHEN 'menunggu' THEN 2 ELSE 3 END,p.id_peminjaman DESC LIMIT ? OFFSET ?`).all(...values,limit,offset);
+    let summary;
+    if (stage==='dashboard') {
+      const row=this.db.prepare(`SELECT
+        COUNT(DISTINCT CASE WHEN p.status='disetujui' AND NOT EXISTS (
+          SELECT 1 FROM riwayat_peminjaman_barang h WHERE h.id_peminjaman=p.id_peminjaman AND h.aksi='ready'
+        ) THEN p.id_peminjaman END) AS needsPreparation,
+        COUNT(DISTINCT CASE WHEN EXISTS (
+          SELECT 1 FROM progres_barang v WHERE v.id_peminjaman=p.id_peminjaman AND v.prepared>v.handed
+        ) THEN p.id_peminjaman END) AS readyPickup,
+        COUNT(DISTINCT CASE WHEN p.status='dipinjam' AND p.waktu_selesai>=? AND EXISTS (
+          SELECT 1 FROM progres_barang v WHERE v.id_peminjaman=p.id_peminjaman AND v.handed>v.good+v.damaged+v.missing
+        ) THEN p.id_peminjaman END) AS borrowed,
+        COUNT(DISTINCT CASE WHEN p.status='dipinjam' AND p.waktu_selesai<? AND EXISTS (
+          SELECT 1 FROM progres_barang v WHERE v.id_peminjaman=p.id_peminjaman AND v.handed>v.good+v.damaged+v.missing
+        ) THEN p.id_peminjaman END) AS overdue
+        FROM alur_peminjaman_barang a JOIN peminjaman p USING (id_peminjaman)`).get(asOf,asOf);
+      summary={needsPreparation:row.needsPreparation,readyPickup:row.readyPickup,borrowed:row.borrowed,overdue:row.overdue};
+    }
     return {
+      asOf,
+      total,
+      ...(summary?{summary}:{}),
       conditionTracking:true, hasMore:loans.length>limit,
       loans:loans.slice(0,limit).map(loan=>({...loan,ready:!!loan.ready,items:this.operations.items(loan.id),history:this.operations.history(loan.id)})),
     };

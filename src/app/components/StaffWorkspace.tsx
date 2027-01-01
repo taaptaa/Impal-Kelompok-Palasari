@@ -1,4 +1,4 @@
-import { Boxes, ClipboardCheck, ClipboardList, Handshake, LogOut, RotateCcw, UserRound } from 'lucide-react';
+import { Boxes, Building2, CalendarDays, ClipboardCheck, ClipboardList, Handshake, LogOut, PackageSearch, RotateCcw, UserRound } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { User } from '../types';
 import type { WarehouseScreen } from '../navigation';
@@ -14,15 +14,24 @@ export function StaffWorkspace({ user, screen, onNavigate, onLogout, children }:
 }) {
   const admin = user.role === 'admin';
   const role = admin ? 'Admin' : 'Petugas Gudang';
-  const warehouseLinks = [
-    {screen:'warehouse-prepare',label:'Daftar Pengambilan',icon:ClipboardCheck},
-    {screen:'warehouse-handoff',label:'Serah Terima',icon:Handshake},
-    {screen:'warehouse-returns',label:'Pengembalian',icon:RotateCcw},
-  ] as const;
-  const links = [
-    { screen: 'dashboard', label: admin ? 'Pengajuan' : 'Dashboard Logistik', icon: admin ? ClipboardList : Boxes },
-    ...(admin?[]:warehouseLinks),
+  const adminLinks = [
+    { screen: 'dashboard', label: 'Pengajuan', icon: ClipboardList },
     { screen: 'profile', label: 'Akun', icon: UserRound },
+  ] as const;
+  const warehouseGroups = [
+    {label:'Barang',links:[
+      {screen:'dashboard',label:'Dashboard Barang',icon:Boxes},
+      {screen:'warehouse-prepare',label:'Daftar Pengambilan',icon:ClipboardCheck},
+      {screen:'warehouse-handoff',label:'Serah Terima',icon:Handshake},
+      {screen:'warehouse-returns',label:'Pengembalian',icon:RotateCcw},
+      {screen:'warehouse-inventory',label:'Inventaris',icon:PackageSearch},
+    ]},
+    {label:'Ruangan',links:[
+      {screen:'warehouse-room-dashboard',label:'Dashboard Ruangan',icon:Building2},
+      {screen:'warehouse-room-requests',label:'Pengajuan Ruangan',icon:ClipboardList},
+      {screen:'warehouse-room-schedule',label:'Jadwal Ruangan',icon:CalendarDays},
+    ]},
+    {label:'Akun',links:[{screen:'profile',label:'Akun',icon:UserRound}]},
   ] as const;
 
   return <div className="sl-staff-workspace" data-workspace={user.role}>
@@ -31,11 +40,16 @@ export function StaffWorkspace({ user, screen, onNavigate, onLogout, children }:
         <span className="sl-staff-brand"><span className="sl-telkom-icon-crop"><img src={telkomLogo} alt="" /></span><strong>SmartLend</strong></span>
       </div>
       <nav className="sl-admin-tabs sl-staff-tabs" aria-label={'Navigasi ' + role}>
-        {links.map(({ screen: target, label, icon: Icon }) => (
+        {admin ? adminLinks.map(({ screen: target, label, icon: Icon }) => (
           <button key={target} type="button" data-nav={target} aria-current={screen === target ? 'page' : undefined} onClick={() => onNavigate(target)}>
             <Icon size={17} aria-hidden="true" />{label}
           </button>
-        ))}
+        )) : warehouseGroups.map(group=><section className="sl-staff-nav-group" aria-label={group.label} key={group.label}>
+          <h2>{group.label}</h2>
+          {group.links.map(({screen:target,label,icon:Icon})=><button key={target} type="button" data-nav={target} aria-current={screen===target?'page':undefined} onClick={()=>onNavigate(target)}>
+            <Icon size={17} aria-hidden="true" />{label}
+          </button>)}
+        </section>)}
       </nav>
       <div className="sl-staff-account-menu">
         <span>{user.name}</span>

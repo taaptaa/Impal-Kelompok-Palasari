@@ -1,5 +1,5 @@
 import type { User, UserRole } from './types';
-import type { WarehouseStage } from './navigation';
+import type { WarehouseItemStage } from './navigation';
 import type { VenueId } from './data/campus-venues';
 import { checkedAdminList, checkedAdminLoan, checkedDecisions, checkedStats, checkedSchedule, scheduleChunks, mergeSegments } from './loan-read-models.mjs';
 import { ACKNOWLEDGEMENT_VERSION, ACKNOWLEDGEMENT_TEXT, FORM_LIMITS, validSavedFormDetails, type FormDetailsInput, type SavedFormDetails } from './loan-form-validation.mjs';
@@ -222,7 +222,8 @@ export type WarehouseItemLoan = Pick<SavedLoan,'id'|'number'|'status'|'startsAt'
 };
 export type WarehouseItem = Pick<SavedLoan['items'][number],'itemId'|'name'|'quantity'|'unit'> &
   Partial<{prepared:number;handed:number;good:number;damaged:number;missing:number}>;
-export interface WarehouseItemLoanList {loans:WarehouseItemLoan[];hasMore:boolean;conditionTracking?:boolean}
+export interface WarehouseItemLoanSummary {needsPreparation:number;readyPickup:number;borrowed:number;overdue:number}
+export interface WarehouseItemLoanList {loans:WarehouseItemLoan[];hasMore:boolean;total?:number;conditionTracking?:boolean;asOf?:string;summary?:WarehouseItemLoanSummary}
 export interface StaffInventoryItem {
   itemId:number;code:string;name:string;unit:string;stockTotal:number;borrowed:number;
   damaged:number;missing:number;serviceable:number;available:number;
@@ -243,9 +244,10 @@ export interface AdminLoan extends Omit<SavedLoan,'borrower'> {
 export interface AdminPagination { total:number; limit:number; offset:number; hasMore:boolean }
 export interface WarehouseRoomRental extends Pick<SavedLoan, 'id' | 'number' | 'startsAt' | 'endsAt' | 'reason' | 'status'> {
   borrowerName: string;
+  borrowerPhone?: string | null;
   room: NonNullable<AdminLoan['room']>;
 }
-export interface WarehouseRoomRentalList { loans: WarehouseRoomRental[]; pagination: AdminPagination }
+export interface WarehouseRoomRentalList { loans: WarehouseRoomRental[]; pagination: AdminPagination; asOf?:string }
 export interface AdminLoanList { loans:AdminLoan[]; pagination:AdminPagination; asOf:string }
 export interface AdminLoanStats {
   total:number;
@@ -282,9 +284,9 @@ function query(values:Record<string,string|number|undefined>) {
 async function readJson(path:string,signal?:AbortSignal) {
   return jsonResponse(await fetch(path,{credentials:'same-origin',signal}));
 }
-export async function getWarehouseRoomRentals(offset: number, signal: AbortSignal): Promise<WarehouseRoomRentalList | null> {
+export async function getWarehouseRoomRentals(offset: number, signal: AbortSignal, limit=100): Promise<WarehouseRoomRentalList | null> {
   try {
-    return await readJson('/api/warehouse/room-rentals?' + query({limit: 10, offset}), signal);
+    return await readJson('/api/warehouse/room-rentals?' + query({limit, offset}), signal);
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) return null;
     throw error;
@@ -315,8 +317,8 @@ export const decideRoomLoan=(id:number,action:'approve'|'reject',input:{reason?:
   updateItemLoan(`/api/admin/loans/${id}/${action}`,'admin',input);
 export const processItemLoan=(id:number,action:WarehouseItemAction,input?:WarehouseActionInput)=>
   updateItemLoan(`/api/warehouse/item-loans/${id}/${action}`,'warehouse',input??{});
-export async function getWarehouseItemLoans(offset:number,stage:WarehouseStage,signal:AbortSignal):Promise<WarehouseItemLoanList|null> {
-  try { return await readJson('/api/warehouse/item-loans?'+query({offset,stage}),signal); }
+export async function getWarehouseItemLoans(offset:number,stage:WarehouseItemStage,signal:AbortSignal,search='',status='all'):Promise<WarehouseItemLoanList|null> {
+  try { return await readJson('/api/warehouse/item-loans?'+query({offset,stage,q:search||undefined,status:status==='all'?undefined:status}),signal); }
   catch(error) { if(error instanceof ApiError&&error.status===404)return null; throw error; }
 }
 export async function getStaffInventorySnapshot(signal?:AbortSignal):Promise<StaffInventorySnapshot> {

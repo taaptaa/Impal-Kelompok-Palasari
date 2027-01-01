@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { User, LoanRequest } from '../types';
 import { LogOut, Search, Package, QrCode, CheckCircle, AlertCircle, Scan, User as UserIcon, Calendar, Hash, RotateCcw, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
-import { WarehouseRoomRentals } from '../integrations/WarehouseRoomRentals';
 import { WarehouseItemLoans } from '../integrations/WarehouseItemLoans';
 import { StaffInventoryPanel } from '../integrations/StaffInventoryPanel';
-import type { WarehouseStage } from '../navigation';
+import { WarehouseRoomWorkspace } from '../integrations/WarehouseRoomRentals';
+import type { MainScreen, WarehouseStage } from '../navigation';
 import telkomLogo from 'figma:asset/623803f2801f48df421c6a73b102830c97d7f2c1.png';
 import telkomBg from 'figma:asset/0e86c95630b818072ace687907edb996034e5029.png';
 
@@ -20,21 +20,31 @@ interface WarehouseDashboardProps {
 type ProcessMode = 'pickup' | 'return';
 type ReturnCondition = 'good' | 'damaged' | 'lost';
 
-const warehouseTitles={dashboard:'Dashboard Logistik',prepare:'Daftar Pengambilan',handoff:'Serah Terima',returns:'Pengembalian'};
+const warehouseTitles={dashboard:'Dashboard Barang',prepare:'Daftar Pengambilan',handoff:'Serah Terima',returns:'Pengembalian',inventory:'Inventaris','room-dashboard':'Dashboard Ruangan','room-requests':'Pengajuan Ruangan','room-schedule':'Jadwal Ruangan'};
 const warehouseDescriptions={
-  dashboard:'Lihat antrean peminjaman dan tindakan Petugas Gudang.',
+  dashboard:'Pantau pekerjaan gudang, status pengambilan, dan catatan stok inventaris.',
   prepare:'Periksa jumlah dan kondisi barang sebelum menandainya siap.',
   handoff:'Verifikasi peminjam dan catat jumlah yang benar-benar diserahkan.',
   returns:'Catat kondisi setiap unit yang kembali dan tindak lanjuti laporan barang hilang.',
+  inventory:'Periksa stok tercatat, jumlah yang sedang dipinjam, dan catatan kondisi barang.',
+  'room-dashboard':'Ringkasan pengajuan dan jadwal ruang yang tercatat untuk ditindaklanjuti bersama Admin.',
+  'room-requests':'Tinjau informasi jadwal dan kebutuhan fasilitas. Keputusan persetujuan tetap ditangani Admin.',
+  'room-schedule':'Jadwal yang tercatat membantu pengecekan. Ketersediaan tetap perlu dikonfirmasi Admin.',
 };
-export function ReadOnlyWarehouseDashboard({stage='dashboard'}:{stage?:WarehouseStage}={}) {
+export function ReadOnlyWarehouseDashboard({stage='dashboard',onNavigate}:{stage?:WarehouseStage;onNavigate:(screen:MainScreen)=>void}={stage:'dashboard',onNavigate:()=>{}}) {
   return <div className="sl-admin-shell sl-admin-dashboard">
     <header className="sl-admin-heading">
       <div><h1>{warehouseTitles[stage]}</h1><p>{warehouseDescriptions[stage]}</p></div>
     </header>
-    {stage==='dashboard'&&<StaffInventoryPanel/>}
-    <WarehouseItemLoans key={stage} stage={stage} />
-    {stage==='dashboard'&&<WarehouseRoomRentals />}
+    {stage==='dashboard'&&<>
+      <WarehouseItemLoans key={stage} stage="dashboard" />
+      <StaffInventoryPanel mode="summary" onNavigate={()=>onNavigate('warehouse-inventory')} />
+    </>}
+    {stage==='inventory'&&<StaffInventoryPanel mode="inventory" />}
+    {stage==='prepare'&&<WarehouseItemLoans key={stage} stage="prepare" />}
+    {stage==='handoff'&&<WarehouseItemLoans key={stage} stage="handoff" />}
+    {stage==='returns'&&<WarehouseItemLoans key={stage} stage="returns" />}
+    {(stage==='room-dashboard'||stage==='room-requests'||stage==='room-schedule')&&<WarehouseRoomWorkspace stage={stage} onNavigate={onNavigate} />}
   </div>;
 }
 

@@ -102,7 +102,7 @@ export function MainApp({ user, onLogout, catalog, rooms, initialView, onLogin, 
     scrollToTop();
   };
   if (staff) return <StaffWorkspace user={staff} screen={screen==='profile'||isWarehouseScreen(screen)?screen:'dashboard'} onNavigate={navigate} onLogout={onLogout}>
-    {staff.role === 'admin' ? <AdminDashboardContainer /> : <ReadOnlyWarehouseDashboard stage={isWarehouseScreen(screen)?warehouseStages[screen]:'dashboard'} />}
+    {staff.role === 'admin' ? <AdminDashboardContainer /> : <ReadOnlyWarehouseDashboard stage={isWarehouseScreen(screen)?warehouseStages[screen]:'dashboard'} onNavigate={navigate} />}
   </StaffWorkspace>;
 
   return <div className="min-h-screen bg-[#F8F7F5] pb-24 lg:pb-0">
