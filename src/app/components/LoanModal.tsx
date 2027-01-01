@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { X, Minus, Plus } from 'lucide-react';
 import { Item } from '../types';
+import { displayInventoryName } from '../data/inventory-display';
 
 interface LoanModalProps {
   item: Item;
@@ -75,7 +76,7 @@ export function LoanModal({ item, onClose, onSubmit }: LoanModalProps) {
             <div className="w-20 h-20 md:w-24 md:h-24 rounded-lg overflow-hidden bg-gray-200 flex-shrink-0">
               <img
                 src={item.imageUrl}
-                alt={item.name}
+                alt={displayInventoryName(item.name)}
                 className="w-full h-full object-cover"
                 onError={(e) => {
                   e.currentTarget.src = 'https://via.placeholder.com/200?text=No+Image';
@@ -84,7 +85,7 @@ export function LoanModal({ item, onClose, onSubmit }: LoanModalProps) {
             </div>
             <div className="flex-1">
               <h3 className="font-semibold mb-1" style={{ color: 'var(--color-navy)' }}>
-                {item.name}
+                {displayInventoryName(item.name)}
               </h3>
               <p className="text-xs mb-2 capitalize" style={{ color: 'var(--color-text-secondary)' }}>
                 {item.category}

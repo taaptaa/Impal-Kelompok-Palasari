@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import { LoanFormDetails } from '../components/LoanFormDetails';
 import { whatsappDecisionLink } from '../admin-whatsapp.mjs';
 import { StaffInventoryPanel } from './StaffInventoryPanel';
+import { displayInventoryCode, displayInventoryName } from '../data/inventory-display';
 
 const blockers:Record<string,string>={capacity_baseline_unverified:'Baseline stok layak pinjam belum diverifikasi.',facility_allocation_policy_unresolved:'Kebijakan alokasi fasilitas ruangan belum disepakati.',return_reconciliation_unverified:'Kondisi dan pengembalian belum direkonsiliasi.',allocation_completeness_unverified:'Kelengkapan alokasi belum terbukti.',legacy_time_zone_unverified:'Zona waktu transaksi legacy belum diverifikasi.',atomic_allocation_contract_missing:'Kontrak alokasi atomik belum diterapkan.',decision_audit_contract_missing:'Kontrak audit keputusan belum diterapkan.'};
 export function AdminDashboardContainer() {
@@ -39,7 +40,7 @@ export function AdminDashboardContainer() {
     ]).then(([itemList,roomList,stats,decisions])=>{
       if(!active)return;
       setGates(decisions);
-      const toRows=(loans:typeof itemList.loans)=>loans.map(loan=>({id:loan.id,number:loan.number,borrowerName:loan.borrower.name,startsAt:loan.startsAt,endsAt:loan.endsAt,status:loan.status,reason:loan.reason,itemSummary:[...loan.items.map(item=>`${item.code} · ${item.name}: ${item.quantity} ${item.unit}`),...(loan.room?[`${loan.room.code} · ${loan.room.name}: ${loan.room.participants} peserta`]:[])].join('; ')||'Tidak ada detail barang atau ruangan',createdAt:loan.createdAt,totalTypes:loan.totalTypes,totalUnits:loan.totalUnits}));
+      const toRows=(loans:typeof itemList.loans)=>loans.map(loan=>({id:loan.id,number:loan.number,borrowerName:loan.borrower.name,startsAt:loan.startsAt,endsAt:loan.endsAt,status:loan.status,reason:loan.reason,itemSummary:[...loan.items.map(item=>`${displayInventoryCode(item.code)} · ${displayInventoryName(item.name)}: ${item.quantity} ${item.unit}`),...(loan.room?[`${loan.room.code} · ${loan.room.name}: ${loan.room.participants} peserta`]:[])].join('; ')||'Tidak ada detail barang atau ruangan',createdAt:loan.createdAt,totalTypes:loan.totalTypes,totalUnits:loan.totalUnits}));
       setState({key,view:{state:'ready',data:{statistics:{total:stats.total,waiting:stats.byStatus.menunggu,approved:stats.byStatus.disetujui,active:stats.byStatus.dipinjam,completed:stats.byStatus.selesai,rejected:stats.byStatus.ditolak,cancelled:stats.byStatus.dibatalkan},itemRequests:toRows(itemList.loans),roomRequests:toRows(roomList.loans),itemPagination:itemList.pagination,roomPagination:roomList.pagination,asOf:stats.asOf}}});
     }).catch(failure=>{if(active)setState({key,view:{state:'error',message:failure instanceof Error?failure.message:'Data Admin gagal dimuat.'}});});
     return()=>{active=false;controller.abort();};
@@ -101,13 +102,14 @@ export function AdminDashboardContainer() {
         <p>{loan.borrower.name} · {loan.borrower.email}</p><p>Diajukan: {campusTime(loan.createdAt)}</p>
         <p>{campusTime(loan.startsAt)} → {campusTime(loan.endsAt)}</p><p className="whitespace-pre-wrap">Keperluan: {loan.reason}</p>
         {loan.items.length > 0 && <>
-          <ul className="divide-y">{loan.items.map(item=><li key={item.itemId} className="py-3">{item.code} — {item.name}: {item.quantity} {item.unit}</li>)}</ul>
+          <ul className="divide-y">{loan.items.map(item=><li key={item.itemId} className="py-3">{displayInventoryCode(item.code)} — {displayInventoryName(item.name)}: {item.quantity} {item.unit}</li>)}</ul>
           <p>{loan.totalTypes} jenis barang · {loan.totalUnits} unit barang</p>
         </>}
         {loan.room&&<p><strong>Ruangan</strong> {loan.room.name} · {loan.room.participants} peserta
           {loan.room.requestMode && (loan.room.requestMode === 'student' ? ' · Pinjam Mahasiswa' : ' · Sewa Umum')}</p>}
         <p>Admin tercatat: {loan.admin?.name??'Belum tercatat'}.</p>
-        <LoanFormDetails details={loan.details} room={!!loan.room && !loan.items.length} phoneAction={!loan.room&&notification} />
+        {loan.borrower.type&&<p>Jenis peminjam: <strong>{loan.borrower.type==='student'?'Mahasiswa Tel-U':'Dosen/Pegawai Tel-U'}</strong></p>}
+        <LoanFormDetails details={loan.details} borrowerType={loan.borrower.type} room={!!loan.room && !loan.items.length} phoneAction={!loan.room&&notification} />
         {!loan.room&&!loan.details&&notification}
       </article>}
       {workflow&&loan&&<ItemLoanDecision key={loan.id} loan={loan} workflow={workflow} onSaving={setSaving} onChanged={refreshDecision} />}

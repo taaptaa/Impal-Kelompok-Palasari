@@ -5,6 +5,8 @@ import { ItemDetailModal } from '../components/ItemDetailModal';
 import type { CatalogItem } from '../api';
 import type { MainScreen } from '../navigation';
 import { InventoryVisual } from '../components/InventoryVisual';
+import { useLanguage } from '../i18n/LanguageProvider';
+import { displayInventoryName } from '../data/inventory-display';
 
 interface HomeScreenProps {
   user: User;
@@ -18,6 +20,7 @@ interface HomeScreenProps {
 }
 
 export function HomeScreen({ user, items, userLoans, onNavigate, onRequestReturn, onSubmitLoan, liveCatalog, onSearch }: HomeScreenProps) {
+  const { itemCode, itemName } = useLanguage();
   const [query, setQuery] = useState('');
   const [showReturnModal, setShowReturnModal] = useState(false);
   const [selectedLoan, setSelectedLoan] = useState<LoanRequest | null>(null);
@@ -174,8 +177,8 @@ export function HomeScreen({ user, items, userLoans, onNavigate, onRequestReturn
           <div className="sl-home-grid">
             {liveCatalog ? (!liveCatalog.loading && !liveCatalog.error && liveCatalog.items.slice(0,4).map(item =>
               <article key={item.id_barang} className="min-w-0 bg-white rounded-2xl overflow-hidden shadow-sm text-left">
-                <InventoryVisual name={item.nama_barang} code={item.kode_barang} className="h-24 sm:h-36" />
-                <button type="button" onClick={() => { onSearch ? onSearch(item.kode_barang) : onNavigate('catalog'); }} className="p-3 w-full text-left hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#BE1E2D]"><h3 className="font-semibold text-sm mb-1 break-words">{item.nama_barang}</h3><p className="text-xs text-slate-600 break-words">{item.kode_barang}</p><p className="text-xs text-slate-600">Stok total: {item.stok_total} {item.satuan}</p><p className="text-xs text-slate-600">Belum diverifikasi</p></button>
+                <InventoryVisual name={itemName(item.kode_barang, item.nama_barang)} code={item.kode_barang} className="h-24 sm:h-36" />
+                <button type="button" onClick={() => { onSearch ? onSearch(item.kode_barang) : onNavigate('catalog'); }} className="p-3 w-full text-left hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#BE1E2D]"><h3 className="font-semibold text-sm mb-1 break-words">{itemName(item.kode_barang, item.nama_barang)}</h3><p className="text-xs text-slate-600 break-words">{itemCode(item.kode_barang)}</p><p className="text-xs text-slate-600">Stok total: {item.stok_total} {item.satuan}</p><p className="text-xs text-slate-600">Belum diverifikasi</p></button>
               </article>)) : popularItems.map((item) => (
               <div
                 key={item.id}
@@ -185,7 +188,7 @@ export function HomeScreen({ user, items, userLoans, onNavigate, onRequestReturn
                 <div className="aspect-square bg-gray-100 relative">
                   <img
                     src={item.imageUrl}
-                    alt={item.name}
+                    alt={displayInventoryName(item.name)}
                     className="w-full h-full object-cover"
                     onError={(e) => {
                       e.currentTarget.src = 'https://via.placeholder.com/200?text=No+Image';
@@ -199,7 +202,7 @@ export function HomeScreen({ user, items, userLoans, onNavigate, onRequestReturn
                 </div>
                 <div className="p-3">
                   <h3 className="font-semibold text-sm mb-1 line-clamp-1" style={{ color: '#0F172A' }}>
-                    {item.name}
+                    {displayInventoryName(item.name)}
                   </h3>
                   <p className="text-xs capitalize" style={{ color: '#64748B' }}>
                     {item.category}

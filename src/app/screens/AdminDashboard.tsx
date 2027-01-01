@@ -7,6 +7,7 @@ import telkomBg from 'figma:asset/0e86c95630b818072ace687907edb996034e5029.png';
 import { AdminRequestsPanel } from '../components/loans/AdminRequestsPanel';
 import type { AdminOverview, RemoteView } from '../components/loans/view-contracts';
 import type { AdminRequestsPanelProps } from '../components/loans/view-contracts';
+import { displayInventoryName } from '../data/inventory-display';
 
 interface AdminDashboardProps {
   user: User;
@@ -182,7 +183,7 @@ export function AdminDashboard({ user, onLogout, loanRequests, onUpdateLoan, ite
   const openEditItem = (item: Item) => {
     setEditingItem(item);
     setItemForm({
-      name: item.name,
+      name: displayInventoryName(item.name),
       description: item.description,
       category: item.category,
       totalStock: item.totalStock,
@@ -444,7 +445,7 @@ export function AdminDashboard({ user, onLogout, loanRequests, onUpdateLoan, ite
                         <div className="flex items-center gap-3">
                           <img src={item.imageUrl} className="w-12 h-12 rounded-lg object-cover" />
                           <div>
-                            <p className="font-bold text-sm" style={{ color: '#0F172A' }}>{item.name}</p>
+                            <p className="font-bold text-sm" style={{ color: '#0F172A' }}>{displayInventoryName(item.name)}</p>
                             <p className="text-xs" style={{ color: '#64748B' }}>{item.description}</p>
                           </div>
                         </div>

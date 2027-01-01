@@ -9,7 +9,7 @@ export function ImageCreditsScreen({onBack}: {onBack:()=>void}) {
     <div className="sl-credit-list">{inventoryPhotoCredits.map(photo=><article key={photo.code} data-photo-credit={photo.code} className="sl-panel space-y-3 break-words">
       <h2 className="capitalize">{photo.name}</h2><p className="text-sm text-slate-600">{photo.code}</p>
       <InventoryVisual name={photo.name} code={photo.code} className="h-40" credits />
-      {photo.code==='UJI-WBD-01'&&<p className="text-sm">Ilustrasi papan tulis umum; foto tidak menunjukkan roda atau model portable.</p>}
+      {photo.code==='WBD-01'&&<p className="text-sm">Ilustrasi papan tulis umum; foto tidak menunjukkan roda atau model portable.</p>}
     </article>)}</div>
   </section>;
 }

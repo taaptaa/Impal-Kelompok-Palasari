@@ -25,14 +25,19 @@ const passwords = {
 };
 const db = openDb(':memory:');
 seed(db, passwords);
+// The demo database is memory-only; remove test markers from its visible sample records.
+db.prepare("UPDATE pengguna SET nama=trim(replace(nama,' Uji','')) WHERE nama LIKE '% Uji'").run();
 
 const insertItem = db.prepare('INSERT INTO barang(id_barang,kode_barang,nama_barang,jenis,satuan,stok_total) VALUES(?,?,?,?,?,?)');
 for (const [index, [code, name, stock]] of originalInventory.entries()) {
   insertItem.run(index + 1, code, name, 'portabel', 'unit', stock);
 }
 appendInventory(db);
+db.prepare(`UPDATE barang
+  SET kode_barang=substr(kode_barang,5), nama_barang=trim(substr(nama_barang,1,length(nama_barang)-6))
+  WHERE kode_barang LIKE 'UJI-%' AND nama_barang LIKE '% (Uji)'`).run();
 db.prepare('INSERT INTO ruangan VALUES(?,?,?,?,?,?)')
-  .run(1, 'UJI-RNG-01', 'Ruang Rapat (Uji)', 12, 'Lokasi Demo', 'aktif');
+  .run(1, 'RM-01', 'Ruang Rapat', 12, 'Lokasi belum ditentukan', 'aktif');
 db.exec('BEGIN');
 migrateLoanSchema(db);
 db.exec(readFileSync(new URL('../database/migrations/003-loan-form.sql', import.meta.url), 'utf8'));

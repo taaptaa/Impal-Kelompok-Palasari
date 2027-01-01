@@ -115,14 +115,14 @@ export class LoanReadService {
   headerSql(state) {
     return `SELECT p.id_peminjaman AS id,p.kode_peminjaman AS number,p.waktu_mulai AS startsAt,
       p.waktu_selesai AS endsAt,p.keperluan AS reason,p.status,${state==='ready'?'p.dibuat_pada':'NULL'} AS createdAt,
-      u.id_pengguna AS borrowerId,${this.publicIntake ? "COALESCE(g.nama,u.nama) AS borrowerName,COALESCE(g.email,u.email) AS borrowerEmail,CASE WHEN g.id_peminjaman IS NULL THEN u.peran ELSE 'public' END AS borrowerRole" : 'u.nama AS borrowerName,u.email AS borrowerEmail,u.peran AS borrowerRole'},
+      u.id_pengguna AS borrowerId,${this.publicIntake ? "COALESCE(g.nama,u.nama) AS borrowerName,COALESCE(g.email,u.email) AS borrowerEmail,CASE WHEN g.id_peminjaman IS NULL THEN u.peran ELSE 'public' END AS borrowerRole,bp.jenis_peminjam AS borrowerType" : 'u.nama AS borrowerName,u.email AS borrowerEmail,u.peran AS borrowerRole,NULL AS borrowerType'},
       a.id_pengguna AS adminId,a.nama AS adminName
       FROM peminjaman p JOIN pengguna u ON u.id_pengguna=p.id_peminjam
       LEFT JOIN pengguna a ON a.id_pengguna=p.id_admin
-      ${this.publicIntake ? 'LEFT JOIN pengajuan_publik g ON g.id_peminjaman=p.id_peminjaman' : ''}`;
+      ${this.publicIntake ? 'LEFT JOIN pengajuan_publik g ON g.id_peminjaman=p.id_peminjaman LEFT JOIN pengajuan_peminjam_barang bp ON bp.id_peminjaman=p.id_peminjaman' : ''}`;
   }
   present(row) {
-    const {borrowerId,borrowerName,borrowerEmail,borrowerRole,adminId,adminName,...loan}=row;
+    const {borrowerId,borrowerName,borrowerEmail,borrowerRole,borrowerType,adminId,adminName,...loan}=row;
     const items=this.db.prepare(`SELECT b.id_barang AS itemId,b.kode_barang AS code,b.nama_barang AS name,
       b.satuan AS unit,d.jumlah AS quantity FROM detail_barang d JOIN barang b ON b.id_barang=d.id_barang
       WHERE d.id_peminjaman=? ORDER BY b.id_barang`).all(loan.id);
@@ -138,7 +138,7 @@ export class LoanReadService {
       if (target && this.venueTargets.has(target.venueId)) room={roomId:null,code:target.venueId,venueId:target.venueId,...target,requestMode:target.requestMode ?? null};
     }
     const details=readLoanForm(this.db,loan.id);
-    return {...loan,...(details?{details}:{}),borrower:{id:borrowerId,name:borrowerName,email:borrowerEmail,role:borrowerRole==='public'?'public':roles[borrowerRole]},
+    return {...loan,...(details?{details}:{}),borrower:{id:borrowerId,name:borrowerName,email:borrowerEmail,role:borrowerRole==='public'?'public':roles[borrowerRole],...(borrowerType?{type:borrowerType}:{})},
       admin:adminId===null?null:{id:adminId,name:adminName},items,room,totalTypes:items.length,
       totalUnits:items.reduce((sum,item)=>sum+item.quantity,0)};
   }

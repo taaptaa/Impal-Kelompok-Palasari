@@ -1,4 +1,5 @@
 import { loanError } from './loans.mjs';
+import { normalizeFormDetails, validateFormDetails } from '../src/app/loan-form-validation.mjs';
 import { readFileSync } from 'node:fs';
 import { roomRequestModes } from '../src/app/room-request-modes.mjs';
 import { tultRequestRooms } from '../src/app/data/tult-request-rooms.mjs';
@@ -21,6 +22,10 @@ export function setupDemoIntake(db) {
       id_peminjaman INTEGER PRIMARY KEY REFERENCES peminjaman(id_peminjaman),
       nama TEXT NOT NULL,
       email TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE pengajuan_peminjam_barang (
+      id_peminjaman INTEGER PRIMARY KEY REFERENCES pengajuan_publik(id_peminjaman),
+      jenis_peminjam TEXT NOT NULL CHECK (jenis_peminjam IN ('student','staff'))
     ) STRICT;
     CREATE TABLE kategori_pengajuan_ruang (
       id_peminjaman INTEGER PRIMARY KEY REFERENCES peminjaman(id_peminjaman),
@@ -48,14 +53,35 @@ function publicIdentity(borrower, fields = {}) {
 export function submitDemoLoan(loans, ownerId, key, body, workflow) {
   const { borrower, documents, ...input } = body;
   const fields = {};
+  const borrowerType = borrower?.type;
+  if (!['student','staff'].includes(borrowerType)) fields.borrowerType = 'Pilih Mahasiswa Tel-U atau Dosen/Pegawai Tel-U.';
+  if (input.details !== undefined) {
+    const details = input.details;
+    if (!details || typeof details !== 'object' || Array.isArray(details)) {
+      fields.details = 'Informasi peminjam tidak valid.';
+    } else {
+      const identifierLabel = borrowerType === 'staff' ? 'NIP / ID Pegawai' : 'NIM';
+      const affiliationLabel = borrowerType === 'staff' ? 'Unit kerja / fakultas' : 'Program studi';
+      if (typeof details.borrowerIdentifier !== 'string' || !details.borrowerIdentifier.trim()) fields.borrowerIdentifier = `${identifierLabel} wajib diisi.`;
+      if (typeof details.unit !== 'string' || !details.unit.trim()) fields.unit = `${affiliationLabel} wajib diisi.`;
+    }
+  } else {
+    fields.details = 'Informasi peminjam wajib diisi.';
+  }
+  if (input.details !== undefined) {
+    Object.assign(fields, validateFormDetails(normalizeFormDetails(input.details)));
+  }
   if (typeof input.details?.activityDescription !== 'string' || !input.details.activityDescription.trim()) {
     fields.activityDescription = 'Deskripsi kegiatan wajib diisi.';
   }
   const identity = publicIdentity(borrower, fields);
+  if (!workflow) throw loanError(503,'Penyimpanan dokumen pengajuan barang belum aktif.');
+  if (!documents?.proposal) fields.proposal = 'Proposal kegiatan wajib diunggah dalam format PDF.';
+  if (Object.keys(fields).length) throw loanError(400,'Periksa informasi dan dokumen peminjam.',fields);
   const extension = workflow?.documents(documents);
-  const result = loans.create(ownerId,key,input,()=>{},identity,undefined,extension);
+  const result = loans.create(ownerId,key,input,()=>{},{...identity,type:borrowerType},undefined,extension);
   return { ...result, loan: {
-    ...result.loan, borrower: { ...identity, role: 'public' },
+    ...result.loan, borrower: { ...identity, type: borrowerType, role: 'public' },
     ...(workflow ? { trackingToken: workflow.token(result.loan.id,key) } : {}),
   } };
 }

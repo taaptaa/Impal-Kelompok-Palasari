@@ -5,6 +5,7 @@ import { campusTime, loanStatusLabels } from '../components/LoanSummary';
 import type { RemoteView } from '../components/loans/view-contracts';
 import type { WarehouseItemStage } from '../navigation';
 import { outstanding, remainingPickup, warehouseActionLabels, WarehouseOperationDialog } from './WarehouseOperationDialog';
+import { displayInventoryName } from '../data/inventory-display';
 
 const stageTitles={dashboard:'Antrean yang perlu tindakan',prepare:'Barang perlu disiapkan',handoff:'Daftar serah terima',returns:'Pengembalian dan insiden'};
 const eventLabels={ready:'Barang disiapkan',pickup:'Serah terima',return:'Pengembalian',loss:'Laporan kehilangan'};
@@ -103,7 +104,7 @@ export function WarehouseItemLoans({stage='dashboard'}:{stage?:WarehouseItemStag
             </dl>
             <ul className="sl-logistics-items">
               {loan.items.map(item=><li key={item.itemId}>
-                <strong>{item.name}</strong> <span>· {item.quantity} {item.unit}</span>
+                <strong>{displayInventoryName(item.name)}</strong> <span>· {item.quantity} {item.unit}</span>
                 {conditionTracking&&loan.status==='disetujui'&&loan.ready&&<p className="sl-staff-muted">{item.prepared} {item.unit} siap diambil</p>}
                 {conditionTracking&&['dipinjam','selesai'].includes(loan.status)&&<p className="sl-staff-muted">
                   Diserahkan {item.handed} · Kembali baik {item.good} · Rusak {item.damaged} · Hilang {item.missing} · Belum kembali {outstanding(loan,item)}
@@ -128,7 +129,7 @@ export function WarehouseItemLoans({stage='dashboard'}:{stage?:WarehouseItemStag
                 <strong>{eventLabels[event.action]}</strong>
                 <p className="sl-staff-muted">{campusTime(event.at)} · {event.actor}</p>
                 <ul>{event.items.map(item=><li key={item.name}>
-                  {item.name} · {event.action==='return'?`${item.quantity} baik, ${item.damaged} rusak`:`${item.quantity} unit`}
+                  {displayInventoryName(item.name)} · {event.action==='return'?`${item.quantity} baik, ${item.damaged} rusak`:`${item.quantity} unit`}
                   {item.note&&<p>{item.note}</p>}
                 </li>)}</ul>
               </li>)}</ol>

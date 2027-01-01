@@ -3,6 +3,7 @@ import { CampusCalendar } from './CampusCalendar';
 import { civilKey, jakartaToday, overlapsJakartaDay } from './calendar-dates.mjs';
 import { RemoteViewNotice } from './RemoteViewNotice';
 import type { BookingScheduleProps } from './view-contracts';
+import { displayInventoryName } from '../../data/inventory-display';
 
 export const bookingStatus = {menunggu:'Menunggu',disetujui:'Disetujui',ditolak:'Ditolak',dipinjam:'Dipinjam',selesai:'Selesai',dibatalkan:'Dibatalkan'};
 export function BookingStatus({status}: {status: keyof typeof bookingStatus}) {
@@ -68,7 +69,7 @@ export function BookingSchedule({source={state:'unconnected'},initialMonth,onMon
               return <li key={entry.reference} className="rounded-xl border border-slate-200 bg-white p-3 text-sm">
                 <p className="font-semibold">{scheduleHours(entry.startsAt,entry.endsAt,day)}</p>
                 <p className="text-xs text-slate-600">{state}</p>
-                <ul className="mt-2 space-y-1">{entry.items.map(item=><li key={item.itemId}>{item.name} — {item.quantity} {item.unit}</li>)}</ul>
+                <ul className="mt-2 space-y-1">{entry.items.map(item=><li key={item.itemId}>{displayInventoryName(item.name)} — {item.quantity} {item.unit}</li>)}</ul>
               </li>;
             })}</ul>
           </section>}

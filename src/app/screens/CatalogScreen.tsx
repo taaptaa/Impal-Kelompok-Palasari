@@ -29,7 +29,7 @@ export interface CatalogScreenProps {
 }
 
 export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChange, searchQuery: query, onSearchChange, focusPlan, accessMode, onApply, onSchedule, onBrowse }: CatalogScreenProps) {
-  const { tr, itemName } = useLanguage();
+  const { tr, itemCode, itemName } = useLanguage();
   const [localSearch, setLocalSearch] = useState('');
   const searchQuery = query ?? localSearch;
   const setSearchQuery = onSearchChange ?? setLocalSearch;
@@ -68,7 +68,7 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
     onPlanChange(item.id_barang, quantity);
     setAddFeedback(previous => ({ itemId: item.id_barang, sequence: previous.sequence + 1 }));
     setQuantityErrors(previous => ({ ...previous, [item.id_barang]: '' }));
-    const message = `${item.nama_barang}: ${quantity} ${item.satuan} ${updated ? 'diperbarui dalam' : 'ditambahkan ke'} keranjang. Belum dipesan dan stok tidak berubah.`;
+    const message = `${itemName(item.kode_barang,item.nama_barang)}: ${quantity} ${item.satuan} ${updated ? 'diperbarui dalam' : 'ditambahkan ke'} keranjang. Belum dipesan dan stok tidak berubah.`;
     setPlanMessage(message);
     toast.success(message, { id: 'catalog-plan', duration: 3000 });
   };
@@ -124,7 +124,7 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
         <div className="sl-catalog-heading">
           <h2>{tr('Katalog Barang', 'Item Catalog')}</h2>
           <p role="note"><Info size={16} aria-hidden="true" /> {items.some(item=>item.inventory)
-            ? tr('Stok mengikuti catatan gudang dan diperbarui otomatis. Pemeriksaan fisik tetap diperlukan.', 'Stock follows warehouse records and updates automatically. Physical verification is still required.')
+            ? tr('Jumlah tersedia dihitung dari catatan gudang; petugas memeriksa kondisi fisik sebelum menyetujui pengajuan.', 'Availability is calculated from warehouse records; staff check physical condition before approving a request.')
             : tr('Ketersediaan barang belum diverifikasi.', 'Item availability has not been verified.')}</p>
         </div>
         <div className="sl-catalog-search sl-catalog-toolbar">
@@ -309,9 +309,9 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
             <DialogDescription className="sl-item-detail-name">{currentSelectedItem ? itemName(currentSelectedItem.kode_barang, currentSelectedItem.nama_barang) : ''}</DialogDescription>
           </DialogHeader>
           {currentSelectedItem && <>
-            <InventoryVisual name={currentSelectedItem.nama_barang} code={currentSelectedItem.kode_barang} className="sl-item-detail-visual" credits />
+            <InventoryVisual name={itemName(currentSelectedItem.kode_barang,currentSelectedItem.nama_barang)} code={currentSelectedItem.kode_barang} className="sl-item-detail-visual" credits />
             <dl className="sl-item-detail-meta min-w-0">
-              <div><dt>{tr('Kode barang', 'Item code')}</dt><dd>{currentSelectedItem.kode_barang}</dd></div>
+              <div><dt>{tr('Kode barang', 'Item code')}</dt><dd>{itemCode(currentSelectedItem.kode_barang)}</dd></div>
               <div><dt>{tr('Jenis', 'Type')}</dt><dd className="capitalize">{currentSelectedItem.jenis}</dd></div>
               <div><dt>{tr('Stok tercatat', 'Recorded stock')}</dt><dd>{currentSelectedItem.stok_total} {currentSelectedItem.satuan}</dd></div>
               <div><dt>{currentSelectedItem.inventory?tr('Tersedia menurut catatan','Available in records'):tr('Status saat ini', 'Current status')}</dt><dd className="sl-item-detail-status">{currentSelectedItem.inventory?`${currentSelectedItem.inventory.available} ${currentSelectedItem.satuan}`:tr('Belum diverifikasi', 'Not verified')}</dd></div>

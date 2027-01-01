@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Item, User } from '../types';
 import { X, CheckCircle, XCircle, AlertCircle, Package, Calendar, Hash } from 'lucide-react';
 import { toast } from 'sonner';
+import { displayInventoryName } from '../data/inventory-display';
 
 interface ItemDetailModalProps {
   item: Item | null;
@@ -137,7 +138,7 @@ export function ItemDetailModal({ item, user, onClose, onSubmitLoan }: ItemDetai
                   Nama Barang
                 </p>
                 <p className="font-bold" style={{ color: '#0F172A', fontSize: '20px' }}>
-                  {item.name}
+                  {displayInventoryName(item.name)}
                 </p>
               </div>
 
@@ -283,7 +284,7 @@ export function ItemDetailModal({ item, user, onClose, onSubmitLoan }: ItemDetai
                 />
                 <div className="flex-1 min-w-0">
                   <p className="font-bold truncate" style={{ color: '#0F172A' }}>
-                    {item.name}
+                    {displayInventoryName(item.name)}
                   </p>
                   <p className="text-xs mt-0.5" style={{ color: '#64748B' }}>
                     Tersedia: <span className="font-semibold" style={{ color: '#10B981' }}>{item.availableStock} unit</span>

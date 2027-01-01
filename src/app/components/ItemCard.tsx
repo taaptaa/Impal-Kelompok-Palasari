@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { CatalogItem } from '../api';
 import { InventoryVisual } from './InventoryVisual';
 import { useLanguage } from '../i18n/LanguageProvider';
+import { displayInventoryName } from '../data/inventory-display';
 
 type ItemCardProps = {
   mode?: 'legacy';
@@ -11,16 +12,15 @@ type ItemCardProps = {
 } | { mode: 'catalog'; item: CatalogItem; children: ReactNode };
 
 export function ItemCard(props: ItemCardProps) {
-  const { tr, itemName } = useLanguage();
+  const { tr, itemCode, itemName } = useLanguage();
   if (props.mode === 'catalog') {
     const item = props.item;
     return <article data-catalog-item={item.id_barang} data-item-code={item.kode_barang} className="sl-inventory-card">
-      <InventoryVisual name={item.nama_barang} code={item.kode_barang} className="sl-inventory-photo" />
+      <InventoryVisual name={itemName(item.kode_barang, item.nama_barang)} code={item.kode_barang} className="sl-inventory-photo" />
       <div className="sl-item-body">
         <div className="sl-item-meta">
           <span>{item.jenis === 'portabel' ? tr('Portabel', 'Portable') : item.jenis}</span>
-          <span>{item.kode_barang}</span>
-          {(item.kode_barang.startsWith('UJI-') || item.nama_barang.endsWith('(Uji)')) && <span className="sl-item-demo">{tr('Data uji', 'Test data')}</span>}
+          <span>{itemCode(item.kode_barang)}</span>
         </div>
         <h3>{itemName(item.kode_barang, item.nama_barang)}</h3>
         <dl className="sl-item-stock">
@@ -29,7 +29,6 @@ export function ItemCard(props: ItemCardProps) {
             {item.inventory ? item.inventory.available===0 ? tr('Habis', 'Unavailable') : `${item.inventory.available} ${item.satuan}` : tr('Belum diverifikasi', 'Not verified')}
           </dd></div>
         </dl>
-        {item.inventory&&<p className="text-[11px] leading-4 text-slate-500">{tr('Mengikuti catatan gudang; pemeriksaan fisik tetap diperlukan.', 'Based on warehouse records; physical verification is still required.')}</p>}
         <div className="sl-item-controls">{props.children}</div>
       </div>
     </article>;
@@ -64,7 +63,7 @@ export function ItemCard(props: ItemCardProps) {
       <div className="relative aspect-square bg-gray-100">
         <img
           src={item.imageUrl}
-          alt={item.name}
+          alt={displayInventoryName(item.name)}
           className="w-full h-full object-cover"
           onError={(e) => {
             e.currentTarget.src = 'https://via.placeholder.com/400x400?text=No+Image';
@@ -89,7 +88,7 @@ export function ItemCard(props: ItemCardProps) {
             minHeight: '2.5rem'
           }}
         >
-          {item.name}
+          {displayInventoryName(item.name)}
         </h4>
         
         {/* Category */}

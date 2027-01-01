@@ -1,5 +1,6 @@
 import { X, Package, CheckCircle, AlertCircle } from 'lucide-react';
 import { Item } from '../types';
+import { displayInventoryName } from '../data/inventory-display';
 
 interface ItemDetailProps {
   item: Item;
@@ -60,7 +61,7 @@ export function ItemDetail({ item, onClose, onBorrow }: ItemDetailProps) {
         <div className="relative w-full h-64 md:h-96 bg-gray-100">
           <img
             src={item.imageUrl}
-            alt={item.name}
+            alt={displayInventoryName(item.name)}
             className="w-full h-full object-cover"
             onError={(e) => {
               e.currentTarget.src = 'https://via.placeholder.com/800x600?text=No+Image';
@@ -92,7 +93,7 @@ export function ItemDetail({ item, onClose, onBorrow }: ItemDetailProps) {
           <div className="mb-6">
             <div className="flex items-start justify-between mb-2">
               <h1 className="flex-1" style={{ color: 'var(--color-navy)' }}>
-                {item.name}
+                {displayInventoryName(item.name)}
               </h1>
             </div>
             <p 

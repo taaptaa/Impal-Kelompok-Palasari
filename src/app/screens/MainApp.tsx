@@ -128,7 +128,7 @@ export function MainApp({ user, onLogout, catalog, rooms, initialView, onLogin, 
         onBrowse={()=>{setSearch('');navigate('catalog');document.getElementById('catalog-search')?.focus();}}
         onApply={() => navigate(user ? 'loan-form' : 'plan')}
         onBack={() => navigate(screen === 'plan' || !user ? 'catalog' : 'home')} />}
-      {(screen === 'loan-form' || publicCheckout) && <LoanFormScreen user={user} items={catalog.items} plan={catalog.plan} draft={loanDraft} onDraftChange={setLoanDraft} onBack={()=>navigate(user ? 'plan' : 'catalog')} onBrowse={()=>navigate('catalog')} onPlanChange={catalog.onPlanChange} onHistory={()=>navigate('loans')}
+      {(screen === 'loan-form' || publicCheckout) && <LoanFormScreen user={user} items={catalog.items} plan={catalog.plan} draft={loanDraft} onDraftChange={setLoanDraft} onBack={()=>navigate(user ? 'plan' : 'catalog')} onBrowse={()=>navigate('catalog')} onRooms={()=>navigate('rooms')} onPlanChange={catalog.onPlanChange}
         onSuccess={(loan, input) => {
           onSubmitted(input.items);
           setLoanDraft(emptyLoanDraft());

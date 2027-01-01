@@ -78,7 +78,10 @@ export class LoanService {
         .run(id,demoRoom.venueId,demoRoom.venueName,demoRoom.participants);
       if (demoRoom?.mode) this.db.prepare('INSERT INTO kategori_pengajuan_ruang(id_peminjaman,jenis) VALUES(?,?)').run(id,demoRoom.mode);
       if(canonical.details)writeLoanForm(this.db,id,canonical.details,new Date().toISOString());
-      if (publicBorrower) this.db.prepare('INSERT INTO pengajuan_publik(id_peminjaman,nama,email) VALUES(?,?,?)').run(id,publicBorrower.name,publicBorrower.email);
+      if (publicBorrower) this.db.prepare('INSERT INTO pengajuan_publik(id_peminjaman,nama,email) VALUES(?,?,?)')
+        .run(id,publicBorrower.name,publicBorrower.email);
+      if (publicBorrower?.type) this.db.prepare('INSERT INTO pengajuan_peminjam_barang(id_peminjaman,jenis_peminjam) VALUES(?,?)')
+        .run(id,publicBorrower.type);
       extension?.write(id,key);
       const loan = this.detail(userId,id);
       this.db.exec('COMMIT');

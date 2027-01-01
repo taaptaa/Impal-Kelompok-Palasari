@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowRight, PackageCheck, RefreshCw, Search } from 'lucide-react';
 import { getStaffInventorySnapshot, type StaffInventoryItem, type StaffInventorySnapshot } from '../api';
+import { displayInventoryCode, displayInventoryName } from '../data/inventory-display';
 
 const refreshEvery=10_000;
 type InventoryMode='summary'|'inventory';
@@ -64,7 +65,7 @@ export function StaffInventoryPanel({mode='inventory',onNavigate}:{mode?:Invento
   const items=useMemo(()=>{
     const rows=snapshot?.items??[];
     const term=search.trim().toLocaleLowerCase('id-ID');
-    return rows.filter(item=>(!term||`${item.name} ${item.code}`.toLocaleLowerCase('id-ID').includes(term))&&(filter==='all'||stockState(item)===filter))
+    return rows.filter(item=>(!term||`${displayInventoryName(item.name)} ${displayInventoryCode(item.code)}`.toLocaleLowerCase('id-ID').includes(term))&&(filter==='all'||stockState(item)===filter))
       .sort((a,b)=>a.name.localeCompare(b.name,'id-ID')||a.code.localeCompare(b.code,'id-ID'));
   },[snapshot,search,filter]);
   const shown=summary?items.slice(0,5):items;
@@ -97,7 +98,7 @@ export function StaffInventoryPanel({mode='inventory',onNavigate}:{mode?:Invento
             <table className="sl-inventory-table"><caption className="sr-only">Stok barang yang tercatat dalam SmartLend</caption>
               <thead><tr><th scope="col">Barang</th><th scope="col">Kode</th><th scope="col">Total</th><th scope="col">Dipinjam</th>{!summary&&<><th scope="col">Rusak</th><th scope="col">Hilang</th><th scope="col">Layak</th></>}<th scope="col">Tersedia menurut catatan</th>{!summary&&<th scope="col">Indikator</th>}</tr></thead>
               <tbody>{shown.map(item=><tr key={item.itemId}>
-                <th scope="row">{item.name}</th><td>{item.code}</td><td>{item.stockTotal} {item.unit}</td><td>{item.borrowed} {item.unit}</td>
+                <th scope="row">{displayInventoryName(item.name)}</th><td>{displayInventoryCode(item.code)}</td><td>{item.stockTotal} {item.unit}</td><td>{item.borrowed} {item.unit}</td>
                 {!summary&&<><td>{item.damaged} {item.unit}</td><td>{item.missing} {item.unit}</td><td>{item.serviceable} {item.unit}</td></>}
                 <td><strong className={item.available===0?'is-empty':''}>{item.available===0?'Habis':`${item.available} ${item.unit}`}</strong></td>
                 {!summary&&<td><span className={`sl-inventory-status is-${stockState(item)}`}>{stateLabel[stockState(item)]}</span></td>}
@@ -106,7 +107,7 @@ export function StaffInventoryPanel({mode='inventory',onNavigate}:{mode?:Invento
           </div>
           <ul className="sl-inventory-mobile-list" aria-label="Inventaris barang">
             {shown.map(item=><li key={item.itemId}>
-              <div><h3>{item.name}</h3><p>{item.code} · {item.unit}</p></div>
+              <div><h3>{displayInventoryName(item.name)}</h3><p>{displayInventoryCode(item.code)} · {item.unit}</p></div>
               <strong className={item.available===0?'is-empty':''}>{item.available===0?'Habis':`${item.available} tersedia`}</strong>
               <dl><div><dt>Total</dt><dd>{item.stockTotal}</dd></div><div><dt>Dipinjam</dt><dd>{item.borrowed}</dd></div>
                 {!summary&&<><div><dt>Rusak</dt><dd>{item.damaged}</dd></div><div><dt>Hilang</dt><dd>{item.missing}</dd></div><div><dt>Layak</dt><dd>{item.serviceable}</dd></div></>}

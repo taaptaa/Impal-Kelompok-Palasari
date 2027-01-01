@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { ApiError, processItemLoan, type WarehouseActionInput, type WarehouseItem, type WarehouseItemAction, type WarehouseItemLoan } from '../api';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
+import { displayInventoryName } from '../data/inventory-display';
 
 export const warehouseActionLabels={ready:'Tandai Siap Diambil',pickup:'Catat Serah Terima',return:'Catat Pengembalian',loss:'Laporkan Barang Hilang'};
 export const remainingPickup=(loan:WarehouseItemLoan,item:WarehouseItem)=>(item.prepared??(loan.ready?item.quantity:0))-(item.handed??(loan.status==='dipinjam'||loan.status==='selesai'?item.quantity:0));
@@ -84,7 +85,7 @@ export function WarehouseOperationDialog({loan,action,conditionTracking,onClose,
           const item=itemById.get(row.itemId)!;
           const max=limit(item);
           return <fieldset key={row.itemId} className="sl-logistics-item" disabled={locked}>
-            <legend>{item.name}</legend>
+            <legend>{displayInventoryName(item.name)}</legend>
             <p className="sl-logistics-help">{action==='ready'?'Diminta':action==='pickup'?'Siap diserahkan':'Belum kembali'} {max} {item.unit}</p>
             <div className="sl-logistics-fields">
               <label>{action==='ready'?'Jumlah siap':action==='pickup'?'Jumlah diserahkan':action==='loss'?'Jumlah hilang':'Kembali baik'}

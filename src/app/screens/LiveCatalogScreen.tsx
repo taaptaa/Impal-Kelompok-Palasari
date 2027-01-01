@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { LogOut, Search } from 'lucide-react';
 import type { User } from '../types';
 import { getCatalog, type CatalogItem, type CatalogRoom } from '../api';
+import { displayInventoryCode, displayInventoryName } from '../data/inventory-display';
 import telkomLogo from 'figma:asset/623803f2801f48df421c6a73b102830c97d7f2c1.png';
 import telkomBg from 'figma:asset/0e86c95630b818072ace687907edb996034e5029.png';
 
@@ -69,9 +70,9 @@ export function LiveCatalogScreen({ user, onLogout }: Props) {
               <th scope="col" className="p-3">Kode</th><th scope="col" className="p-3">Nama barang</th><th scope="col" className="p-3">Jenis</th><th scope="col" className="p-3">Stok total</th>
               {user.role === 'student' && <th scope="col" className="p-3">Rencana (lokal)</th>}
             </tr></thead><tbody>{filtered.map(item => <tr key={item.id_barang} className="border-b border-slate-100">
-              <td className="p-3">{item.kode_barang}</td><td className="p-3 font-semibold">{item.nama_barang}</td><td className="p-3">{item.jenis}</td><td className="p-3">{item.stok_total} {item.satuan}</td>
+              <td className="p-3">{displayInventoryCode(item.kode_barang)}</td><td className="p-3 font-semibold">{displayInventoryName(item.nama_barang)}</td><td className="p-3">{item.jenis}</td><td className="p-3">{item.stok_total} {item.satuan}</td>
               {user.role === 'student' && <td className="p-3">
-                <label htmlFor={`quantity-${item.id_barang}`} className="sr-only">Jumlah rencana {item.nama_barang}</label>
+                <label htmlFor={`quantity-${item.id_barang}`} className="sr-only">Jumlah rencana {displayInventoryName(item.nama_barang)}</label>
                 <input id={`quantity-${item.id_barang}`} type="number" min="0" max={item.stok_total} step="1" value={plan[item.id_barang] ?? 0}
                   onChange={e => {
                     const value = Number(e.target.value);
@@ -84,7 +85,7 @@ export function LiveCatalogScreen({ user, onLogout }: Props) {
         </section>
         {user.role === 'student' && <section aria-labelledby="plan-title" className="bg-white rounded-2xl shadow-sm p-4 sm:p-6">
           <h2 id="plan-title" className="font-bold text-lg mb-2">Rencana multi-barang</h2>
-          {plannedItems.length ? <><ul className="list-disc pl-5 space-y-1">{plannedItems.map(item => <li key={item.id_barang}>{item.nama_barang} · {plan[item.id_barang]} {item.satuan}</li>)}</ul>
+          {plannedItems.length ? <><ul className="list-disc pl-5 space-y-1">{plannedItems.map(item => <li key={item.id_barang}>{displayInventoryName(item.nama_barang)} · {plan[item.id_barang]} {item.satuan}</li>)}</ul>
             <button type="button" onClick={() => setPlan({})} className="mt-4 text-[#9A1823] font-semibold underline focus-visible:outline-2">Kosongkan rencana</button></> : <p className="text-slate-600">Belum ada barang dalam rencana.</p>}
           <p className="text-sm text-slate-600 mt-3">Belum dikirim ke server dan akan hilang saat halaman ditutup. Jumlah ini belum diverifikasi terhadap ketersediaan.</p>
         </section>}

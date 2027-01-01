@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { SavedLoan } from '../api';
 import { LoanFormDetails } from './LoanFormDetails';
+import { displayInventoryCode, displayInventoryName } from '../data/inventory-display';
 
 export const loanStatusLabels: Record<SavedLoan['status'],string> = {
   menunggu:'Menunggu Persetujuan',disetujui:'Disetujui',ditolak:'Ditolak',dipinjam:'Dipinjam',selesai:'Selesai',dibatalkan:'Dibatalkan',
@@ -30,9 +31,9 @@ export function LoanSummary({loan}: {loan:SavedLoan}) {
       <div className="sm:col-span-2"><dt className="text-slate-600">Keperluan</dt><dd className="whitespace-pre-wrap break-words">{loan.reason}</dd></div>
     </dl>
     <ul className="divide-y divide-slate-100">{loan.items.map(item=><li key={item.itemId} className="py-3 flex flex-wrap justify-between gap-2 text-sm">
-      <div className="min-w-0"><p className="font-semibold break-words">{item.name}</p><p className="text-xs text-slate-600">{item.code}</p></div><p>{item.quantity} {item.unit}</p>
+      <div className="min-w-0"><p className="font-semibold break-words">{displayInventoryName(item.name)}</p><p className="text-xs text-slate-600">{displayInventoryCode(item.code)}</p></div><p>{item.quantity} {item.unit}</p>
     </li>)}</ul>
     <p className="text-sm font-semibold">{loan.totalTypes} jenis barang · {loan.totalUnits} unit barang</p>
-    <LoanFormDetails details={loan.details} />
+    <LoanFormDetails details={loan.details} borrowerType={loan.borrower.type} />
   </article>;
 }

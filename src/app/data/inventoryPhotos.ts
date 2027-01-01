@@ -35,7 +35,7 @@ const keyByCode: Record<string,keyof typeof photos> = {
   'UJI-PTR-01':'pointer presentasi','UJI-WBD-01':'whiteboard portable','UJI-HDX-01':'extension hdmi',
 };
 export function inventoryPhoto(code?:string) {
-  const key=code ? keyByCode[code] : undefined;
+  const key=code ? keyByCode[code] ?? keyByCode[`UJI-${code}`] : undefined;
   return key ? photos[key] : undefined;
 }
-export const inventoryPhotoCredits = Object.entries(keyByCode).map(([code,key])=>({code,name:key,...photos[key]}));
+export const inventoryPhotoCredits = Object.entries(keyByCode).map(([code,key])=>({code:code.replace(/^UJI-/,''),name:key,...photos[key]}));

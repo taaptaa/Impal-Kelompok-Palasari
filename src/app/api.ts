@@ -91,7 +91,7 @@ export interface SavedLoan {
   reason: string;
   status: 'menunggu' | 'disetujui' | 'ditolak' | 'dipinjam' | 'selesai' | 'dibatalkan';
   createdAt: string | null;
-  borrower: { name: string; email: string; role: 'student' | 'public' };
+  borrower: { name: string; email: string; role: 'student' | 'public'; type?: 'student' | 'staff' };
   items: { itemId: number; code: string; name: string; unit: string; quantity: number }[];
   totalTypes: number;
   totalUnits: number;
@@ -153,7 +153,8 @@ async function encodeDocument(file:File) {
   });
   return {name:file.name,type:loanDocumentType(file),base64};
 }
-export async function createPublicLoan(input: LoanInput, borrower: { name: string; email: string }, key: string, files?:LoanDocuments): Promise<SavedLoan> {
+export type ItemBorrowerType = 'student' | 'staff';
+export async function createPublicLoan(input: LoanInput, borrower: { name: string; email: string; type: ItemBorrowerType }, key: string, files?:LoanDocuments): Promise<SavedLoan> {
   const documents=files?Object.fromEntries(await Promise.all(Object.entries(files).map(async ([kind,file])=>[kind,await encodeDocument(file)]))):undefined;
   const response = await fetch('/api/public-loans', {
     method: 'POST',

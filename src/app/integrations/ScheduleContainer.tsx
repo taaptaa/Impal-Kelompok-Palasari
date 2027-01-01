@@ -4,6 +4,7 @@ import { BookingSchedule } from '../components/loans/BookingSchedule';
 import { jakartaToday, civilKey } from '../components/loans/calendar-dates.mjs';
 import { jakartaToUtc } from '../loan-validation.mjs';
 import type { RemoteView } from '../components/loans/view-contracts';
+import { displayInventoryCode, displayInventoryName } from '../data/inventory-display';
 
 export function calendarWindow(month:Date):SchedulePeriod {
   const start=new Date(2000,0,1,12);start.setFullYear(month.getFullYear(),month.getMonth(),1);
@@ -41,7 +42,7 @@ export function ScheduleContainer({items,room,loading=false,error='',initialItem
   if(error)return <p role="alert">Katalog jadwal gagal dimuat: {error}</p>;
   if(!id)return <p className="p-5 rounded-xl bg-white">Belum ada barang untuk dipilih. Ketersediaan belum diverifikasi.</p>;
   return <div className="space-y-4 min-w-0" data-connected-schedule>
-    {items && <label className="block text-sm font-semibold">Barang pada jadwal<select id="schedule-item" value={itemId} onChange={event=>setChosenId(Number(event.target.value))} className="block mt-2 w-full min-w-0 max-w-full rounded-xl border border-slate-300 min-h-12 px-3 bg-white">{items.map(item=><option key={item.id_barang} value={item.id_barang}>{item.nama_barang} — {item.kode_barang}</option>)}</select></label>}
+    {items && <label className="block text-sm font-semibold">Barang pada jadwal<select id="schedule-item" value={itemId} onChange={event=>setChosenId(Number(event.target.value))} className="block mt-2 w-full min-w-0 max-w-full rounded-xl border border-slate-300 min-h-12 px-3 bg-white">{items.map(item=><option key={item.id_barang} value={item.id_barang}>{displayInventoryName(item.nama_barang)} — {displayInventoryCode(item.kode_barang)}</option>)}</select></label>}
     <button type="button" onClick={()=>setRetry(value=>value+1)} disabled={state.key!==key||state.view.state==='loading'} className="border border-slate-300 rounded-xl px-4 min-h-11 bg-white text-sm font-semibold disabled:opacity-50 focus-visible:outline-2">Muat Ulang Jadwal</button>
     <BookingSchedule allocation={state.key===key?state.view:{state:'loading'}} resourceType={type} month={month} onMonthChange={setMonth} onRetry={()=>setRetry(value=>value+1)} />
   </div>;

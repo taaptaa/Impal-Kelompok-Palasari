@@ -16,6 +16,7 @@ export function checkedAdminLoan(value) {
   if(!object(value)||!positive(value.id)||!string(value.number)||!value.number||!string(value.startsAt)||!string(value.endsAt)||!string(value.reason)||!readStatuses.includes(value.status)||!(value.createdAt===null||validInstant(value.createdAt)))return bad();
   const borrower=value.borrower;
   if(!object(borrower)||!positive(borrower.id)||!string(borrower.name)||!string(borrower.email)||!['student','admin','warehouse','public'].includes(borrower.role))return bad();
+  if(borrower.type!==undefined&&!['student','staff'].includes(borrower.type))return bad();
   if(!Array.isArray(value.items)||new Set(value.items.map(item=>item?.itemId)).size!==value.items.length)return bad();
   for(const item of value.items)if(!object(item)||!positive(item.itemId)||!positive(item.quantity)||!['code','name','unit'].every(key=>string(item[key])))return bad();
   if(!count(value.totalTypes)||value.totalTypes!==value.items.length||!count(value.totalUnits)||value.totalUnits!==value.items.reduce((sum,item)=>sum+item.quantity,0))return bad();
