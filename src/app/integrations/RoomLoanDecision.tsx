@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { decideRoomLoan, type AdminLoan, type RoomLoanAdminDetails } from '../api';
 import { formatRoomTariff, officialRoomPaymentInstruction, SMARTLEND_OFFICIAL_PAYMENT_METHODS } from '../admin-whatsapp.mjs';
-import { officialRoomTariff, roomTariffIsDeferred } from '../room-rental-tariffs.mjs';
+import { officialRoomTariff } from '../room-rental-tariffs.mjs';
 import { campusTime } from '../components/LoanSummary';
 
 type Action = 'approve' | 'reject';
@@ -16,7 +16,6 @@ export function RoomLoanDecision({ loan, workflow, notification, onSaving, onCha
 }) {
   const publicRental = workflow.requestMode === 'public';
   const officialTariff = publicRental ? officialRoomTariff(loan.room ?? undefined) : null;
-  const tariffDeferred = publicRental && roomTariffIsDeferred(loan.room?.venueId);
   const [action, setAction] = useState<Action | null>(null);
   const [reason, setReason] = useState('');
   const [tariff, setTariff] = useState(()=>officialTariff!==null?String(officialTariff):'');
@@ -24,6 +23,7 @@ export function RoomLoanDecision({ loan, workflow, notification, onSaving, onCha
   const [error, setError] = useState('');
   const busy = useRef(false);
   const decision = workflow.decision;
+  const displayedTariff=decision?.tariff??officialTariff;
 
   function choose(next: Action | null) {
     setAction(next);
@@ -56,12 +56,12 @@ export function RoomLoanDecision({ loan, workflow, notification, onSaving, onCha
 
   return <section aria-label="Keputusan pengajuan ruangan" className="rounded-xl border border-slate-200 p-4 space-y-3 text-sm">
     <h3 className="font-semibold">Keputusan Pengajuan Ruangan</h3>
-    {!decision&&loan.status==='menunggu'&&<p className="text-slate-600">Setelah Admin menyetujui pengajuan, tombol untuk menyiapkan pesan WhatsApp berisi jadwal dan lokasi Google Maps akan muncul di sini.</p>}
+    {!decision&&loan.status==='menunggu'&&<p className="text-slate-600">Setelah Admin menyetujui, draf WhatsApp berisi jadwal, lokasi Google Maps, dan kanal pembayaran resmi akan muncul di sini. Jika tarif belum ditetapkan, pesan meminta peminjam menunggu nominal sebelum membayar.</p>}
     {decision ? <>
       <p>{decision.action === 'approve' ? 'Disetujui' : 'Ditolak'} · {campusTime(decision.at)}</p>
       {decision.reason && <p>Alasan: {decision.reason}</p>}
       {publicRental && decision.action === 'approve' && <>
-        <p>{decision.tariff == null ? 'Tarif menunggu konfirmasi pengelola.' : `Tarif flat per sekali pakai: ${formatRoomTariff(decision.tariff)}`}</p>
+        <p>{displayedTariff == null ? 'Tarif menunggu konfirmasi pengelola.' : `Tarif per sekali pakai: ${formatRoomTariff(displayedTariff)}`}</p>
         {decision.paymentInstruction && <p>{decision.paymentInstruction}</p>}
         <p className="text-slate-600">Pembayaran ditindaklanjuti oleh pengelola ruangan.</p>
       </>}
@@ -78,21 +78,19 @@ export function RoomLoanDecision({ loan, workflow, notification, onSaving, onCha
             : <p>Jadwal ruangan akan diperiksa sebelum persetujuan disimpan.</p>}
           {publicRental && <>
             <div>
-              <label htmlFor="room-decision-tariff" className="mb-2 block font-semibold">Tarif flat per sekali pakai (Rp)</label>
+              <label htmlFor="room-decision-tariff" className="mb-2 block font-semibold">Tarif per sekali pakai (Rp)</label>
               <input id="room-decision-tariff" type="number" min={1} max={Number.MAX_SAFE_INTEGER} step={1} inputMode="numeric"
-                value={tariff} onChange={event => setTariff(event.target.value)} readOnly={officialTariff!==null} disabled={tariffDeferred}
-                placeholder={tariffDeferred?'Tarif BTP ditunda':'Isi tarif setelah dikonfirmasi'}
+                value={tariff} onChange={event => setTariff(event.target.value)} readOnly={officialTariff!==null}
+                placeholder="Isi tarif setelah dikonfirmasi"
                 aria-describedby="room-decision-tariff-note"
                 className="w-full rounded-lg border border-slate-300 p-3 read-only:bg-slate-50 disabled:bg-slate-50" />
               <p id="room-decision-tariff-note" className="mt-1 text-xs text-slate-600">{officialTariff!==null
-                ? 'Tarif resmi fasilitas ini sudah ditetapkan dan akan masuk ke draf WhatsApp.'
-                : tariffDeferred
-                  ? 'Tarif BTP ditunda dan belum dicantumkan pada pesan pembayaran.'
-                  : 'Isi hanya jika tarif sudah dikonfirmasi. Jika kosong, draf WhatsApp akan meminta peminjam menunggu tarif.'}</p>
+                ? 'Nominal tetap untuk satu kali pemakaian, bukan per jam. Tarif resmi ini akan dicantumkan pada draf WhatsApp.'
+                : 'Isi nominal total untuk satu kali pemakaian, bukan per jam. Jika kosong, draf WhatsApp tetap mencantumkan kanal resmi dan meminta peminjam menunggu tarif.'}</p>
             </div>
             <section aria-label="Rekening pembayaran resmi SmartLend" className="rounded-lg border border-slate-200 bg-slate-50 p-3">
               <h4 className="font-semibold">Petunjuk pembayaran resmi</h4>
-              <p className="mt-1 text-xs text-slate-600">Setelah tarif diisi dan persetujuan disimpan, kanal ini otomatis dicantumkan pada draf WhatsApp peminjam.</p>
+              <p className="mt-1 text-xs text-slate-600">Saat persetujuan disimpan, nomor ini otomatis dicantumkan pada draf WhatsApp peminjam. Jika tarif belum ditetapkan, draf meminta peminjam menunggu nominal sebelum membayar.</p>
               <dl className="mt-3 grid gap-2 sm:grid-cols-2">
                 {SMARTLEND_OFFICIAL_PAYMENT_METHODS.map(method => <div key={method.name} className="rounded-md border border-slate-200 bg-white px-3 py-2">
                   <dt className="text-xs text-slate-600">{method.label}</dt>

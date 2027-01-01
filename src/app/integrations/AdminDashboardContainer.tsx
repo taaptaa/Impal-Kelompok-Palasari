@@ -9,6 +9,7 @@ import { campusTime, loanStatusLabels } from '../components/LoanSummary';
 import { toast } from 'sonner';
 import { LoanFormDetails } from '../components/LoanFormDetails';
 import { whatsappDecisionLink } from '../admin-whatsapp.mjs';
+import { officialRoomTariff } from '../room-rental-tariffs.mjs';
 import { StaffInventoryPanel } from './StaffInventoryPanel';
 import { displayInventoryCode, displayInventoryName } from '../data/inventory-display';
 import type { AdminScreen } from '../navigation';
@@ -61,15 +62,18 @@ export function AdminDashboardContainer({screen}:{screen:AdminScreen}) {
   const decided=loan?.status==='disetujui'||loan?.status==='ditolak';
   const roomDecision=roomWorkflow?.decision;
   const canNotify=loan&&decided&&(!loan.room||!!roomDecision);
+  const whatsappRoomTariff=loan?.room&&roomWorkflow?.requestMode==='public'
+    ? roomDecision?.tariff??officialRoomTariff(loan.room)
+    : roomDecision?.tariff;
   const whatsappLink=canNotify&&whatsappDecisionLink({
     phone:loan.details?.phone,
     number:loan.number,
     status:loan.status,
     rejectionReason:roomDecision?.reason??workflow?.events.find(event=>event.action==='reject')?.reason,
     room:loan.room&&roomWorkflow&&roomDecision ? {
-      name:loan.room.name,requestMode:roomWorkflow.requestMode,
+      venueId:loan.room.venueId,code:loan.room.code,name:loan.room.name,requestMode:roomWorkflow.requestMode,
       period:`${campusTime(loan.startsAt)} – ${campusTime(loan.endsAt)}`,
-      tariff:roomDecision.tariff,paymentInstruction:roomDecision.paymentInstruction,
+      tariff:whatsappRoomTariff,paymentInstruction:roomDecision.paymentInstruction,
     } : undefined,
   });
   const notification=canNotify&&(whatsappLink
@@ -79,7 +83,11 @@ export function AdminDashboardContainer({screen}:{screen:AdminScreen}) {
         Siapkan Pesan WhatsApp
       </a>
       <span className="text-xs text-slate-600">{loan.room&&loan.status==='disetujui'
-        ? 'Draf memuat jadwal dan lokasi Kantor Operasional di Google Maps. Tinjau, lalu kirim dari WhatsApp.'
+        ? roomWorkflow?.requestMode==='public'
+          ? whatsappRoomTariff==null
+            ? 'Draf memuat jadwal, Google Maps, nomor OVO, dan rekening SeaBank. Peminjam diminta menunggu nominal tarif sebelum membayar.'
+            : 'Draf memuat jadwal, tarif per sekali pakai, nomor OVO, rekening SeaBank, dan Google Maps.'
+          : 'Draf memuat jadwal dan lokasi Kantor Operasional di Google Maps. Tinjau, lalu kirim dari WhatsApp.'
         : 'Tinjau pesan, lalu tekan Kirim di WhatsApp.'}</span>
     </div>
     : <p className="text-xs text-slate-600">{loan.details?.phone

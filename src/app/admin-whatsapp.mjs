@@ -1,3 +1,5 @@
+import { estimatedRoomTariff } from './room-rental-tariffs.mjs';
+
 function internationalPhone(phone) {
   const raw = phone?.trim();
   if (!raw || !/^\+?[0-9 ().-]+$/.test(raw)) return null;
@@ -19,7 +21,7 @@ export const SMARTLEND_OFFICIAL_PAYMENT_METHODS = Object.freeze([
   Object.freeze({ name: 'SeaBank', label: 'Nomor rekening SeaBank', account: '901816141837' }),
 ]);
 export function officialRoomPaymentInstruction() {
-  return `Pembayaran resmi SmartLend melalui ${SMARTLEND_OFFICIAL_PAYMENT_METHODS.map(method => `${method.name} ${method.account}`).join(' atau ')}.`;
+  return `Pembayaran resmi SmartLend melalui ${SMARTLEND_OFFICIAL_PAYMENT_METHODS.map(method => `${method.label} ${method.account}`).join(' atau ')}.`;
 }
 
 export function whatsappDecisionLink({ phone, number, status, rejectionReason, room }) {
@@ -30,13 +32,20 @@ export function whatsappDecisionLink({ phone, number, status, rejectionReason, r
   const approved = status === 'disetujui';
   const reason = approved ? '' : rejectionReason?.trim();
   const subject = room?.requestMode === 'public' ? 'sewa ruangan' : room ? 'peminjaman ruangan mahasiswa' : 'peminjaman barang';
+  const tariff = room?.tariff ?? (room?.requestMode === 'public'
+    ? estimatedRoomTariff({venueId:room.venueId,code:room.code,name:room.name})
+    : null);
+  const savedPaymentInstruction = typeof room?.paymentInstruction === 'string' ? room.paymentInstruction.trim() : '';
+  const hasOfficialAccounts = SMARTLEND_OFFICIAL_PAYMENT_METHODS.every(method => savedPaymentInstruction.includes(method.account));
+  const paymentInstruction = hasOfficialAccounts ? savedPaymentInstruction
+    : [savedPaymentInstruction, officialRoomPaymentInstruction()].filter(Boolean).join(' ');
   const followUp = room
     ? [
-        room.requestMode === 'public' && room.tariff != null ? `Tarif sewa flat per sekali pakai yang telah dikonfirmasi: ${formatRoomTariff(room.tariff)}.` : '',
+        room.requestMode === 'public' && tariff != null ? `Tarif sewa untuk satu kali pemakaian: ${formatRoomTariff(tariff)}.` : '',
         room.requestMode === 'public'
-          ? room.tariff == null
-            ? `Mohon menunggu konfirmasi tarif sebelum melakukan pembayaran. ${room.paymentInstruction || officialRoomPaymentInstruction()}`
-            : room.paymentInstruction || officialRoomPaymentInstruction()
+          ? tariff == null
+            ? `Nominal tarif sewa belum dikonfirmasi. Mohon menunggu nominal tarif sebelum membayar. ${paymentInstruction}`
+            : paymentInstruction
           : 'Silakan datang ke Kantor Operasional SmartLend sesuai jadwal yang disetujui untuk konfirmasi akses ruangan.',
         `Lokasi Kantor Operasional SmartLend (Google Maps): ${SMARTLEND_OPERATIONAL_MAP_URL}`,
       ]

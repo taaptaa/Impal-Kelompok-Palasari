@@ -1,7 +1,4 @@
-/**
- * SmartLend estimates for public room rentals. These are not official
- * Telkom University rates; the manager confirms the final rate.
- */
+/** Public room rates shown by SmartLend. Other than BTP MULMED, rates are estimates. */
 const flatVenueTariffs = Object.freeze({
   tuch: 35_000_000,
   gsg: 18_000_000,
@@ -18,25 +15,24 @@ const sportTariffs = Object.freeze({
   'SPORT-VOLLEY': 175_000,
 });
 
-const btpSmartMeetingTariff = 2_700_000;
+const btpMulmedTariff = 2_700_000;
 
 export function estimatedRoomTariff({ venueId, code, name } = {}) {
   if (venueId === 'btp') {
-    const packageName = String(code ?? '') + ' ' + String(name ?? '');
-    return /smart\s*meeting/i.test(packageName) ? btpSmartMeetingTariff : null;
+    const roomIdentity = String(code ?? '') + ' ' + String(name ?? '');
+    return /smart\s*meeting|mulmed/i.test(roomIdentity) ? btpMulmedTariff : null;
   }
 
+  const facility = (String(venueId ?? '') + ' ' + String(code ?? '') + ' ' + String(name ?? '')).toLocaleLowerCase('id');
+  if (/smart\s*meeting|mulmed/i.test(facility)) return btpMulmedTariff;
   if (venueId === 'sport') {
     if (sportTariffs[code]) return sportTariffs[code];
-    const roomName = String(name ?? '').toLocaleLowerCase('id');
-    if (roomName.includes('futsal')) return sportTariffs['SPORT-FUTSAL'];
-    if (roomName.includes('basket')) return sportTariffs['SPORT-BASKET'];
-    if (roomName.includes('voli') || roomName.includes('volley')) return sportTariffs['SPORT-VOLLEY'];
-    return null;
   }
+  if (facility.includes('futsal')) return sportTariffs['SPORT-FUTSAL'];
+  if (facility.includes('basket')) return sportTariffs['SPORT-BASKET'];
+  if (facility.includes('voli') || facility.includes('volley')) return sportTariffs['SPORT-VOLLEY'];
 
   if (flatVenueTariffs[venueId]) return flatVenueTariffs[venueId];
-  const facility = (String(venueId ?? '') + ' ' + String(code ?? '') + ' ' + String(name ?? '')).toLocaleLowerCase('id');
   if (facility.includes('tuch') || facility.includes('convention hall')) return flatVenueTariffs.tuch;
   if (facility.includes('gsg') || facility.includes('gedung serba guna')) return flatVenueTariffs.gsg;
   if (facility.includes('selaru') || facility.includes('aula fit')) return flatVenueTariffs.selaru;
@@ -52,7 +48,7 @@ export function publicVenueTariffSummary(venueId) {
     return { kind: 'from', amount: Math.min(...Object.values(sportTariffs)) };
   }
   if (venueId === 'btp') {
-    return { kind: 'package', amount: btpSmartMeetingTariff };
+    return { kind: 'flat', amount: btpMulmedTariff };
   }
   if (venueId === 'studentcenter' && flatVenueTariffs.studentcenter) {
     return { kind: 'per-room', amount: flatVenueTariffs.studentcenter };
@@ -66,7 +62,3 @@ export function publicVenueTariffSummary(venueId) {
 
 // Keep existing importers compatible while new UI uses the estimate-specific name.
 export const officialRoomTariff = estimatedRoomTariff;
-
-export function roomTariffIsDeferred(venueId) {
-  return venueId === 'btp';
-}
