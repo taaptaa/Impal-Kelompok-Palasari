@@ -1,4 +1,4 @@
-/** Public room rates shown by SmartLend. Other than BTP MULMED, rates are estimates. */
+/** Public room rates shown by SmartLend. Other than BTP MULMED and the TULT auditorium, rates are estimates. */
 const flatVenueTariffs = Object.freeze({
   tuch: 35_000_000,
   tult: 3_000_000,

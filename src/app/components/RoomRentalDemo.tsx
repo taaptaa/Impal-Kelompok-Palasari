@@ -44,7 +44,7 @@ export function RoomRentalDemo({ venue, label, venueName, mode, available, actio
   const facilityTarget = venueName ?? label;
   const roomTarget = selectedRoom?.name ?? facilityTarget;
   const estimatedTariff = student ? null : estimatedRoomTariff({ venueId: venue, code: selectedRoom?.code, name: selectedRoom?.name });
-  const fixedRateVenue = venue === 'btp';
+  const fixedRateVenue = venue === 'btp' || venue === 'tult';
   const fixedTariff = fixedRateVenue && estimatedTariff !== null;
   const tariffDescription = student || estimatedTariff === null ? '' : fixedTariff
     ? tr('Tarif tetap per pengajuan', 'Fixed rate per request') + ': ' + formatRoomTariff(estimatedTariff)
@@ -155,7 +155,7 @@ export function RoomRentalDemo({ venue, label, venueName, mode, available, actio
           {roomOptions.map(room => {
             const roomTariff = student ? null : estimatedRoomTariff({ venueId: venue, code: room.code, name: room.name });
             const rateLabel = roomTariff !== null
-              ? (venue === 'btp' ? tr('Tarif tetap per pengajuan', 'Fixed rate per request') : tr('Estimasi flat per pengajuan', 'Estimated flat rate per request')) + ': ' + formatRoomTariff(roomTariff)
+              ? (fixedRateVenue ? tr('Tarif tetap per pengajuan', 'Fixed rate per request') : tr('Estimasi flat per pengajuan', 'Estimated flat rate per request')) + ': ' + formatRoomTariff(roomTariff)
               : '';
             return <label key={room.code} className="sl-room-picker-option" data-selected={selectedRoomCode === room.code}>
               <input type="radio" name="room-selection" value={room.code} checked={selectedRoomCode === room.code}
