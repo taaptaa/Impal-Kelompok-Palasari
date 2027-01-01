@@ -26,7 +26,7 @@ export function ItemLoanDecision({loan,workflow,onSaving,onChanged}:{
   }
   return <section className="rounded-xl border border-slate-200 p-4 space-y-3 text-sm" aria-label="Dokumen dan keputusan peminjaman barang">
     <h3 className="font-semibold">Dokumen Pengajuan</h3>
-    <ul>{workflow.files.map(file=><li key={file.kind}><a className="inline-flex min-h-11 items-center text-red-800 underline" href={`/api/admin/loans/${loan.id}/documents/${file.kind}`} download>{file.kind==='identity'?'Unduh identitas':'Unduh proposal'} · {file.name}</a></li>)}</ul>
+    <ul>{workflow.files.map(file=><li key={file.kind}><a className="inline-flex min-h-11 items-center text-red-800 underline" href={`/api/admin/loans/${loan.id}/documents/${file.kind}`} download>{file.kind==='identity'?(loan.borrower.type==='staff'?'Unduh Kartu Pegawai':'Unduh KTM'):'Unduh proposal'} · {file.name}</a></li>)}</ul>
     {workflow.events.length>0&&<div><h3 className="font-semibold">Riwayat Pengajuan</h3><ul className="space-y-2 mt-2">{workflow.events.map(event=><li key={event.action}>
       <p>{eventLabels[event.action]} · {campusTime(event.at)}</p>
       {event.reason&&<p>Alasan: {event.reason}</p>}

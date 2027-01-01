@@ -11,9 +11,10 @@ import { LoanFormDetails } from '../components/LoanFormDetails';
 import { whatsappDecisionLink } from '../admin-whatsapp.mjs';
 import { StaffInventoryPanel } from './StaffInventoryPanel';
 import { displayInventoryCode, displayInventoryName } from '../data/inventory-display';
+import type { AdminScreen } from '../navigation';
 
 const blockers:Record<string,string>={capacity_baseline_unverified:'Baseline stok layak pinjam belum diverifikasi.',facility_allocation_policy_unresolved:'Kebijakan alokasi fasilitas ruangan belum disepakati.',return_reconciliation_unverified:'Kondisi dan pengembalian belum direkonsiliasi.',allocation_completeness_unverified:'Kelengkapan alokasi belum terbukti.',legacy_time_zone_unverified:'Zona waktu transaksi legacy belum diverifikasi.',atomic_allocation_contract_missing:'Kontrak alokasi atomik belum diterapkan.',decision_audit_contract_missing:'Kontrak audit keputusan belum diterapkan.'};
-export function AdminDashboardContainer() {
+export function AdminDashboardContainer({screen}:{screen:AdminScreen}) {
   const [status,setStatus]=useState('all'),[itemOffset,setItemOffset]=useState(0),[roomOffset,setRoomOffset]=useState(0),[limit,setLimit]=useState(10),[retry,setRetry]=useState(0);
   const key=`${status}:${itemOffset}:${roomOffset}:${limit}`;
   const previousQuery=useRef('');
@@ -86,8 +87,8 @@ export function AdminDashboardContainer() {
       : 'Nomor telepon peminjam belum tercatat untuk WhatsApp.'}</p>);
   const refreshDecision=()=>{setDetailRetry(value=>value+1);setRetry(value=>value+1);};
   return <>
-    <ReadOnlyAdminDashboard source={state.key===key?state.view:{state:'loading'}} filterStatus={status} onStatusChange={value=>{setStatus(value);setItemOffset(0);setRoomOffset(0);}} onPageChange={(kind,value)=>kind==='barang'?setItemOffset(value):setRoomOffset(value)} onPageSizeChange={value=>{setLimit(value);setItemOffset(0);setRoomOffset(0);}} onDetail={id=>{toast.dismiss();setSelected(id);}} onRetry={()=>setRetry(value=>value+1)} itemWorkflow={gates?.itemWorkflow||gates?.roomWorkflow} inventoryPanel={<StaffInventoryPanel/>} />
-    {!gates?.itemWorkflow&&!gates?.roomWorkflow&&<section className="sl-admin-shell sl-admin-readiness" aria-label="Prasyarat keputusan Admin">
+    <ReadOnlyAdminDashboard screen={screen} source={state.key===key?state.view:{state:'loading'}} filterStatus={status} onStatusChange={value=>{setStatus(value);setItemOffset(0);setRoomOffset(0);}} onPageChange={(kind,value)=>kind==='barang'?setItemOffset(value):setRoomOffset(value)} onPageSizeChange={value=>{setLimit(value);setItemOffset(0);setRoomOffset(0);}} onDetail={id=>{toast.dismiss();setSelected(id);}} onRetry={()=>setRetry(value=>value+1)} itemWorkflow={gates?.itemWorkflow||gates?.roomWorkflow} inventoryPanel={<StaffInventoryPanel/>} />
+    {screen!=='admin-inventory'&&!gates?.itemWorkflow&&!gates?.roomWorkflow&&<section className="sl-admin-shell sl-admin-readiness" aria-label="Prasyarat keputusan Admin">
       <details>
         <summary>Prasyarat persetujuan dan penolakan</summary>
         {gates && <ul>{[...new Set([...gates.approval.blockers,...gates.rejection.blockers])].map(code=><li key={code}>{blockers[code]??code}</li>)}</ul>}

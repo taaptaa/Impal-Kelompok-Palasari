@@ -14,6 +14,7 @@ import { ScheduleContainer } from '../integrations/ScheduleContainer';
 import type { BookingScheduleProps } from '../components/loans/view-contracts';
 import { CartSummary } from '../components/CartSummary';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../components/ui/dialog';
+import { ItemBorrowerTypeDialog, type ItemBorrowerType } from '../components/ItemBorrowerTypeDialog';
 import { emptyFormDetails, normalizeFormDetails, validateFormDetails, FORM_LIMITS, ITEM_LOAN_CONSENT_TEXT, ACKNOWLEDGEMENT_VERSION } from '../loan-form-validation.mjs';
 import { civilDate } from '../components/loans/calendar-dates.mjs';
 import { PolicyDocument } from '../components/PolicyDocument';
@@ -28,6 +29,7 @@ export interface LoanFormDraft {
   details?:FormDetailsInput;
   borrower?: { name: string; email: string; type?: 'student'|'staff' };
   documents?: LoanDocuments;
+  borrowerTypeChanged?: boolean;
 }
 export const emptyLoanDraft = (): LoanFormDraft => ({start:'',end:'',reason:'',attempt:null,details:emptyFormDetails()});
 const WIZARD_KEY = 'wizard-state';
@@ -98,10 +100,10 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onSuc
   const scheduleTrigger=useRef<HTMLButtonElement|null>(null);
   const cancelTrigger=useRef<HTMLButtonElement|null>(null);
   const termsTrigger=useRef<HTMLButtonElement|null>(null);
-  const generalChoice=useRef<HTMLButtonElement|null>(null);
+  const borrowerTypeTrigger=useRef<HTMLButtonElement|null>(null);
   const [publicIntake,setPublicIntake]=useState<Awaited<ReturnType<typeof getPublicIntakeOptions>>|null>(null);
   const [termsOpen,setTermsOpen] = useState(false);
-  const [generalDialogOpen,setGeneralDialogOpen] = useState(false);
+  const [borrowerTypeDialogOpen,setBorrowerTypeDialogOpen] = useState(false);
   const [activeTermsIndex,setActiveTermsIndex] = useState(0);
   const termsSectionRefs = useRef<Array<HTMLElement|null>>([]);
   const [documentErrors,setDocumentErrors] = useState<Partial<Record<keyof LoanDocuments,string>>>({});
@@ -274,8 +276,12 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onSuc
     goToStep(step+1);
   };
   const chooseBorrowerType=(type:'student'|'staff')=>{
-    if(borrower.type===type)return;
-    onDraftChange({...draft,borrower:{...borrower,type},details:{...details,borrowerIdentifier:'',unit:''},documents:{...documents,identity:undefined}});
+    const changedType=!!borrower.type&&borrower.type!==type;
+    if(borrower.type===type){
+      if(draft.borrowerTypeChanged)onDraftChange({...draft,borrowerTypeChanged:false});
+      return;
+    }
+    onDraftChange({...draft,borrower:{...borrower,type},borrowerTypeChanged:changedType,details:{...details,borrowerIdentifier:'',unit:''},documents:{...documents,identity:undefined}});
     setDocumentErrors(previous=>({...previous,identity:undefined}));
     setErrors({});setShowStepErrors(false);setError('');
   };
@@ -314,20 +320,15 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onSuc
         <div key={step} className="sl-wizard-panel" data-direction={direction}>
         <section role="group" hidden={step!==0} aria-labelledby="loan-borrower" className="sl-form-section space-y-3 text-sm">
           <h3 id="loan-borrower" className="sl-checkout-section-title">{tr('Informasi peminjam', 'Borrower details')}</h3>
-          <fieldset disabled={locked} className="space-y-2">
-            <legend className="font-semibold">Siapa yang mengajukan peminjaman? *</legend>
-            <div className="grid sm:grid-cols-3 gap-2" role="group" aria-label="Jenis peminjam">
-              {([{type:'student',label:'Mahasiswa Tel-U',hint:'NIM, program studi, dan KTM'},{type:'staff',label:'Dosen/Pegawai Tel-U',hint:'NIP/ID Pegawai, unit kerja, dan Kartu Pegawai'}] as const).map(option=><label key={option.type} className={`relative flex min-h-[76px] cursor-pointer flex-col justify-center gap-1 rounded-xl border px-4 py-3 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#BE1E2D] ${borrower.type===option.type?'border-[#BE1E2D] bg-[#fff3f4] text-[#881522]':'border-slate-200 bg-white hover:border-slate-400'}`}>
-                <input id={`loan-borrower-type-${option.type}`} type="radio" name="loan-borrower-type" value={option.type} checked={borrower.type===option.type} onChange={()=>chooseBorrowerType(option.type)} className="sr-only" aria-invalid={!!(errors.borrowerType||(showStepErrors&&stepIssues[0].borrowerType))} aria-describedby={`loan-borrower-type-help${errors.borrowerType||(showStepErrors&&stepIssues[0].borrowerType)?' loan-error-borrowerType':''}`} />
-                <span className="font-semibold">{option.label}</span><span className="text-xs text-slate-600">{option.hint}</span>
-              </label>)}
-              <button ref={generalChoice} type="button" aria-haspopup="dialog" onClick={()=>setGeneralDialogOpen(true)} className="flex min-h-[76px] flex-col justify-center gap-1 rounded-xl border border-slate-200 bg-white px-4 py-3 text-left transition-colors hover:border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#BE1E2D]">
-                <span className="font-semibold">Umum</span><span className="text-xs text-slate-600">Bukan civitas Tel-U</span>
-              </button>
+          <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <span className="block text-xs font-medium text-slate-600">{tr('Jenis peminjam', 'Borrower type')}</span>
+              <strong className="mt-1 block text-sm text-slate-950">{borrower.type==='staff' ? tr('Dosen/Pegawai Tel-U', 'Tel-U Faculty/Staff') : borrower.type==='student' ? tr('Mahasiswa Tel-U', 'Tel-U Student') : tr('Belum dipilih', 'Not selected')}</strong>
             </div>
-            <p id="loan-borrower-type-help" className="text-xs leading-relaxed text-slate-600">Peminjaman barang hanya tersedia bagi mahasiswa dan dosen/pegawai Telkom University. Admin tetap memeriksa identitas.</p>
-            {fieldError('borrowerType')}
-          </fieldset>
+            <button ref={borrowerTypeTrigger} type="button" disabled={locked} onClick={()=>setBorrowerTypeDialogOpen(true)} className="min-h-11 shrink-0 rounded-xl border border-slate-300 bg-white px-4 font-semibold text-slate-800 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#BE1E2D] disabled:opacity-50 motion-reduce:transition-none">{borrower.type ? tr('Ubah', 'Change') : tr('Pilih jenis', 'Choose type')}</button>
+          </div>
+          {draft.borrowerTypeChanged && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-5 text-amber-950">{tr('Jenis peminjam berubah. Periksa kembali identitas dan unggah dokumen yang sesuai pada tahap Dokumen.', 'Borrower type changed. Check the identity details and upload the matching document in the Documents step.')}</p>}
+          {fieldError('borrowerType')}
           {borrower.type && <div className="grid sm:grid-cols-2 gap-4">
             {(['name', 'email'] as const).map(key => <div key={key}>
               <label htmlFor={`loan-${key}`} className="block font-semibold mb-2">{key === 'name' ? tr('Nama penanggung jawab', 'Contact person name') : 'Email'} *</label>
@@ -454,15 +455,18 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onSuc
       <Button type="button" variant="outline" onClick={()=>setScheduleOpen(false)} className="min-h-11">Tutup Jadwal</Button>
     </DialogContent></Dialog>
     <Dialog open={cancelOpen} onOpenChange={setCancelOpen}><DialogContent onCloseAutoFocus={event=>{event.preventDefault();cancelTrigger.current?.focus({preventScroll:true});}} className="bg-white rounded-2xl p-5" style={{width:'min(520px, calc(100vw - 32px))',maxWidth:'none'}}><DialogHeader><DialogTitle>Batalkan draft form?</DialogTitle><DialogDescription>Isian form akan dikosongkan. Barang di Keranjang tetap ada. Ini tidak membatalkan atau menghapus pengajuan yang sudah tersimpan.</DialogDescription></DialogHeader><Button type="button" variant="outline" onClick={()=>setCancelOpen(false)}>Lanjut Mengisi</Button><Button type="button" onClick={()=>{if(locked)return;clearSavedWizard();onDraftChange(emptyLoanDraft());setStep(0);setErrors({});setError('');setCancelOpen(false);onBack();}}>Kosongkan Draft Form</Button></DialogContent></Dialog>
-    <Dialog open={generalDialogOpen} onOpenChange={open=>{if(open){setGeneralDialogOpen(true);return;}if(generalDialogOpen){setGeneralDialogOpen(false);onBrowse?.();}}}>
-      <DialogContent onCloseAutoFocus={event=>{event.preventDefault();generalChoice.current?.focus({preventScroll:true});}} className="bg-white rounded-2xl p-5 sm:p-6" style={{width:'min(520px, calc(100vw - 32px))',maxWidth:'none'}}>
-        <DialogHeader><DialogTitle>Peminjaman barang belum tersedia untuk umum</DialogTitle><DialogDescription>Mohon maaf, peminjaman barang SmartLend saat ini hanya tersedia bagi mahasiswa serta dosen/pegawai Telkom University. Admin akan memeriksa identitas sebelum pengajuan diproses.</DialogDescription></DialogHeader>
-        <p className="text-sm leading-relaxed text-slate-600">Anda tetap dapat melihat fasilitas yang tersedia untuk umum melalui Katalog Ruangan.</p>
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button type="button" variant="outline" onClick={()=>{setGeneralDialogOpen(false);onBrowse?.();}} className="min-h-11">Tetap di Katalog Barang</Button>
-          <Button type="button" onClick={()=>{setGeneralDialogOpen(false);onRooms?.();}} className="min-h-11 bg-[#BE1E2D] text-white hover:bg-[#a51a27]">Lihat Katalog Ruangan</Button>
-        </div>
-      </DialogContent>
-    </Dialog>
+    <ItemBorrowerTypeDialog
+      open={borrowerTypeDialogOpen}
+      onOpenChange={setBorrowerTypeDialogOpen}
+      returnFocusRef={borrowerTypeTrigger}
+      stayLabel={tr('Kembali ke Formulir', 'Back to Form')}
+      onContinue={(type: ItemBorrowerType) => { chooseBorrowerType(type); setBorrowerTypeDialogOpen(false); }}
+      onRooms={() => {
+        setBorrowerTypeDialogOpen(false);
+        clearSavedWizard();
+        onDraftChange(emptyLoanDraft());
+        onRooms?.();
+      }}
+    />
   </section>;
 }

@@ -8,6 +8,7 @@ import { AdminRequestsPanel } from '../components/loans/AdminRequestsPanel';
 import type { AdminOverview, RemoteView } from '../components/loans/view-contracts';
 import type { AdminRequestsPanelProps } from '../components/loans/view-contracts';
 import { displayInventoryName } from '../data/inventory-display';
+import type { AdminScreen } from '../navigation';
 
 interface AdminDashboardProps {
   user: User;
@@ -25,18 +26,26 @@ interface AdminDashboardProps {
 type TabType = 'pending' | 'approved' | 'active' | 'completed' | 'rejected' | 'all';
 type ViewMode = 'approval' | 'inventory';
 
-export function ReadOnlyAdminDashboard({ onLogout, onBrowse, inventoryPanel, ...panel }: {
+export function ReadOnlyAdminDashboard({ screen, onLogout, onBrowse, inventoryPanel, ...panel }: {
+  screen:AdminScreen;
   onLogout?: () => void;
   onBrowse?: () => void;
   inventoryPanel?:ReactNode;
 } & AdminRequestsPanelProps) {
+  const title=screen==='admin-item-requests'?'Pengajuan Barang':screen==='admin-room-requests'?'Pengajuan Ruangan':'Inventaris';
+  const description=screen==='admin-item-requests'
+    ? 'Kelola permohonan peminjaman barang.'
+    : screen==='admin-room-requests'
+      ? 'Kelola permohonan peminjaman atau sewa ruangan.'
+      : 'Lihat dan perbarui catatan stok barang.';
   return <div className="sl-admin-shell sl-admin-dashboard">
     <header className="sl-admin-heading">
-      <div><p className="sl-admin-kicker">Ruang kerja admin</p><h1>Pengajuan</h1><p>Tinjau permintaan peminjaman barang dan ruangan dari SmartLend.</p></div>
+      <div><p className="sl-admin-kicker">Panel admin</p><h1>{title}</h1><p>{description}</p></div>
       {onLogout && <button type="button" onClick={onLogout} className="min-h-11 px-3 border rounded-lg">Keluar</button>}
     </header>
-    {inventoryPanel}
-    <AdminRequestsPanel {...panel} />
+    {screen==='admin-inventory'
+      ? inventoryPanel
+      : <AdminRequestsPanel key={screen} {...panel} requestKind={screen==='admin-room-requests'?'ruangan':'barang'} />}
     {onBrowse && <button type="button" onClick={onBrowse} className="min-h-11 px-3 border rounded-lg">Lihat Katalog Database</button>}
   </div>;
 }

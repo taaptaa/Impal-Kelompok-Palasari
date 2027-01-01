@@ -24,8 +24,7 @@ export function ItemCard(props: ItemCardProps) {
         </div>
         <h3>{itemName(item.kode_barang, item.nama_barang)}</h3>
         <dl className="sl-item-stock">
-          <div><dt>{tr('Stok tercatat', 'Recorded stock')}</dt><dd>{item.stok_total} {item.satuan}</dd></div>
-          <div><dt>{item.inventory ? tr('Tersedia menurut catatan', 'Available in records') : tr('Ketersediaan', 'Availability')}</dt><dd className="sl-stock-status" data-stock-available={item.inventory?.available}>
+          <div><dt>{tr('Tersedia', 'Available')}</dt><dd className="sl-stock-status" data-stock-available={item.inventory?.available}>
             {item.inventory ? item.inventory.available===0 ? tr('Habis', 'Unavailable') : `${item.inventory.available} ${item.satuan}` : tr('Belum diverifikasi', 'Not verified')}
           </dd></div>
         </dl>

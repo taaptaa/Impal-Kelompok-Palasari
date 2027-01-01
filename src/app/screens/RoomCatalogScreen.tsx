@@ -59,6 +59,7 @@ interface TerrasRoom { id: number; name: string; building: string; capacity: num
 
 export function RoomCatalogScreen({ rooms, loading, error }: Props) {
   const { tr } = useLanguage();
+  const pageHeading = useRef<HTMLHeadingElement | null>(null);
   const [terrasRooms, setTerrasRooms] = useState<TerrasRoom[]>([]);
   useEffect(() => {
     const controller = new AbortController();
@@ -86,6 +87,7 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
   const photoSwipeStart = useRef<{ x: number; y: number } | null>(null);
   const detailRef = useRef<HTMLDivElement | null>(null);
   const [photoIndex, setPhotoIndex] = useState(0);
+  useEffect(() => { pageHeading.current?.focus({ preventScroll: true }); }, []);
   const selected = campusVenues.find(venue => venue.id === cameraCommand.venue);
   const mapVenue = selected ?? tuch;
   const normalized = query.trim().toLowerCase();
@@ -232,7 +234,7 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
 
   return <div className="sl-catalog-page sl-rooms-page">
     <header className="sl-shell sl-page-title">
-      <h1>{tr('Katalog Ruangan', 'Room Catalog')}</h1>
+      <h1 ref={pageHeading} id="room-catalog-title" tabIndex={-1}>{tr('Katalog Ruangan', 'Room Catalog')}</h1>
       <p>{tr('Cari ruang untuk sewa umum atau ajukan peminjaman untuk kegiatan mahasiswa.', 'Find a room to rent or request a room for student activities.')}</p>
     </header>
     <div className="sl-shell sl-catalog-content">

@@ -48,6 +48,7 @@ export interface AdminOverview {
 }
 export interface AdminRequestsPanelProps {
   itemWorkflow?:boolean;
+  requestKind?:'barang'|'ruangan';
   source?: RemoteView<AdminOverview>;
   onRetry?: () => void;
   filterStatus?:string;

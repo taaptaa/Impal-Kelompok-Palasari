@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Search, Package, ArrowLeft, CalendarDays, ChevronRight, Info, ShoppingCart, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { availableQuantity, type CatalogItem } from '../api';
@@ -24,11 +24,12 @@ export interface CatalogScreenProps {
   focusPlan?: boolean;
   accessMode?: 'public' | 'authenticated';
   onApply?: () => void;
+  applyTriggerRef?: RefObject<HTMLButtonElement | null>;
   onSchedule?: () => void;
   onBrowse?: () => void;
 }
 
-export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChange, searchQuery: query, onSearchChange, focusPlan, accessMode, onApply, onSchedule, onBrowse }: CatalogScreenProps) {
+export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChange, searchQuery: query, onSearchChange, focusPlan, accessMode, onApply, applyTriggerRef, onSchedule, onBrowse }: CatalogScreenProps) {
   const { tr, itemCode, itemName } = useLanguage();
   const [localSearch, setLocalSearch] = useState('');
   const searchQuery = query ?? localSearch;
@@ -87,7 +88,7 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
   const kinds = Array.from(new Set(items.map(item => item.jenis))).sort();
   const cartCount = items.filter(item => plan[item.id_barang] > 0).length;
   const currentSelectedItem=selectedItem?items.find(item=>item.id_barang===selectedItem.id_barang)??selectedItem:null;
-  const cart=<CartSummary items={items} plan={plan} onChange={changeCartQuantity} disabled={loading||!!error}
+  const cart=<CartSummary items={items} plan={plan} onChange={changeCartQuantity} disabled={loading||!!error} applyButtonRef={applyTriggerRef}
     inSheet={!focusPlan}
     onBrowse={focusPlan ? onBrowse??(()=>document.getElementById('catalog-search')?.focus()) : ()=>setCartOpen(false)}
     applyLabel={accessMode === 'public' ? tr('Isi Form Peminjaman', 'Complete Loan Form') : undefined}
@@ -124,7 +125,7 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
         <div className="sl-catalog-heading">
           <h2>{tr('Katalog Barang', 'Item Catalog')}</h2>
           <p role="note"><Info size={16} aria-hidden="true" /> {items.some(item=>item.inventory)
-            ? tr('Jumlah tersedia dihitung dari catatan gudang; petugas memeriksa kondisi fisik sebelum menyetujui pengajuan.', 'Availability is calculated from warehouse records; staff check physical condition before approving a request.')
+            ? tr('Ketersediaan mengikuti catatan gudang dan dikonfirmasi petugas saat meninjau pengajuan.', 'Availability follows warehouse records and is confirmed by staff when reviewing a request.')
             : tr('Ketersediaan barang belum diverifikasi.', 'Item availability has not been verified.')}</p>
         </div>
         <div className="sl-catalog-search sl-catalog-toolbar">
@@ -185,7 +186,6 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
               <Skeleton className="sl-skeleton-line sl-skeleton-meta" />
               <Skeleton className="sl-skeleton-line sl-skeleton-title" />
               <div className="sl-item-stock">
-                <div><Skeleton className="sl-skeleton-line sl-skeleton-caption" /><Skeleton className="sl-skeleton-line sl-skeleton-stock" /></div>
                 <div><Skeleton className="sl-skeleton-line sl-skeleton-caption" /><Skeleton className="sl-skeleton-line sl-skeleton-stock sl-skeleton-status" /></div>
               </div>
               <div className="sl-skeleton-actions"><Skeleton className="sl-skeleton-line" /><Skeleton className="sl-skeleton-line" /></div>

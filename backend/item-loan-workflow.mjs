@@ -176,6 +176,27 @@ export class ItemLoanWorkflow {
     }).filter(Boolean);
   }
 
+  #assertBorrowerReady(id) {
+    const borrowerTable = this.db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='pengajuan_peminjam_barang'").get();
+    const detailsTable = this.db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='informasi_pengajuan'").get();
+    if (!borrowerTable || !detailsTable) throw loanError(409,'Data jenis peminjam belum lengkap. Periksa pengajuan sebelum menyetujui.');
+    const borrower = this.db.prepare('SELECT jenis_peminjam AS type FROM pengajuan_peminjam_barang WHERE id_peminjaman=?').get(id);
+    if (!borrower || !['student','staff'].includes(borrower.type)) throw loanError(409,'Jenis peminjam tidak valid. Pengajuan barang umum tidak dapat disetujui.');
+    const details = this.db.prepare('SELECT identitas_peminjam AS identifier,unit_peminjam AS unit FROM informasi_pengajuan WHERE id_peminjaman=?').get(id);
+    if (!details || typeof details.identifier!=='string' || !details.identifier.trim() || typeof details.unit!=='string' || !details.unit.trim()) {
+      throw loanError(409,'Nomor identitas atau afiliasi peminjam belum lengkap.');
+    }
+    const storedFiles = new Map(this.db.prepare('SELECT jenis AS kind,nama AS name,tipe AS type,isi AS data FROM dokumen_peminjaman_barang WHERE id_peminjaman=?').all(id).map(file=>[file.kind,file]));
+    const validFile = (file, types) => {
+      if (!file || typeof file.name!=='string' || !file.name.trim() || !types.includes(file.type)) return false;
+      const data = Buffer.from(file.data);
+      return data.length>0 && data.length<=maxDocumentBytes && !!signature[file.type]?.(data);
+    };
+    if (!validFile(storedFiles.get('identity'),['image/jpeg','image/png','image/webp']) || !validFile(storedFiles.get('proposal'),['application/pdf'])) {
+      throw loanError(409,'Bukti identitas atau proposal tidak lengkap atau formatnya tidak valid.');
+    }
+  }
+
   change(id, action, actor, input, assertAuthorized) {
     const { from, to } = transitions[action];
     const reason = action==='reject' && typeof input.reason==='string' ? input.reason.trim() : '';
@@ -200,6 +221,7 @@ export class ItemLoanWorkflow {
       const now = new Date().toISOString();
       if (action==='approve') {
         if (now>=loan.endsAt) throw loanError(409,'Periode pengajuan sudah berakhir.');
+        this.#assertBorrowerReady(id);
         for (const item of this.operations.items(id)) {
           const reserved=Math.max(0,...this.itemAllocations(item.itemId,loan.startsAt,loan.endsAt,now).map(segment=>segment.recordedQuantity));
           if (item.quantity>this.operations.stock(item.itemId).capacity-reserved) {

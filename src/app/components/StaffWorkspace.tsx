@@ -1,10 +1,10 @@
 import { Boxes, Building2, CalendarDays, ClipboardCheck, ClipboardList, Handshake, LogOut, PackageSearch, RotateCcw, UserRound } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { User } from '../types';
-import type { WarehouseScreen } from '../navigation';
+import type { AdminScreen, WarehouseScreen } from '../navigation';
 import telkomLogo from '../../assets/623803f2801f48df421c6a73b102830c97d7f2c1.png';
 
-type StaffScreen = 'dashboard' | 'profile' | WarehouseScreen;
+type StaffScreen = 'dashboard' | 'profile' | AdminScreen | WarehouseScreen;
 export function StaffWorkspace({ user, screen, onNavigate, onLogout, children }: {
   user: User;
   screen: StaffScreen;
@@ -15,7 +15,9 @@ export function StaffWorkspace({ user, screen, onNavigate, onLogout, children }:
   const admin = user.role === 'admin';
   const role = admin ? 'Admin' : 'Petugas Gudang';
   const adminLinks = [
-    { screen: 'dashboard', label: 'Pengajuan', icon: ClipboardList },
+    { screen: 'admin-item-requests', label: 'Pengajuan Barang', icon: ClipboardList },
+    { screen: 'admin-room-requests', label: 'Pengajuan Ruangan', icon: Building2 },
+    { screen: 'admin-inventory', label: 'Inventaris', icon: PackageSearch },
     { screen: 'profile', label: 'Akun', icon: UserRound },
   ] as const;
   const warehouseGroups = [

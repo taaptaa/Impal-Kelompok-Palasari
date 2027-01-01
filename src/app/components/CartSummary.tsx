@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import type { CatalogItem } from '../api';
 import { InventoryVisual } from './InventoryVisual';
 import { useLanguage } from '../i18n/LanguageProvider';
@@ -6,10 +6,11 @@ import { useLanguage } from '../i18n/LanguageProvider';
 interface Props {
   items:CatalogItem[]; plan:Record<number,number>; onChange?:(id:number,quantity:number)=>void;
   onBrowse?:()=>void; onApply?:()=>void; applyLabel?:string; disabled?:boolean; form?:boolean; inSheet?:boolean;
+  applyButtonRef?:RefObject<HTMLButtonElement | null>;
   onValidityChange?:(valid:boolean)=>void;
 }
 // Keeps the existing replace-quantity contract. Cart state never writes inventory.
-export function CartSummary({items,plan,onChange,onBrowse,onApply,applyLabel='Ajukan Peminjaman',disabled=false,form=false,inSheet=false,onValidityChange}:Props) {
+export function CartSummary({items,plan,onChange,onBrowse,onApply,applyLabel='Ajukan Peminjaman',disabled=false,form=false,inSheet=false,onValidityChange,applyButtonRef}:Props) {
   const { tr, itemCode, itemName } = useLanguage();
   const [drafts,setDrafts]=useState<Record<number,string>>({});
   const [errors,setErrors]=useState<Record<number,string>>({});
@@ -30,15 +31,15 @@ export function CartSummary({items,plan,onChange,onBrowse,onApply,applyLabel='Aj
   return <section className={inSheet ? 'sl-cart-sheet-summary' : 'sl-panel'} aria-labelledby={inSheet ? undefined : headingId}>
     {!inSheet && <>
       <h2 id={headingId} tabIndex={-1} style={{scrollMarginTop:120}} className="font-bold text-lg">{tr('Ringkasan Keranjang', 'Cart Summary')}</h2>
-      <p className="text-sm text-slate-600 mt-2">{tr('Keranjang sementara, bukan transaksi atau reservasi. Ketersediaan belum diverifikasi; stok total tidak berubah.', 'This is a temporary cart, not a transaction or reservation. Availability is unverified; total stock does not change.')}</p>
+      <p className="text-sm text-slate-600 mt-2">{tr('Keranjang hanya menyimpan pilihan sementara; stok belum dipesan dan dikonfirmasi saat pengajuan ditinjau.', 'The cart only saves a temporary selection; stock is not reserved and is confirmed when the request is reviewed.')}</p>
     </>}
     <div className="sl-cart-list">
       {!chosen.length&&<p className="py-5 text-sm">{tr('Keranjang kosong. Belum ada barang dipilih.', 'Your cart is empty. No items selected yet.')}</p>}
       <ul>{chosen.map(item=><li className="sl-cart-row" key={item.id_barang} data-loan-form-item={form?item.id_barang:undefined}>
       <InventoryVisual name={itemName(item.kode_barang,item.nama_barang)} code={item.kode_barang} className="h-20" />
       <div className="min-w-0 text-sm break-words"><h3 className="font-semibold text-base">{itemName(item.kode_barang, item.nama_barang)}</h3><p className="text-xs text-slate-600">{itemCode(item.kode_barang)} · {item.jenis}</p>
-        <p data-plan-summary={item.id_barang}>{plan[item.id_barang]} {item.satuan}</p><p className="text-xs text-slate-600">{tr('Stok tercatat:', 'Recorded stock:')} {item.stok_total} {item.satuan}</p>
-        {item.inventory&&<p className="text-xs text-slate-600">Tersedia menurut catatan: {item.inventory.available} {item.satuan}</p>}</div>
+        <p data-plan-summary={item.id_barang}>{plan[item.id_barang]} {item.satuan}</p>
+        <p className="text-xs text-slate-600">{item.inventory ? `${tr('Tersedia:', 'Available:')} ${item.inventory.available} ${item.satuan}` : tr('Ketersediaan belum diverifikasi.', 'Availability has not been verified.')}</p></div>
       {onChange&&<div className="sl-cart-controls">
         <button type="button" disabled={disabled||plan[item.id_barang]<=1} aria-label={`Kurangi ${itemName(item.kode_barang,item.nama_barang)}`} onClick={()=>save(item,String(plan[item.id_barang]-1))} className="border rounded-lg px-4 disabled:opacity-40">−</button>
         <label className="text-xs text-slate-600">{tr('Jumlah', 'Quantity')} ({item.satuan})<input id={`${form?'checkout':'summary-plan'}-${item.id_barang}`} type="number" min={1} max={Math.max(0,item.inventory?.available??item.stok_total)} step={1} disabled={disabled||(item.inventory?.available===0)} value={drafts[item.id_barang]??plan[item.id_barang]} onChange={event=>setDrafts(previous=>({...previous,[item.id_barang]:event.target.value}))} onBlur={event=>{const value=event.currentTarget.value;if(value!==String(plan[item.id_barang]))save(item,value);}} onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();const value=event.currentTarget.value;if(value!==String(plan[item.id_barang]))save(item,value);}}} aria-label={`${tr('Jumlah keranjang', 'Cart quantity')} ${itemName(item.kode_barang,item.nama_barang)}`} aria-invalid={!!errors[item.id_barang]||!!(item.inventory&&plan[item.id_barang]>item.inventory.available)} aria-describedby={errors[item.id_barang]?`cart-error-${item.id_barang}`:item.inventory&&plan[item.id_barang]>item.inventory.available?`cart-stock-error-${item.id_barang}`:undefined} className="block mt-1 border rounded-lg px-2 bg-white" /></label>
@@ -56,7 +57,7 @@ export function CartSummary({items,plan,onChange,onBrowse,onApply,applyLabel='Aj
     <p role="status" className="text-sm text-slate-600" aria-live="polite">{message}</p>
     <div className="flex flex-wrap gap-3 mt-4">
       {onBrowse&&<button type="button" disabled={disabled} onClick={onBrowse} className="px-4 min-h-11 border rounded-xl bg-white font-semibold disabled:opacity-40">{tr('Tambah Barang', 'Add Items')}</button>}
-      {onApply&&<button type="button" data-loan-apply disabled={disabled||pending||overAvailability||!chosen.length} onClick={onApply} className="px-5 min-h-11 rounded-xl bg-[#BE1E2D] text-white font-semibold disabled:opacity-50">{tr(applyLabel, applyLabel === 'Ajukan Peminjaman' ? 'Request Loan' : applyLabel)}</button>}
+      {onApply&&<button ref={applyButtonRef} type="button" data-loan-apply disabled={disabled||pending||overAvailability||!chosen.length} onClick={onApply} className="px-5 min-h-11 rounded-xl bg-[#BE1E2D] text-white font-semibold disabled:opacity-50">{tr(applyLabel, applyLabel === 'Ajukan Peminjaman' ? 'Request Loan' : applyLabel)}</button>}
     </div>
     </div>
   </section>;

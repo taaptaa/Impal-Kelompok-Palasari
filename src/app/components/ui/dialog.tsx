@@ -40,7 +40,7 @@ function DialogOverlay({
       data-slot="dialog-overlay"
       data-lenis-prevent
       className={cn(
-        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/60 backdrop-blur-[3px]",
+        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/60 backdrop-blur-[3px] motion-reduce:animate-none motion-reduce:duration-0",
         className,
       )}
       {...props}
@@ -68,7 +68,7 @@ function DialogContent({
           onOpenAutoFocus?.(event);
         }}
         className={cn(
-          "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] max-h-[calc(100dvh-32px)] overflow-y-auto translate-x-[-50%] translate-y-[-50%] gap-4 rounded-2xl border p-6 shadow-[0_24px_70px_rgba(32,17,22,0.32)] duration-200 sm:max-w-lg",
+          "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] max-h-[calc(100dvh-32px)] overflow-y-auto translate-x-[-50%] translate-y-[-50%] gap-4 rounded-2xl border p-6 shadow-[0_24px_70px_rgba(32,17,22,0.32)] duration-200 motion-reduce:animate-none motion-reduce:duration-0 sm:max-w-lg",
           className,
         )}
         {...props}
