@@ -1,6 +1,7 @@
 /** Public room rates shown by SmartLend. Other than BTP MULMED, rates are estimates. */
 const flatVenueTariffs = Object.freeze({
   tuch: 35_000_000,
+  tult: 3_000_000,
   gsg: 18_000_000,
   selaru: 15_000_000,
   damar: 5_000_000,
@@ -34,6 +35,7 @@ export function estimatedRoomTariff({ venueId, code, name } = {}) {
 
   if (flatVenueTariffs[venueId]) return flatVenueTariffs[venueId];
   if (facility.includes('tuch') || facility.includes('convention hall')) return flatVenueTariffs.tuch;
+  if (facility.includes('tult-aula-16') || facility.includes('aula tult')) return flatVenueTariffs.tult;
   if (facility.includes('gsg') || facility.includes('gedung serba guna')) return flatVenueTariffs.gsg;
   if (facility.includes('selaru') || facility.includes('aula fit')) return flatVenueTariffs.selaru;
   if (facility.includes('kawalusu') || facility.includes('aula fks')) return flatVenueTariffs.kawalusu;

@@ -85,7 +85,7 @@ export function RoomLoanDecision({ loan, workflow, notification, onSaving, onCha
                 aria-describedby="room-decision-tariff-note"
                 className="w-full rounded-lg border border-slate-300 p-3 read-only:bg-slate-50 disabled:bg-slate-50" />
               <p id="room-decision-tariff-note" className="mt-1 text-xs text-slate-600">{officialTariff!==null
-                ? 'Nominal tetap untuk satu kali pemakaian, bukan per jam. Tarif resmi ini akan dicantumkan pada draf WhatsApp.'
+                ? 'Nominal tetap untuk satu kali pemakaian, bukan per jam. Tarif ini akan dicantumkan pada draf WhatsApp.'
                 : 'Isi nominal total untuk satu kali pemakaian, bukan per jam. Jika kosong, draf WhatsApp tetap mencantumkan kanal resmi dan meminta peminjam menunggu tarif.'}</p>
             </div>
             <section aria-label="Rekening pembayaran resmi SmartLend" className="rounded-lg border border-slate-200 bg-slate-50 p-3">
