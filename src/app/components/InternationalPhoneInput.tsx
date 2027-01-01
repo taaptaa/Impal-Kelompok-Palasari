@@ -92,7 +92,7 @@ export function InternationalPhoneInput({
       autoComplete="country-name"
     >
       {countries.map(country => <option key={country.iso2} value={country.iso2}>
-        {country.flag} {country.callingCode} · {country.name}
+        {country.callingCode} · {country.iso2} · {country.name}
       </option>)}
     </select>
     <input
