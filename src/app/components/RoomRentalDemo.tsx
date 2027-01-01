@@ -8,7 +8,7 @@ import { LoanPeriodPicker } from './loans/LoanPeriodPicker';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 import { useLanguage } from '../i18n/LanguageProvider';
 import { formatRoomTariff } from '../admin-whatsapp.mjs';
-import { officialRoomTariff, roomTariffIsDeferred } from '../room-rental-tariffs.mjs';
+import { estimatedRoomTariff, roomTariffIsDeferred } from '../room-rental-tariffs.mjs';
 
 interface RoomRequestOption {
   code: string;
@@ -42,12 +42,12 @@ export function RoomRentalDemo({ venue, label, venueName, mode, available, actio
   const selectedRoom = roomOptions.find(room => room.code === selectedRoomCode) ?? (roomOptions.length === 1 ? roomOptions[0] : undefined);
   const facilityTarget = venueName ?? label;
   const roomTarget = selectedRoom?.name ?? facilityTarget;
-  const officialTariff = student ? null : officialRoomTariff({venueId:venue,code:selectedRoom?.code,name:selectedRoom?.name});
-  const tariffDescription = student ? '' : officialTariff !== null
-    ? `${tr('Tarif flat per sekali pakai', 'Flat rate per booking')}: ${formatRoomTariff(officialTariff)}`
+  const estimatedTariff = student ? null : estimatedRoomTariff({ venueId: venue, code: selectedRoom?.code, name: selectedRoom?.name });
+  const tariffDescription = student ? '' : estimatedTariff !== null
+    ? tr('Estimasi tarif flat per pengajuan', 'Estimated flat rate per request') + ': ' + formatRoomTariff(estimatedTariff)
     : roomTariffIsDeferred(venue)
-      ? tr('Tarif BTP belum ditetapkan.', 'BTP rate has not been set yet.')
-      : tr('Tarif dikonfirmasi pengelola.', 'The manager will confirm the rate.');
+      ? tr('Tarif ruang ini dikonfirmasi pengelola. Estimasi paket Smart Meeting Room tertentu tidak berlaku otomatis untuk ruang yang dipilih.', 'The manager confirms this room rate. The estimate for selected Smart Meeting Room packages does not automatically apply to this room.')
+      : tr('Estimasi tarif belum tersedia—hubungi pengelola.', 'Rate estimate unavailable—contact the facility manager.');
 
   useEffect(() => {
     if (open && chooseRoomFirst && roomPickerStep === 'form') formFirstFieldRef.current?.focus({ preventScroll: true });
@@ -146,10 +146,10 @@ export function RoomRentalDemo({ venue, label, venueName, mode, available, actio
         <fieldset className="sl-room-picker-options" aria-describedby="sl-room-picker-note">
           <legend className="sr-only">{tr('Pilih satu ruang untuk pengajuan', 'Choose one room for your request')}</legend>
           {roomOptions.map(room => {
-            const roomTariff=student?null:officialRoomTariff({venueId:venue,code:room.code,name:room.name});
-            const rateLabel=roomTariff!==null
-              ? `${formatRoomTariff(roomTariff)} · ${tr('sekali pakai','per booking')}`
-              : roomTariffIsDeferred(venue) ? tr('Tarif ditunda','Rate deferred') : tr('Tarif dikonfirmasi pengelola','Manager will confirm rate');
+            const roomTariff = student ? null : estimatedRoomTariff({ venueId: venue, code: room.code, name: room.name });
+            const rateLabel = roomTariff !== null
+              ? tr('Estimasi flat per pengajuan', 'Estimated flat rate per request') + ': ' + formatRoomTariff(roomTariff)
+              : tr('Tarif dikonfirmasi pengelola', 'Manager will confirm rate');
             return <label key={room.code} className="sl-room-picker-option" data-selected={selectedRoomCode === room.code}>
               <input type="radio" name="room-selection" value={room.code} checked={selectedRoomCode === room.code}
                 onChange={() => setSelectedRoomCode(room.code)} />
@@ -159,7 +159,7 @@ export function RoomRentalDemo({ venue, label, venueName, mode, available, actio
         </fieldset>
         <p id="sl-room-picker-note" className="sl-room-picker-note">{student
           ? tr('Jadwal dan ketersediaan ruang akan dikonfirmasi pengelola.', 'The manager will confirm room availability and scheduling.')
-          : tr('Tarif yang tercantum berlaku flat per sekali pakai; tarif yang belum ditetapkan akan dikonfirmasi pengelola. Jadwal dan ketersediaan ruang juga dikonfirmasi pengelola.', 'Listed rates are flat per booking; rates that have not been set will be confirmed by the manager. The manager will also confirm room availability and scheduling.')}</p>
+          : tr('Tarif yang tercantum merupakan estimasi flat per pengajuan; durasi tidak mengubah estimasi. Tarif final, jadwal, dan ketersediaan ruang dikonfirmasi pengelola.', 'Listed rates are flat estimates per request; duration does not change the estimate. The manager confirms the final rate, schedule, and room availability.')}</p>
         <div className="sl-room-picker-actions">
           <DialogClose asChild><button type="button" className="sl-room-picker-cancel">{tr('Batal', 'Cancel')}</button></DialogClose>
           <button type="button" className="sl-campus-demo-button" disabled={!selectedRoom}
@@ -178,11 +178,11 @@ export function RoomRentalDemo({ venue, label, venueName, mode, available, actio
         <p><strong>{receipt.number}</strong> · Menunggu Persetujuan</p>
         <p>{roomTarget} · {campusTime(receipt.startsAt)} → {campusTime(receipt.endsAt)}</p>
         <p>Simpan nomor pengajuan. Pengelola menggunakan nomor WhatsApp yang Anda isi untuk menyampaikan keputusan.</p>
-        {!student && <p>{officialTariff!==null
-          ? `Tarif flat per sekali pakai: ${formatRoomTariff(officialTariff)}. Petunjuk pembayaran resmi dikirim setelah keputusan Admin.`
+        {!student && <p>{estimatedTariff !== null
+          ? 'Estimasi tarif flat per pengajuan: ' + formatRoomTariff(estimatedTariff) + '. Tarif final dan keputusan disampaikan pengelola.'
           : roomTariffIsDeferred(venue)
-            ? 'Tarif BTP belum ditetapkan dan akan dikonfirmasi pengelola. Petunjuk pembayaran resmi dikirim setelah tarif dikonfirmasi.'
-            : 'Tarif akan dikonfirmasi pengelola setelah pengajuan disetujui. Petunjuk pembayaran resmi dikirim bersama keputusan Admin.'}</p>}
+            ? 'Tarif ruang yang dipilih dikonfirmasi pengelola. Estimasi paket Smart Meeting Room tertentu tidak berlaku otomatis untuk ruang yang dipilih.'
+            : 'Estimasi tarif belum tersedia. Pengelola akan menyampaikan tarif dan keputusan melalui kontak yang diisi.'}</p>}
       </div> : <form className="sl-campus-demo-form" onSubmit={submit} onChange={() => setMessage('')}>
         <fieldset disabled={pending} className="sl-campus-demo-fields">
           <section className="sl-campus-room-summary" aria-label="Ringkasan ruang yang diajukan">
@@ -230,7 +230,11 @@ export function RoomRentalDemo({ venue, label, venueName, mode, available, actio
               <label>Tanggal dan waktu selesai (WIB)<input type="datetime-local" name="check-out" value={end} onChange={event => setEnd(event.target.value)} required /></label>
             </div>
           </section>
-          {!student && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm"><strong>Informasi tarif:</strong> Tarif sewa {label} dikonfirmasi pengelola setelah pengajuan ditinjau. Pengajuan ini belum merupakan tagihan atau pemesanan yang disetujui.</p>}
+          {!student && <p className="sl-room-rental-rate-note"><strong>{tr('Informasi tarif:', 'Rate information:')}</strong> {estimatedTariff !== null
+            ? tr('Estimasi tarif flat per pengajuan: ', 'Estimated flat rate per request: ') + formatRoomTariff(estimatedTariff) + tr('. Durasi hanya untuk pemeriksaan jadwal dan tidak mengubah estimasi. Tarif final dikonfirmasi pengelola.', '. Duration is used for schedule review and does not change the estimate. The manager confirms the final rate.')
+            : roomTariffIsDeferred(venue)
+              ? tr('Tarif ruang ini dikonfirmasi pengelola. Estimasi paket Smart Meeting Room tertentu tidak berlaku otomatis untuk ruang yang dipilih.', 'The manager confirms this room rate. The estimate for selected Smart Meeting Room packages does not automatically apply to this room.')
+              : tr('Estimasi tarif belum tersedia—hubungi pengelola. Pengajuan belum menjadi tagihan atau reservasi sebelum disetujui.', 'Rate estimate unavailable—contact the facility manager. A request is not a charge or reservation until approved.')}</p>}
           <label className="sl-campus-demo-ack rounded-lg border border-rose-200 bg-rose-50 p-3">
             <input type="checkbox" name="acknowledgement" required />
             {ROOM_ACKNOWLEDGEMENT_TEXT}

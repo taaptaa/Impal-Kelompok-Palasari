@@ -11,6 +11,8 @@ import { ScheduleContainer } from '../integrations/ScheduleContainer';
 import { Skeleton } from '../components/ui/skeleton';
 import telkomAerial from 'figma:asset/0e86c95630b818072ace687907edb996034e5029.png';
 import { useLanguage } from '../i18n/LanguageProvider';
+import { formatRoomTariff } from '../admin-whatsapp.mjs';
+import { publicVenueTariffSummary } from '../room-rental-tariffs.mjs';
 
 const CampusMap3D = lazy(() => import('../components/CampusMap3D'));
 const campusPhotoSource = 'https://telkomuniversity.ac.id/wp-content/uploads/2024/08/Buku-Saku-Mahasiswa-Baru-2023_compressed.pdf';
@@ -79,8 +81,7 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
   const [minimum, setMinimum] = useState('');
   const [roomId, setRoomId] = useState<number | null>(null);
   const [mode, setMode] = useState<RoomRequestMode>('public');
-  const [mobileView, setMobileView] = useState<'list' | 'map'>('list');
-  const [cameraCommand, setCameraCommand] = useState<CampusCameraCommand>({ venue: null, revision: 0 });
+  const [cameraCommand, setCameraCommand] = useState<CampusCameraCommand>({ venue: 'tult', revision: 0 });
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const photoSwipeStart = useRef<{ x: number; y: number } | null>(null);
   const detailRef = useRef<HTMLDivElement | null>(null);
@@ -96,7 +97,7 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
       (!!referenceBuilding && terrasRooms.some(room => room.building === referenceBuilding && room.name.toLowerCase().includes(normalized)));
     const matches = publicRooms.filter(room =>
       room.kapasitas >= Number(minimum) && (venueMatches || (room.nama_ruangan + ' ' + room.kode_ruangan).toLowerCase().includes(normalized)));
-    return { venue, publicRooms, matches, visible: venueMatches || matches.length > 0 };
+    return { venue, publicRooms, matches, publicTariff: publicVenueTariffSummary(venue.id), visible: venueMatches || matches.length > 0 };
   });
   const visibleBuildings = results.filter(result => result.visible && result.venue.modes.includes(mode));
   const activeVenueIndex = Math.max(0, visibleBuildings.findIndex(result => result.venue.id === selected?.id));
@@ -147,9 +148,21 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
           <dl className="sl-room-facts">
             <div><dt>{tr('Jenis fasilitas', 'Facility type')}</dt><dd>{selectedResult.venue.building}</dd></div>
             {mappedTerrasRooms.length > 0 && <div><dt>{tr('Ruang tercatat', 'Listed rooms')}</dt><dd>{mappedTerrasRooms.length} {tr('ruang', mappedTerrasRooms.length === 1 ? 'room' : 'rooms')}</dd></div>}
-            {mode === 'public' && <div><dt>{tr('Tarif sewa', 'Rental rate')}</dt><dd>{selectedResult.venue.id === 'btp'
-              ? <>Rp2.700.000 / {tr('hari', 'day')} <small>{tr('paket Smart Meeting Room Sound & Display', 'Smart Meeting Room Sound & Display package')}</small></>
-              : tr('Dikonfirmasi pengelola setelah permohonan ditinjau.', 'Confirmed by staff after reviewing the request.')}</dd></div>}
+            {mode === 'public' && <div><dt>{tr('Estimasi tarif sewa umum', 'Estimated public rental rate')}</dt><dd>
+              {selectedResult.publicTariff ? <>
+                {selectedResult.publicTariff.kind === 'from' && <>{tr('Mulai dari', 'From')} </>}
+                {formatRoomTariff(selectedResult.publicTariff.amount)} / {selectedResult.publicTariff.kind === 'per-room'
+                  ? tr('lapangan / pengajuan', 'court / request')
+                  : tr('pengajuan', 'request')}
+                <small>{selectedResult.publicTariff.kind === 'from'
+                  ? tr('Pilih jenis lapangan untuk melihat estimasi tarifnya. Tarif flat per pengajuan.', 'Choose a court type to see its estimate. Flat rate per request.')
+                  : selectedResult.publicTariff.kind === 'per-room'
+                    ? tr('Tarif estimasi flat untuk satu lapangan per pengajuan.', 'Estimated flat rate for one court per request.')
+                    : selectedResult.publicTariff.kind === 'package'
+                      ? tr('Paket Smart Meeting Room tertentu. Tarif ruang MULMED dikonfirmasi pengelola.', 'Selected Smart Meeting Room packages. MULMED room rates are confirmed by staff.')
+                      : tr('Estimasi flat per pengajuan; durasi tidak mengubah tarif.', 'Estimated flat rate per request; duration does not change the rate.')}</small>
+              </> : tr('Estimasi tarif belum tersedia—hubungi pengelola.', 'Rate estimate unavailable—contact the facility manager.')}
+            </dd></div>}
             {mode === 'student' && <div><dt>{tr('Pinjam mahasiswa', 'Student booking')}</dt><dd>{tr('Tanpa pembayaran; menunggu pemeriksaan pengelola.', 'No charge; subject to staff review.')}</dd></div>}
             <div><dt>{tr('Jadwal', 'Schedule')}</dt><dd>{tr('Ketersediaan dikonfirmasi pengelola.', 'Availability confirmed by staff.')}</dd></div>
           </dl>
@@ -215,7 +228,6 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
 
   function selectFromMap(id: MapSelectionId) {
     changeCamera(id, true);
-    setMobileView('list');
   }
 
   return <div className="sl-catalog-page sl-rooms-page">
@@ -224,11 +236,7 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
       <p>{tr('Cari ruang untuk sewa umum atau ajukan peminjaman untuk kegiatan mahasiswa.', 'Find a room to rent or request a room for student activities.')}</p>
     </header>
     <div className="sl-shell sl-catalog-content">
-      <section className="sl-campus" aria-labelledby="campus-title" data-mobile-view={mobileView}>
-        <div className="sl-campus-mobile-switch" role="group" aria-label="Tampilan katalog ruangan">
-          <button type="button" aria-pressed={mobileView === 'list'} onClick={() => setMobileView('list')}>{tr('Daftar', 'List')}</button>
-          <button type="button" aria-pressed={mobileView === 'map'} onClick={() => setMobileView('map')}>{tr('Peta', 'Map')}</button>
-        </div>
+      <section className="sl-campus" aria-labelledby="campus-title">
         <div className="sl-campus-map">
           <header className="sl-campus-map-header">
             <h2 id="campus-title">{tr('Peta Kampus 3D', '3D Campus Map')}</h2>
@@ -292,7 +300,7 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
                 <button type="button" aria-label="Gedung berikutnya" aria-describedby="campus-venue-position" disabled={visibleBuildings.length < 2} onClick={() => stepVenue(1)}><ChevronRight size={19} aria-hidden="true" /></button>
               </div>
             </div>
-            <ul id="campus-venue-list" className="sl-campus-venue-list" aria-label={tr('Daftar fasilitas', 'Facility list')} onTouchStart={event => { swipeStart.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }}
+            <ul id="campus-venue-list" className="sl-campus-venue-list" aria-label={tr('Daftar fasilitas', 'Facility list')} tabIndex={0} onTouchStart={event => { swipeStart.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }}
               onTouchEnd={event => {
                 if (!swipeStart.current) return;
                 const deltaX = event.changedTouches[0].clientX - swipeStart.current.x;
@@ -308,7 +316,18 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
               <Building2 size={22} aria-hidden="true" />
               <span><strong>{result.venue.name} ({result.venue.abbreviation})</strong>
                 <small>{result.venue.building}</small>
-                {mode === 'public' && <small>{result.venue.id === 'btp' ? tr('Paket tertentu mulai Rp2.700.000/hari', 'Selected packages from Rp2,700,000/day') : tr('Tarif dan jadwal dikonfirmasi pengelola', 'Rate and schedule confirmed by staff')}</small>}</span>
+                {mode === 'public' && <>
+                  <small className="sl-campus-venue-estimate-label">{tr('Estimasi tarif sewa umum', 'Estimated public rental rate')}</small>
+                  {result.publicTariff ? <>
+                    <small className="sl-campus-venue-estimate-price">
+                      {result.publicTariff.kind === 'from' && <>{tr('Mulai dari', 'From')} </>}
+                      {formatRoomTariff(result.publicTariff.amount)} / {result.publicTariff.kind === 'per-room'
+                        ? tr('lapangan / pengajuan', 'court / request')
+                        : tr('pengajuan', 'request')}
+                    </small>
+                    {result.publicTariff.kind === 'package' && <small className="sl-campus-venue-estimate-note">{tr('Paket Smart Meeting Room tertentu', 'Selected Smart Meeting Room packages')}</small>}
+                  </> : <small className="sl-campus-venue-estimate-unavailable">{tr('Tarif belum tersedia—hubungi pengelola.', 'Rate unavailable—contact the facility manager.')}</small>}
+                </>}</span>
             </button></li>)}
             {visibleBuildings.length === 0 && <li><p role="status" className="sl-campus-empty">{tr('Tidak ada gedung atau ruangan yang cocok.', 'No matching buildings or rooms.')}</p></li>}
             </ul>
