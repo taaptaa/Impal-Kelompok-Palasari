@@ -52,7 +52,8 @@ export function ItemBorrowerTypeDialog({ open, onOpenChange, onContinue, onRooms
       showCloseButton={false}
       onOpenAutoFocus={event => { event.preventDefault(); firstChoice.current?.focus({ preventScroll: true }); }}
       onCloseAutoFocus={closeAndFocus}
-      className="w-[min(640px,calc(100vw-24px))] gap-0 rounded-2xl border border-slate-200 bg-white p-0 sm:w-[min(640px,calc(100vw-40px))]"
+      className="gap-0 rounded-2xl border border-slate-200 bg-white p-0"
+      style={{ width: 'min(640px, calc(100vw - 32px))', maxWidth: '640px', minWidth: 0, maxHeight: 'calc(100dvh - 24px)', boxSizing: 'border-box', overflowY: 'auto' }}
     >
       <DialogHeader className="relative border-b border-slate-100 px-5 pb-4 pt-5 pr-16 text-left sm:px-7 sm:pb-5 sm:pt-6 sm:pr-20">
         <DialogTitle className="text-xl font-bold tracking-tight text-slate-950">{tr('Pilih jenis peminjam', 'Choose borrower type')}</DialogTitle>

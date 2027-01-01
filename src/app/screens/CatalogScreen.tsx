@@ -96,27 +96,29 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
 
   return (
     <div className="sl-catalog-page">
-      <div className="sl-shell sl-catalog-intro">
-        <header className="sl-inventory-hero" data-catalog-header>
-          <div className="sl-inventory-hero-copy">
-            <span className="sl-hero-eyebrow">SmartLend <span aria-hidden="true">/</span> {tr('Layanan kampus', 'Campus services')}</span>
-            {(focusPlan || (accessMode !== 'public' && !onApply)) && <button type="button" onClick={onBack} className="sl-hero-back">
-              <ArrowLeft size={17} aria-hidden="true" />
-              {focusPlan ? tr('Kembali ke Katalog', 'Back to Catalog') : tr('Kembali', 'Back')}
-            </button>}
-            <h1>{focusPlan ? tr('Keranjang', 'Cart') : tr('Inventaris kampus', 'Campus Inventory')}</h1>
-            <p>{focusPlan ? tr('Periksa barang dan jumlah yang kamu pilih.', 'Review your selected items and quantities.') : tr('Pilih perlengkapan yang kamu butuhkan. Cek jadwal, lalu ajukan peminjaman.', 'Choose the equipment you need. Check the schedule, then submit a loan request.')}</p>
-            {onSchedule && !focusPlan && <button type="button" onClick={onSchedule} className="sl-hero-action">
-              <CalendarDays size={18} aria-hidden="true" />
-              {tr('Jadwal Peminjaman', 'Loan Schedule')}
-            </button>}
-          </div>
-          <div className="sl-inventory-hero-media">
-            <img src={telkomBg} className="sl-hero-campus" alt="" fetchPriority="high" />
-            <span className="sl-hero-logo sl-hero-telkom-mark" aria-label="Logo Telkom University"><img src={telkomMark} alt="" /></span>
-          </div>
-        </header>
-      </div>
+      {!focusPlan && (
+        <div className="sl-shell sl-catalog-intro">
+          <header className="sl-inventory-hero" data-catalog-header>
+            <div className="sl-inventory-hero-copy">
+              <span className="sl-hero-eyebrow">SmartLend <span aria-hidden="true">/</span> {tr('Layanan kampus', 'Campus services')}</span>
+              {accessMode !== 'public' && !onApply && <button type="button" onClick={onBack} className="sl-hero-back">
+                <ArrowLeft size={17} aria-hidden="true" />
+                {tr('Kembali', 'Back')}
+              </button>}
+              <h1>{tr('Inventaris kampus', 'Campus Inventory')}</h1>
+              <p>{tr('Pilih perlengkapan yang kamu butuhkan. Cek jadwal, lalu ajukan peminjaman.', 'Choose the equipment you need. Check the schedule, then submit a loan request.')}</p>
+              {onSchedule && <button type="button" onClick={onSchedule} className="sl-hero-action">
+                <CalendarDays size={18} aria-hidden="true" />
+                {tr('Jadwal Peminjaman', 'Loan Schedule')}
+              </button>}
+            </div>
+            <div className="sl-inventory-hero-media">
+              <img src={telkomBg} className="sl-hero-campus" alt="" fetchPriority="high" />
+              <span className="sl-hero-logo sl-hero-telkom-mark" aria-label="Logo Telkom University"><img src={telkomMark} alt="" /></span>
+            </div>
+          </header>
+        </div>
+      )}
 
       {focusPlan ? <div className="sl-shell sl-catalog-content">
         {cart}

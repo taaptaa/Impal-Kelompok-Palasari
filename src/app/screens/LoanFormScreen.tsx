@@ -15,6 +15,7 @@ import type { BookingScheduleProps } from '../components/loans/view-contracts';
 import { CartSummary } from '../components/CartSummary';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../components/ui/dialog';
 import { ItemBorrowerTypeDialog, type ItemBorrowerType } from '../components/ItemBorrowerTypeDialog';
+import { InternationalPhoneInput } from '../components/InternationalPhoneInput';
 import { emptyFormDetails, normalizeFormDetails, validateFormDetails, FORM_LIMITS, ITEM_LOAN_CONSENT_TEXT, ACKNOWLEDGEMENT_VERSION } from '../loan-form-validation.mjs';
 import { civilDate } from '../components/loans/calendar-dates.mjs';
 import { PolicyDocument } from '../components/PolicyDocument';
@@ -339,8 +340,17 @@ export function LoanFormScreen({user,items,plan,draft,onDraftChange,onBack,onSuc
           </div>}
           {borrower.type && <>
             {publicIntake===null&&<p role="status">Memeriksa dukungan pengajuan dan unggahan dokumen...</p>}
-            <p id="additional-fields-note" className="text-sm text-slate-600">Gunakan nomor telepon 8–15 digit, dengan awalan + jika diperlukan.</p>
-            <fieldset disabled={locked} className="grid sm:grid-cols-2 gap-4"><legend className="sr-only">Kontak dan identitas peminjam</legend>{extraInput('phone','Nomor telepon',true)}{extraInput('borrowerIdentifier',borrower.type==='staff'?'NIP / ID Pegawai':'NIM',true)}{extraInput('unit',borrower.type==='staff'?'Unit kerja / fakultas':'Program studi',true)}</fieldset>
+            <p id="additional-fields-note" className="text-sm text-slate-600">Pilih negara lalu masukkan nomor tanpa kode negara. Untuk Indonesia, angka 0 di awal dihapus otomatis.</p>
+            <fieldset disabled={locked} className="grid sm:grid-cols-2 gap-4"><legend className="sr-only">Kontak dan identitas peminjam</legend>
+              <div className="min-w-0">
+                <label htmlFor="loan-phone" className="mb-2 block text-sm font-semibold">Nomor telepon *</label>
+                <InternationalPhoneInput id="loan-phone" value={details.phone} onChange={value=>editDetails('phone',value)} required disabled={locked} placeholder="89515996210"
+                  invalid={!!(errors.phone||(showStepErrors&&stepIssues[0].phone))}
+                  describedBy={`additional-fields-note${errors.phone||(showStepErrors&&stepIssues[0].phone)?' loan-error-phone':''}`} />
+                {fieldError('phone')}
+              </div>
+              {extraInput('borrowerIdentifier',borrower.type==='staff'?'NIP / ID Pegawai':'NIM',true)}{extraInput('unit',borrower.type==='staff'?'Unit kerja / fakultas':'Program studi',true)}
+            </fieldset>
           </>}
         </section>
         <section role="group" hidden={step!==0||!borrower.type} className="sl-form-section space-y-3" aria-labelledby="loan-activity"><h3 id="loan-activity" className="sl-checkout-section-title">{tr('Informasi kegiatan', 'Activity details')}</h3>

@@ -44,7 +44,6 @@ export function MainApp({ user, onLogout, catalog, rooms, initialView, onLogin, 
   const [confirmation,setConfirmation] = useState<SavedLoan|null>(null);
   const [trackingToken,setTrackingToken] = useState(readTrackingToken);
   const [loanDraft,setLoanDraft] = useState(emptyLoanDraft);
-  const [checkoutStarted,setCheckoutStarted] = useState(false);
   const [borrowerPickerOpen,setBorrowerPickerOpen] = useState(false);
   const borrowerPickerReturnFocus = useRef<HTMLButtonElement | null>(null);
   useEffect(()=>{
@@ -68,7 +67,6 @@ export function MainApp({ user, onLogout, catalog, rooms, initialView, onLogin, 
   const staff = user?.role === 'admin' || user?.role === 'warehouse' ? user : null;
   const planCount = catalog.items.filter(item => catalog.plan[item.id_barang] > 0).length;
   const planEmpty = !catalog.loading && !catalog.error && planCount === 0;
-  const publicCheckout = !user && screen === 'plan' && planCount > 0 && checkoutStarted;
   const scrollToTop = () => {
     lenis?.reset();
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -78,7 +76,6 @@ export function MainApp({ user, onLogout, catalog, rooms, initialView, onLogin, 
       smoothNavigation.current = false;
       lenis?.reset();
       window.scrollTo({ top: 0, behavior: 'instant' });
-      setCheckoutStarted(false);
       setScreen('catalog');
       return;
     }
@@ -93,7 +90,6 @@ export function MainApp({ user, onLogout, catalog, rooms, initialView, onLogin, 
      if (staff && next !== 'dashboard' && next !== 'profile' && !isAdminScreen(next) && !isWarehouseScreen(next)) return;
      if (!user && !isPublicScreen(next)) { onLogin(); return; }
      if (next === 'loans' && user?.role !== 'student') return;
-     setCheckoutStarted(false);
      setBorrowerPickerOpen(false);
      if(next==='loans'){setSelectedLoanId(null);setConfirmation(null);}
      window.history.replaceState(null,'',window.location.pathname+window.location.search+(next==='loans'?'#loans':''));
@@ -134,16 +130,15 @@ export function MainApp({ user, onLogout, catalog, rooms, initialView, onLogin, 
       {screen === 'home' && user && <HomeScreen user={user} items={[]} userLoans={[]} onNavigate={navigate}
         liveCatalog={{ items: catalog.items, roomCount: rooms.length, planCount, loading: catalog.loading, error: catalog.error }}
         onSearch={value => { setSearch(value); navigate('catalog'); }} />}
-      {(screen === 'catalog' || (screen === 'plan' && !publicCheckout)) && <CatalogScreen {...catalog} accessMode={user ? 'authenticated' : 'public'} searchQuery={search} onSearchChange={setSearch} focusPlan={screen === 'plan'} applyTriggerRef={borrowerPickerReturnFocus}
+      {(screen === 'catalog' || screen === 'plan') && <CatalogScreen {...catalog} accessMode={user ? 'authenticated' : 'public'} searchQuery={search} onSearchChange={setSearch} focusPlan={screen === 'plan'} applyTriggerRef={borrowerPickerReturnFocus}
         onSchedule={()=>navigate('schedule')}
         onBrowse={()=>{setSearch('');navigate('catalog');document.getElementById('catalog-search')?.focus();}}
         onApply={() => setBorrowerPickerOpen(true)}
         onBack={() => navigate(screen === 'plan' || !user ? 'catalog' : 'home')} />}
-      {(screen === 'loan-form' || publicCheckout) && <LoanFormScreen user={user} items={catalog.items} plan={catalog.plan} draft={loanDraft} onDraftChange={setLoanDraft} onBack={()=>navigate(user ? 'plan' : 'catalog')} onBrowse={()=>navigate('catalog')} onRooms={()=>{setLoanDraft(emptyLoanDraft());try{sessionStorage.removeItem('wizard-state');}catch{/* Storage is optional. */}navigate('rooms');}} onPlanChange={catalog.onPlanChange}
+      {screen === 'loan-form' && <LoanFormScreen user={user} items={catalog.items} plan={catalog.plan} draft={loanDraft} onDraftChange={setLoanDraft} onBack={()=>navigate(user ? 'plan' : 'catalog')} onBrowse={()=>navigate('catalog')} onRooms={()=>{setLoanDraft(emptyLoanDraft());try{sessionStorage.removeItem('wizard-state');}catch{/* Storage is optional. */}navigate('rooms');}} onPlanChange={catalog.onPlanChange}
         onSuccess={(loan, input) => {
           onSubmitted(input.items);
           setLoanDraft(emptyLoanDraft());
-          setCheckoutStarted(false);
           if (!user) {
             setConfirmation(null);
             setTrackingToken(undefined);
@@ -191,8 +186,10 @@ export function MainApp({ user, onLogout, catalog, rooms, initialView, onLogin, 
           };
         });
         setBorrowerPickerOpen(false);
-        if (user) navigate('loan-form');
-        else { setCheckoutStarted(true); setScreen('plan'); }
+        smoothNavigation.current = false;
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        scrollToTop();
+        setScreen('loan-form');
       }}
       onRooms={() => {
         setBorrowerPickerOpen(false);

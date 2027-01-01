@@ -8,7 +8,8 @@ import { LoanPeriodPicker } from './loans/LoanPeriodPicker';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 import { useLanguage } from '../i18n/LanguageProvider';
 import { formatRoomTariff } from '../admin-whatsapp.mjs';
-import { estimatedRoomTariff, roomTariffIsDeferred } from '../room-rental-tariffs.mjs';
+import { estimatedRoomTariff } from '../room-rental-tariffs.mjs';
+import { InternationalPhoneInput } from './InternationalPhoneInput';
 
 interface RoomRequestOption {
   code: string;
@@ -43,11 +44,12 @@ export function RoomRentalDemo({ venue, label, venueName, mode, available, actio
   const facilityTarget = venueName ?? label;
   const roomTarget = selectedRoom?.name ?? facilityTarget;
   const estimatedTariff = student ? null : estimatedRoomTariff({ venueId: venue, code: selectedRoom?.code, name: selectedRoom?.name });
-  const tariffDescription = student ? '' : estimatedTariff !== null
-    ? tr('Estimasi tarif flat per pengajuan', 'Estimated flat rate per request') + ': ' + formatRoomTariff(estimatedTariff)
-    : roomTariffIsDeferred(venue)
-      ? tr('Tarif ruang ini dikonfirmasi pengelola. Estimasi paket Smart Meeting Room tertentu tidak berlaku otomatis untuk ruang yang dipilih.', 'The manager confirms this room rate. The estimate for selected Smart Meeting Room packages does not automatically apply to this room.')
-      : tr('Estimasi tarif belum tersedia—hubungi pengelola.', 'Rate estimate unavailable—contact the facility manager.');
+  const fixedRateVenue = venue === 'btp';
+  const fixedTariff = fixedRateVenue && estimatedTariff !== null;
+  const tariffDescription = student || estimatedTariff === null ? '' : fixedTariff
+    ? tr('Tarif tetap per pengajuan', 'Fixed rate per request') + ': ' + formatRoomTariff(estimatedTariff)
+    : tr('Estimasi tarif flat per pengajuan', 'Estimated flat rate per request') + ': ' + formatRoomTariff(estimatedTariff);
+  const showTariff = !student && estimatedTariff !== null;
 
   useEffect(() => {
     if (open && chooseRoomFirst && roomPickerStep === 'form') formFirstFieldRef.current?.focus({ preventScroll: true });
@@ -82,6 +84,11 @@ export function RoomRentalDemo({ venue, label, venueName, mode, available, actio
         acknowledgement: { version: ACKNOWLEDGEMENT_VERSION, accepted: values.has('acknowledgement') },
       },
     };
+    if (!/^\+[1-9][0-9]{7,14}$/.test(input.details.phone)) {
+      setMessage('Masukkan nomor WhatsApp yang valid, lalu periksa kode negara dan nomor lokalnya.');
+      form.querySelector<HTMLInputElement>('#room-phone')?.focus();
+      return;
+    }
     if (!input.startsAt || !input.endsAt || input.endsAt <= input.startsAt) {
       setMessage('Waktu selesai harus setelah waktu mulai.');
       return;
@@ -148,18 +155,20 @@ export function RoomRentalDemo({ venue, label, venueName, mode, available, actio
           {roomOptions.map(room => {
             const roomTariff = student ? null : estimatedRoomTariff({ venueId: venue, code: room.code, name: room.name });
             const rateLabel = roomTariff !== null
-              ? tr('Estimasi flat per pengajuan', 'Estimated flat rate per request') + ': ' + formatRoomTariff(roomTariff)
-              : tr('Tarif dikonfirmasi pengelola', 'Manager will confirm rate');
+              ? (venue === 'btp' ? tr('Tarif tetap per pengajuan', 'Fixed rate per request') : tr('Estimasi flat per pengajuan', 'Estimated flat rate per request')) + ': ' + formatRoomTariff(roomTariff)
+              : '';
             return <label key={room.code} className="sl-room-picker-option" data-selected={selectedRoomCode === room.code}>
               <input type="radio" name="room-selection" value={room.code} checked={selectedRoomCode === room.code}
                 onChange={() => setSelectedRoomCode(room.code)} />
-              <span className="sl-room-picker-copy"><strong>{room.name}</strong><small>{tr('Kapasitas', 'Capacity')} {room.capacity.toLocaleString('id-ID')} {tr('orang', 'people')}</small>{!student&&<small className="sl-room-picker-price">{rateLabel}</small>}</span>
+              <span className="sl-room-picker-copy"><strong>{room.name}</strong><small>{tr('Kapasitas', 'Capacity')} {room.capacity.toLocaleString('id-ID')} {tr('orang', 'people')}</small>{!student&&roomTariff !== null&&<small className="sl-room-picker-price">{rateLabel}</small>}</span>
             </label>;
           })}
         </fieldset>
         <p id="sl-room-picker-note" className="sl-room-picker-note">{student
           ? tr('Jadwal dan ketersediaan ruang akan dikonfirmasi pengelola.', 'The manager will confirm room availability and scheduling.')
-          : tr('Tarif yang tercantum merupakan estimasi flat per pengajuan; durasi tidak mengubah estimasi. Tarif final, jadwal, dan ketersediaan ruang dikonfirmasi pengelola.', 'Listed rates are flat estimates per request; duration does not change the estimate. The manager confirms the final rate, schedule, and room availability.')}</p>
+          : fixedRateVenue
+            ? tr('Tarif tetap untuk setiap pengajuan. Jadwal dan ketersediaan ruang tetap dikonfirmasi pengelola.', 'The rate is fixed per request. The manager confirms the schedule and room availability.')
+            : tr('Tarif yang tercantum merupakan estimasi flat per pengajuan; durasi tidak mengubah estimasi. Tarif final, jadwal, dan ketersediaan ruang dikonfirmasi pengelola.', 'Listed rates are flat estimates per request; duration does not change the estimate. The manager confirms the final rate, schedule, and room availability.')}</p>
         <div className="sl-room-picker-actions">
           <DialogClose asChild><button type="button" className="sl-room-picker-cancel">{tr('Batal', 'Cancel')}</button></DialogClose>
           <button type="button" className="sl-campus-demo-button" disabled={!selectedRoom}
@@ -172,24 +181,22 @@ export function RoomRentalDemo({ venue, label, venueName, mode, available, actio
         <DialogTitle>{student ? 'Peminjaman Mahasiswa' : 'Sewa Umum'} · {label}</DialogTitle>
         <DialogDescription>{student
           ? 'Lengkapi informasi peminjam, proposal kegiatan, identitas mahasiswa, dan jadwal. Pengelola akan meninjau kelengkapan pengajuan serta mengonfirmasi ketersediaan ruang.'
-          : 'Lengkapi kontak penanggung jawab, proposal kegiatan, identitas penanggung jawab, dan jadwal penggunaan. Pengelola akan meninjau permohonan serta mengonfirmasi ketersediaan ruang dan tarif sewa.'}</DialogDescription>
+          : 'Lengkapi kontak penanggung jawab, proposal kegiatan, identitas penanggung jawab, dan jadwal penggunaan. Pengelola akan meninjau permohonan serta mengonfirmasi ketersediaan ruang.'}</DialogDescription>
       </DialogHeader>
       {receipt ? <div role="status" className="sl-campus-demo-success">
         <p><strong>{receipt.number}</strong> · Menunggu Persetujuan</p>
         <p>{roomTarget} · {campusTime(receipt.startsAt)} → {campusTime(receipt.endsAt)}</p>
         <p>Simpan nomor pengajuan. Pengelola menggunakan nomor WhatsApp yang Anda isi untuk menyampaikan keputusan.</p>
-        {!student && <p>{estimatedTariff !== null
-          ? 'Estimasi tarif flat per pengajuan: ' + formatRoomTariff(estimatedTariff) + '. Tarif final dan keputusan disampaikan pengelola.'
-          : roomTariffIsDeferred(venue)
-            ? 'Tarif ruang yang dipilih dikonfirmasi pengelola. Estimasi paket Smart Meeting Room tertentu tidak berlaku otomatis untuk ruang yang dipilih.'
-            : 'Estimasi tarif belum tersedia. Pengelola akan menyampaikan tarif dan keputusan melalui kontak yang diisi.'}</p>}
+        {showTariff && <p>{fixedTariff
+          ? 'Tarif tetap per pengajuan: ' + formatRoomTariff(estimatedTariff!) + '.'
+          : 'Estimasi tarif flat per pengajuan: ' + formatRoomTariff(estimatedTariff!) + '. Tarif final dan keputusan disampaikan pengelola.'}</p>}
       </div> : <form className="sl-campus-demo-form" onSubmit={submit} onChange={() => setMessage('')}>
         <fieldset disabled={pending} className="sl-campus-demo-fields">
           <section className="sl-campus-room-summary" aria-label="Ringkasan ruang yang diajukan">
             <div><span>{tr('Fasilitas', 'Facility')}</span><strong>{facilityTarget}</strong></div>
             <div><span>{tr('Ruang yang diajukan', 'Requested room')}</span><strong>{roomTarget}</strong></div>
             {selectedRoom && <div><span>{tr('Kapasitas', 'Capacity')}</span><strong>{selectedRoom.capacity.toLocaleString('id-ID')} {tr('orang', 'people')}</strong></div>}
-            {!student&&<div><span>{tr('Tarif sewa', 'Rental rate')}</span><strong>{tariffDescription}</strong></div>}
+            {showTariff && <div><span>{tr('Tarif sewa', 'Rental rate')}</span><strong>{tariffDescription}</strong></div>}
           </section>
           {selectedRoom && <input type="hidden" name="roomCode" value={selectedRoom.code} />}
           <section className="sl-campus-demo-section" aria-labelledby="room-borrower">
@@ -197,7 +204,11 @@ export function RoomRentalDemo({ venue, label, venueName, mode, available, actio
             <div className="sl-campus-demo-grid">
               <label>Nama penanggung jawab<input ref={formFirstFieldRef} name="name" maxLength={100} autoComplete="name" required /></label>
               <label>Email<input type="email" name="email" maxLength={100} autoComplete="email" required /></label>
-              <label>Nomor telepon / WhatsApp<input type="tel" name="phone" pattern="[+]?[0-9]{8,15}" maxLength={16} autoComplete="tel" placeholder="08… atau +62…" required /></label>
+              <div className="sl-phone-field">
+                <label htmlFor="room-phone">Nomor telepon / WhatsApp</label>
+                <InternationalPhoneInput id="room-phone" name="phone" required placeholder="89515996210" />
+                <small>Pilih negara lalu masukkan nomor tanpa kode negara. Untuk Indonesia, angka 0 di awal dihapus otomatis.</small>
+              </div>
               {student && <label>NIM mahasiswa<input name="borrowerIdentifier" maxLength={FORM_LIMITS.borrowerIdentifier} required /></label>}
               <label>Program studi / unit (opsional)<input name="unit" maxLength={FORM_LIMITS.unit} /></label>
             </div>
@@ -206,7 +217,9 @@ export function RoomRentalDemo({ venue, label, venueName, mode, available, actio
             <h3 id="room-documents" className="font-bold">Upload Dokumen</h3>
             <div className="sl-campus-demo-grid">
               <label>Proposal kegiatan *<input type="file" name="proposal" accept=".pdf,application/pdf" required /><small>Wajib PDF, maksimal 10 MB.</small></label>
-              <label>{student ? 'Foto KTM *' : 'Identitas penanggung jawab *'}<input type="file" name="identity" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" required /><small>Wajib JPG, PNG, atau WEBP, maksimal 10 MB.</small></label>
+              <label>{student ? 'Foto KTM *' : 'Identitas penanggung jawab *'}<input type="file" name="identity" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" required />
+                {!student && <small>WNI: unggah KTP atau SIM. WNA: unggah halaman biodata paspor.</small>}
+                <small>Wajib JPG, PNG, atau WEBP, maksimal 10 MB.</small></label>
             </div>
           </section>
           <section className="sl-campus-demo-section border-t pt-3" aria-labelledby="room-activity">
@@ -230,11 +243,11 @@ export function RoomRentalDemo({ venue, label, venueName, mode, available, actio
               <label>Tanggal dan waktu selesai (WIB)<input type="datetime-local" name="check-out" value={end} onChange={event => setEnd(event.target.value)} required /></label>
             </div>
           </section>
-          {!student && <p className="sl-room-rental-rate-note"><strong>{tr('Informasi tarif:', 'Rate information:')}</strong> {estimatedTariff !== null
-            ? tr('Estimasi tarif flat per pengajuan: ', 'Estimated flat rate per request: ') + formatRoomTariff(estimatedTariff) + tr('. Durasi hanya untuk pemeriksaan jadwal dan tidak mengubah estimasi. Tarif final dikonfirmasi pengelola.', '. Duration is used for schedule review and does not change the estimate. The manager confirms the final rate.')
-            : roomTariffIsDeferred(venue)
-              ? tr('Tarif ruang ini dikonfirmasi pengelola. Estimasi paket Smart Meeting Room tertentu tidak berlaku otomatis untuk ruang yang dipilih.', 'The manager confirms this room rate. The estimate for selected Smart Meeting Room packages does not automatically apply to this room.')
-              : tr('Estimasi tarif belum tersedia—hubungi pengelola. Pengajuan belum menjadi tagihan atau reservasi sebelum disetujui.', 'Rate estimate unavailable—contact the facility manager. A request is not a charge or reservation until approved.')}</p>}
+          {showTariff && <p className="sl-room-rental-rate-note"><strong>{tr('Informasi tarif:', 'Rate information:')}</strong> {estimatedTariff !== null
+            ? fixedTariff
+              ? tr('Tarif tetap per pengajuan: ', 'Fixed rate per request: ') + formatRoomTariff(estimatedTariff) + tr('. Jadwal dan ketersediaan ruang dikonfirmasi pengelola.', '. The manager confirms schedule and room availability.')
+              : tr('Estimasi tarif flat per pengajuan: ', 'Estimated flat rate per request: ') + formatRoomTariff(estimatedTariff) + tr('. Durasi hanya untuk pemeriksaan jadwal dan tidak mengubah estimasi. Tarif final dikonfirmasi pengelola.', '. Duration is used for schedule review and does not change the estimate.')
+            : null}</p>}
           <label className="sl-campus-demo-ack rounded-lg border border-rose-200 bg-rose-50 p-3">
             <input type="checkbox" name="acknowledgement" required />
             {ROOM_ACKNOWLEDGEMENT_TEXT}
