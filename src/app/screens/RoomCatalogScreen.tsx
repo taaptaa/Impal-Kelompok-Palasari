@@ -45,6 +45,10 @@ const thirdPhotos: Partial<typeof venuePhotos> = {
 const fourthPhotos: Partial<typeof venuePhotos> = {
   btp: { src: '/images/venues/btp-mulmed-ged-a.png', source: '', credit: 'Ruang MULMED Ged. A · BATEK (BTP)', alt: 'Ruang MULMED Gedung A di Bandung Techno Park dengan kursi auditorium menghadap layar' },
 };
+const tultClassroomPhoto: (typeof venuePhotos)['tult'] = {
+  src: '/images/venues/tult-classroom.png', source: '', credit: 'Foto ruang kelas TULT',
+  alt: 'Ruang kelas TULT dengan meja kuliah, kursi hijau, dan layar presentasi',
+};
 const mapUnavailable = <p className="sl-map-message" role="status">Peta 3D belum dapat ditampilkan. Daftar gedung tetap tersedia.</p>;
 
 class MapBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -113,7 +117,10 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
   const visibleBuildings = results.filter(result => result.visible && result.venue.modes.includes(mode));
   const activeVenueIndex = Math.max(0, visibleBuildings.findIndex(result => result.venue.id === selected?.id));
   const selectedResult = visibleBuildings.find(result => result.venue.id === selected?.id);
-  const photos = selectedResult ? [venuePhotos[selectedResult.venue.id], additionalPhotos[selectedResult.venue.id], thirdPhotos[selectedResult.venue.id], fourthPhotos[selectedResult.venue.id]].filter((photo): photo is (typeof venuePhotos)[VenueId] => !!photo) : [];
+  const photos = selectedResult ? [
+    ...(mode === 'student' && selectedResult.venue.id === 'tult' ? [tultClassroomPhoto] : []),
+    venuePhotos[selectedResult.venue.id], additionalPhotos[selectedResult.venue.id], thirdPhotos[selectedResult.venue.id], fourthPhotos[selectedResult.venue.id],
+  ].filter((photo): photo is (typeof venuePhotos)[VenueId] => !!photo) : [];
   const activePhoto = photos[photoIndex] ?? photos[0];
   useEffect(() => {
     setPhotoIndex(0);
@@ -123,7 +130,7 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
       const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
       detailRef.current?.scrollIntoView({ behavior, block: 'start' });
     }
-  }, [selectedResult?.venue.id]);
+  }, [selectedResult?.venue.id, mode]);
   const selectedRoom = selectedResult?.matches.find(room => room.id_ruangan === roomId);
   const facilities = selectedRoom?.fasilitas ?? activeRooms.find(room => room.id_ruangan === selected?.requestRoomId)?.fasilitas;
   const mappedTerrasBuilding = selected?.id === 'btp' ? 'BATEK (BTP)' : selected?.id === 'sport' ? 'SPORT CENTER' : selected?.id === 'studentcenter' ? 'STUDENT CENTER' : selected?.id === 'tennis' ? 'TENNIS HALL' : selected?.id === 'kawalusu' ? 'KAWALUSU' : selected?.id === 'selaru' ? 'SELARU' : selected?.abbreviation;
@@ -180,7 +187,7 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
                       : tr('Estimasi flat per pengajuan; durasi tidak mengubah tarif.', 'Estimated flat rate per request; duration does not change the rate.')}</small>
               </>
             </dd></div>}
-            {mode === 'student' && <div><dt>{tr('Pinjam mahasiswa', 'Student booking')}</dt><dd>{tr('Tanpa pembayaran; menunggu pemeriksaan pengelola.', 'No charge; subject to staff review.')}</dd></div>}
+            {mode === 'student' && <div><dt>{tr('Pinjam mahasiswa', 'Student booking')}</dt><dd><span className="sl-room-student-note">{tr('Tanpa biaya. Jadwal dan ketersediaan diperiksa pengelola.', 'No charge. Staff review scheduling and availability.')}</span></dd></div>}
           </dl>
           <div className="sl-room-detail-links">
             <a href={selectedResult.venue.information} target="_blank" rel="noreferrer">{tr('Informasi resmi', 'Official information')} <ArrowUpRight size={16} aria-hidden="true" /></a>
@@ -218,8 +225,8 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
         <li><span className="sl-campus-process-index" aria-hidden="true">02</span><span><strong>{isPublicTult ? tr('Pengelola meninjau', 'The manager reviews it') : tr('Menunggu pemeriksaan', 'Under review')}</strong><small>{isPublicTult ? tr('Jadwal dan data pengajuan diperiksa.', 'The schedule and request details are reviewed.') : tr('Pengelola memeriksa kelengkapan, jadwal, dan ketersediaan ruang.', 'Staff review request details, schedule, and room availability.')}</small></span></li>
         <li><span className="sl-campus-process-index" aria-hidden="true">03</span><span><strong>{isPublicTult ? tr('Terima keputusan dan arahan bayar', 'Receive a decision and payment instructions') : tr('Menerima konfirmasi', 'Receive confirmation')}</strong><small>{isPublicTult ? tr('Informasi dikirim ke kontak yang kamu cantumkan.', 'The information is sent to the contact details you provided.') : mode === 'student' ? tr('Keputusan pengajuan disampaikan melalui kontak yang diisi.', 'The decision is sent through the contact details provided.') : tr('Tarif dan keputusan disampaikan melalui kontak yang diisi.', 'Rates and the decision are sent through the contact details provided.')}</small></span></li>
       </ol>
-      <p className="sl-campus-process-note">{isPublicTult && <Info size={18} aria-hidden="true" />}{mode === 'student' ? tr('Pengajuan diproses setelah data dan dokumen lengkap.', 'Your request is processed after details and documents are complete.') : tr('Pengajuan belum menjadi reservasi sebelum disetujui pengelola.', 'A request is not a reservation until approved by staff.')}</p>
-      <div className="sl-room-detail-action"><RoomRentalDemo key={selectedResult.venue.id + ':' + mode} venue={selectedResult.venue.id} venueName={selectedResult.venue.name} label={actionVenueLabel} actionLabel={actionLabel} mode={mode} available={intake && intake.enabled && (mode === 'student' ? intake.studentDocuments : selectedResult.venue.id === 'tuch' || intake.sharedVenues)} roomOptions={selectedResult.venue.id === 'tult' ? tultRequestRooms.filter(room => room.modes.includes(mode)) : (mode === 'student' ? studentRoomRequestOptions : publicRoomRequestOptions)[selectedResult.venue.id as keyof typeof publicRoomRequestOptions]} facilityPhoto={{ src: activePhoto.src, alt: activePhoto.alt }} /></div>
+      <p className="sl-campus-process-note"><Info size={17} aria-hidden="true" />{mode === 'student' ? tr('Pengajuan diproses setelah data dan dokumen lengkap.', 'Your request is processed after details and documents are complete.') : tr('Pengajuan belum menjadi reservasi sebelum disetujui pengelola.', 'A request is not a reservation until approved by staff.')}</p>
+      <div className="sl-room-detail-action"><RoomRentalDemo key={selectedResult.venue.id + ':' + mode} venue={selectedResult.venue.id} venueName={selectedResult.venue.name} label={actionVenueLabel} actionLabel={actionLabel} mode={mode} available={intake && intake.enabled && (mode === 'student' ? intake.studentDocuments : selectedResult.venue.id === 'tuch' || intake.sharedVenues)} roomOptions={selectedResult.venue.id === 'tult' ? tultRequestRooms.filter(room => room.modes.includes(mode)) : (mode === 'student' ? studentRoomRequestOptions : publicRoomRequestOptions)[selectedResult.venue.id as keyof typeof publicRoomRequestOptions]} facilityPhoto={{ src: venuePhotos[selectedResult.venue.id].src, alt: venuePhotos[selectedResult.venue.id].alt }} classroomPhoto={selectedResult.venue.id === 'tult' ? tultClassroomPhoto : undefined} /></div>
     </section>
   </> : null;
 
@@ -350,17 +357,12 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
               <span className="sl-campus-venue-copy"><strong>{result.venue.name} ({result.venue.abbreviation})</strong>
                 <small>{result.venue.building}</small>
                 {result.roomOptionCount > 0 && <small className="sl-campus-venue-room-count">{result.roomOptionCount} {tr('pilihan ruang', 'room options')}</small>}
-                {mode === 'public' && result.publicTariff && <>
-                  <small className="sl-campus-venue-estimate-label">{result.venue.id === 'btp' || result.venue.id === 'tult' ? tr('Tarif sewa umum', 'Public rental rate') : tr('Tarif sewa umum (estimasi)', 'Public rental rate (estimate)')}</small>
-                  <>
-                    <small className="sl-campus-venue-estimate-price">
-                      {result.publicTariff.kind === 'from' && <>{tr('Mulai dari', 'From')} </>}
-                      {formatRoomTariff(result.publicTariff.amount)} / {result.publicTariff.kind === 'per-room'
-                        ? tr('lapangan / pengajuan', 'court / request')
-                        : tr('pengajuan', 'request')}
-                    </small>
-                  </>
-                </>}</span>
+                {mode === 'public' && result.publicTariff && <small className="sl-campus-venue-rate">
+                  <span>{result.venue.id === 'btp' || result.venue.id === 'tult' ? tr('Tarif sewa umum', 'Public rental rate') : tr('Tarif sewa umum (estimasi)', 'Public rental rate (estimate)')}</span>
+                  <strong>{result.publicTariff.kind === 'from' && <>{tr('Mulai dari', 'From')} </>}{formatRoomTariff(result.publicTariff.amount)} / {result.publicTariff.kind === 'per-room'
+                    ? tr('lapangan / pengajuan', 'court / request')
+                    : tr('pengajuan', 'request')}</strong>
+                </small>}</span>
                 <span className="sl-campus-venue-action">{tr('Lihat detail', 'View details')} <ArrowRight size={17} aria-hidden="true" /></span>
             </button></li>)}
             {visibleBuildings.length === 0 && <li><p role="status" className="sl-campus-empty">{tr('Tidak ada gedung atau ruangan yang cocok.', 'No matching buildings or rooms.')}</p></li>}

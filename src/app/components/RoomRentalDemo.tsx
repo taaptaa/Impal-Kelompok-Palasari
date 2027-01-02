@@ -22,9 +22,9 @@ interface FacilityPhoto {
   alt: string;
 }
 
-export function RoomRentalDemo({ venue, label, venueName, mode, available, actionLabel, roomOptions = [], facilityPhoto }: {
+export function RoomRentalDemo({ venue, label, venueName, mode, available, actionLabel, roomOptions = [], facilityPhoto, classroomPhoto }: {
   venue: VenueId; label: string; venueName?: string; mode: RoomRequestMode; available: boolean | null; actionLabel?: string;
-  roomOptions?: readonly RoomRequestOption[]; facilityPhoto?: FacilityPhoto;
+  roomOptions?: readonly RoomRequestOption[]; facilityPhoto?: FacilityPhoto; classroomPhoto?: FacilityPhoto;
 }) {
   const { tr } = useLanguage();
   const [open, setOpen] = useState(false);
@@ -41,6 +41,7 @@ export function RoomRentalDemo({ venue, label, venueName, mode, available, actio
   const student = mode === 'student';
   const chooseRoomFirst = roomOptions.length > 1;
   const selectedRoom = roomOptions.find(room => room.code === selectedRoomCode) ?? (roomOptions.length === 1 ? roomOptions[0] : undefined);
+  const pickerPhoto = venue === 'tult' && selectedRoom?.code.startsWith('TULT-07-') ? classroomPhoto ?? facilityPhoto : facilityPhoto;
   const facilityTarget = venueName ?? label;
   const roomTarget = selectedRoom?.name ?? facilityTarget;
   const estimatedTariff = student ? null : estimatedRoomTariff({ venueId: venue, code: selectedRoom?.code, name: selectedRoom?.name });
@@ -149,7 +150,7 @@ export function RoomRentalDemo({ venue, label, venueName, mode, available, actio
           <DialogTitle>{tr(`Pilih ruang ${venueName ?? label}`, `Choose a room at ${venueName ?? label}`)}</DialogTitle>
           <DialogDescription>{tr('Pilih satu ruang yang ingin diajukan. Formulir akan menampilkan pilihan ini sebelum dikirim.', 'Choose one room to request. The form will show your choice before you submit.')}</DialogDescription>
         </DialogHeader>
-        {facilityPhoto && <figure className="sl-room-picker-photo"><img src={facilityPhoto.src} alt={facilityPhoto.alt} /></figure>}
+        {pickerPhoto && <figure className="sl-room-picker-photo"><img key={pickerPhoto.src} src={pickerPhoto.src} alt={pickerPhoto.alt} /></figure>}
         <fieldset className="sl-room-picker-options" aria-describedby="sl-room-picker-note">
           <legend className="sr-only">{tr('Pilih satu ruang untuk pengajuan', 'Choose one room for your request')}</legend>
           {roomOptions.map(room => {
@@ -164,7 +165,7 @@ export function RoomRentalDemo({ venue, label, venueName, mode, available, actio
             </label>;
           })}
         </fieldset>
-        <p id="sl-room-picker-note" className="sl-room-picker-note">{student
+        <p id="sl-room-picker-note" className={`sl-room-picker-note${student ? ' is-student' : ''}`}>{student
           ? tr('Jadwal dan ketersediaan ruang akan dikonfirmasi pengelola.', 'The manager will confirm room availability and scheduling.')
           : fixedRateVenue
             ? tr('Tarif tetap untuk setiap pengajuan. Jadwal dan ketersediaan ruang tetap dikonfirmasi pengelola.', 'The rate is fixed per request. The manager confirms the schedule and room availability.')
