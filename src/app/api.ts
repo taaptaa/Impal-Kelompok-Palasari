@@ -243,6 +243,9 @@ export interface AdminLoan extends Omit<SavedLoan,'borrower'> {
   room:{roomId:number|null;venueId?:VenueId;code:string;name:string;participants:number;requestMode?:'public'|'student'|null}|null;
 }
 export interface AdminPagination { total:number; limit:number; offset:number; hasMore:boolean }
+export interface StaffNotification {
+  id:number;loanId:number;number:string;title:string;message:string;createdAt:string;read:boolean;
+}
 export interface WarehouseRoomRental extends Pick<SavedLoan, 'id' | 'number' | 'startsAt' | 'endsAt' | 'reason' | 'status'> {
   borrowerName: string;
   borrowerPhone?: string | null;
@@ -305,6 +308,26 @@ export async function getAdminReadiness(signal?:AbortSignal):Promise<DecisionRea
 export async function getAdminLoan(id:number,signal?:AbortSignal):Promise<{loan:AdminLoan;decisions:DecisionReadiness;asOf:string;itemWorkflow?:ItemLoanAdminDetails|null;roomWorkflow?:RoomLoanAdminDetails|null;roomDocuments?:ItemLoanAdminDetails['files']}> {
   const data=await readJson(`/api/admin/loans/${id}`,signal);
   return {loan:checkedAdminLoan(data.loan),decisions:checkedDecisions(data.decisions),asOf:data.asOf,itemWorkflow:data.itemWorkflow,roomWorkflow:data.roomWorkflow,roomDocuments:data.roomDocuments};
+}
+export async function getStaffNotifications(signal?:AbortSignal):Promise<StaffNotification[]> {
+  const data=await readJson('/api/staff/notifications',signal);
+  if(!Array.isArray(data.notifications))throw new Error('Daftar notifikasi pengelola tidak valid.');
+  return data.notifications.map((notification:StaffNotification)=>{
+    if(!notification||!Number.isSafeInteger(notification.id)||notification.id<1||!Number.isSafeInteger(notification.loanId)||notification.loanId<1||
+      typeof notification.number!=='string'||typeof notification.title!=='string'||typeof notification.message!=='string'||
+      typeof notification.createdAt!=='string'||!Number.isFinite(Date.parse(notification.createdAt))||typeof notification.read!=='boolean') {
+      throw new Error('Rincian notifikasi pengelola tidak valid.');
+    }
+    return notification;
+  });
+}
+export async function markStaffNotificationRead(id:number):Promise<void> {
+  if(!Number.isSafeInteger(id)||id<1)throw new Error('Notifikasi tidak valid.');
+  const session=await currentSession();
+  if(!session||!['admin','warehouse'].includes(session.user.role))throw new ApiError('Sesi pengelola berakhir. Silakan masuk kembali.',401);
+  await jsonResponse(await fetch(`/api/staff/notifications/${id}/read`,{
+    method:'POST',credentials:'same-origin',headers:{'X-CSRF-Token':session.csrf},
+  }));
 }
 async function updateItemLoan(path:string,role:'admin'|'warehouse',input:object) {
   const session=await currentSession();

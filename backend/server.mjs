@@ -10,8 +10,9 @@ import { loanFormOptions } from './loan-form.mjs';
 import { demoVenueTargets, submitDemoLoan, submitDemoRoomRental } from './public-loans.mjs';
 import { maxItemLoanBody } from './item-loan-workflow.mjs';
 import { RoomLoanWorkflow } from './room-loan-workflow.mjs';
+import { StaffNotificationService } from './notifications.mjs';
 export function makeServer(db,origin='http://127.0.0.1:3000',{demoIntakeOwner,demoRooms,itemWorkflow,demoStaffAccounts}={}) {
- const auth=new AuthService(db),loans=new LoanService(db),reads=new LoanReadService(db,!!demoIntakeOwner,itemWorkflow,demoIntakeOwner?demoVenueTargets:null),dist=resolve(root,'dist');
+ const auth=new AuthService(db),loans=new LoanService(db),reads=new LoanReadService(db,!!demoIntakeOwner,itemWorkflow,demoIntakeOwner?demoVenueTargets:null),staffNotifications=new StaffNotificationService(db),dist=resolve(root,'dist');
  const roomWorkflow=demoIntakeOwner&&demoRooms?.size?new RoomLoanWorkflow(db,demoRooms.values(),demoVenueTargets):null;
  let incomingUploads=0;
  return createServer(async(req,res)=>{
@@ -40,6 +41,19 @@ export function makeServer(db,origin='http://127.0.0.1:3000',{demoIntakeOwner,de
     }
      if(req.method==='GET'&&path==='/api/me') {const data=auth.current(token);return send(data?200:401,data || {error:'Silakan login.'});}
       if(req.method==='GET'&&path==='/api/admin') {const data=auth.current(token);return send(!data?401:data.user.role==='admin'?200:403,!data?{error:'Silakan login.'}:data.user.role==='admin'?{message:'Akses admin terverifikasi.'}:{error:'Akses ditolak.'});}
+     const staffNotificationRead=path.match(/^\/api\/staff\/notifications\/([1-9]\d*)\/read$/);
+     if(path==='/api/staff/notifications'||staffNotificationRead) {
+      const session=auth.current(token);
+      if(!session)return send(401,{error:'Silakan login sebagai pengelola.'});
+      if(!['admin','warehouse'].includes(session.user.role))return send(403,{error:'Akses ditolak.'});
+      if(path==='/api/staff/notifications'&&req.method==='GET')return send(200,{notifications:staffNotifications.list(Number(session.user.id))});
+      if(staffNotificationRead&&req.method==='POST') {
+       if(req.headers.origin!==origin||req.headers['x-csrf-token']!==session.csrf)return send(403,{error:'Permintaan tidak diizinkan.'});
+       const read=staffNotifications.markRead(Number(session.user.id),Number(staffNotificationRead[1]));
+       return read?send(200,{ok:true}):send(404,{error:'Notifikasi tidak ditemukan.'});
+      }
+      return send(405,{error:'Metode tidak diizinkan.'});
+     }
      if(path==='/api/staff/inventory') {
       if(req.method!=='GET')return send(405,{error:'Metode tidak diizinkan.'});
       const session=auth.current(token);

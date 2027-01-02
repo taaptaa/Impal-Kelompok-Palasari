@@ -2,6 +2,7 @@ import { Boxes, Building2, CalendarDays, ClipboardCheck, ClipboardList, Handshak
 import type { ReactNode } from 'react';
 import type { User } from '../types';
 import type { AdminScreen, WarehouseScreen } from '../navigation';
+import { StaffNotificationCenter } from './StaffNotificationCenter';
 import telkomLogo from '../../assets/623803f2801f48df421c6a73b102830c97d7f2c1.png';
 
 type StaffScreen = 'dashboard' | 'profile' | AdminScreen | WarehouseScreen;
@@ -54,6 +55,7 @@ export function StaffWorkspace({ user, screen, onNavigate, onLogout, children }:
         </section>)}
       </nav>
       <div className="sl-staff-account-menu">
+        <StaffNotificationCenter user={user} onNavigate={onNavigate} />
         <span>{user.name}</span>
         <button type="button" aria-label="Logout" onClick={onLogout}><LogOut size={16} aria-hidden="true" /> Keluar</button>
       </div>

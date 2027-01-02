@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { loanError } from './loans.mjs';
+import { notifyRole } from './notifications.mjs';
 import { recordedSegments } from './loan-reads.mjs';
 import { WarehouseItemOperations } from './warehouse-item-operations.mjs';
 
@@ -206,7 +207,7 @@ export class ItemLoanWorkflow {
     this.db.exec('BEGIN IMMEDIATE');
     try {
       assertAuthorized();
-      const loan = this.db.prepare(`SELECT p.status,p.waktu_mulai AS startsAt,p.waktu_selesai AS endsAt
+      const loan = this.db.prepare(`SELECT p.status,p.kode_peminjaman AS number,p.waktu_mulai AS startsAt,p.waktu_selesai AS endsAt
         FROM peminjaman p JOIN alur_peminjaman_barang a USING (id_peminjaman) WHERE p.id_peminjaman=?`).get(id);
       if (!loan) throw loanError(404,'Pengajuan barang tidak ditemukan.');
       const event = step => this.db.prepare('SELECT 1 FROM riwayat_peminjaman_barang WHERE id_peminjaman=? AND aksi=?').get(id,step);
@@ -231,6 +232,7 @@ export class ItemLoanWorkflow {
       }
       this.db.prepare('INSERT INTO riwayat_peminjaman_barang VALUES (?,?,?,?,?)').run(id,action,actor,now,reason||null);
       this.db.prepare('UPDATE peminjaman SET status=?,id_admin=? WHERE id_peminjaman=?').run(to,actor,id);
+      if (action==='approve') notifyRole(this.db,'petugas',id,`Peminjaman barang disetujui: ${loan.number} telah disetujui Admin dan siap diproses Petugas Gudang.`,now);
       this.db.exec('COMMIT');
       return {status:to};
     } catch (error) { this.db.exec('ROLLBACK'); throw error; }

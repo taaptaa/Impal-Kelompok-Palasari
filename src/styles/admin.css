@@ -529,3 +529,38 @@
   .sl-admin-detail-footer { justify-content: stretch; padding-inline: 12px; }
   .sl-admin-detail-footer button { width: 100%; }
 }
+
+.sl-staff-notification-center { position: relative; z-index: 20; }
+.sl-staff-notification-trigger {
+  display: inline-flex; align-items: center; justify-content: flex-start; gap: 8px; min-height: 42px; width: 100%; padding: 8px 10px;
+  border: 1px solid var(--staff-line); border-radius: 10px; background: #fff; color: var(--staff-nav-text); font-size: 13px; font-weight: 700;
+}
+.sl-staff-notification-trigger:hover { border-color: #d7b8bd; background: var(--staff-tint); color: var(--staff-accent); }
+.sl-staff-notification-trigger > svg { flex: none; color: var(--staff-accent); }
+.sl-staff-notification-count { display: inline-flex; align-items: center; justify-content: center; min-width: 21px; height: 21px; margin-left: auto; padding-inline: 5px; border-radius: 999px; background: var(--staff-accent); color: #fff; font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.sl-staff-notification-popover {
+  position: absolute; left: calc(100% + 12px); bottom: 0; z-index: 60; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px;
+  width: min(380px, calc(100vw - 272px)); max-height: min(440px, calc(100dvh - 32px)); padding: 14px;
+  border: 1px solid #e4dadd; border-radius: 14px; background: #fff; box-shadow: 0 20px 50px #1c13152b; color: #292326;
+}
+.sl-staff-notification-popover > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 2px 2px 10px; border-bottom: 1px solid #eee5e6; }
+.sl-staff-notification-popover h2 { color: #292326; font-size: 16px; font-weight: 800; }
+.sl-staff-notification-popover header p { margin-top: 2px; color: #62595c; font-size: 12px; }
+.sl-staff-notification-popover > ul { display: grid; gap: 7px; overflow-y: auto; margin: 0; padding: 0; list-style: none; overscroll-behavior: contain; }
+.sl-staff-notification-popover li { min-width: 0; }
+.sl-staff-notification-popover li > button { display: grid; gap: 6px; width: 100%; min-width: 0; padding: 10px; border: 1px solid #eee7e8; border-radius: 9px; background: #fff; color: #4c4246; font-size: 12px; line-height: 1.45; text-align: left; overflow-wrap: anywhere; }
+.sl-staff-notification-popover li > button:hover, .sl-staff-notification-popover li > button.is-unread { border-color: #e2c4c8; background: #fff7f8; }
+.sl-staff-notification-item-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #81202d; font-size: 13px; }
+.sl-staff-notification-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #a51d2e; }
+.sl-staff-notification-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; color: #76696d; font-size: 11px; font-variant-numeric: tabular-nums; }
+.sl-staff-notification-meta > span:last-child { display: inline-flex; align-items: center; gap: 4px; }
+.sl-staff-notification-empty, .sl-staff-notification-error { padding: 14px 10px; border-radius: 9px; background: #f8f6f6; color: #62595c; font-size: 13px; line-height: 1.5; }
+.sl-staff-notification-error { background: #fff3f4; color: #75202b; }
+.sl-staff-notification-trigger:focus-visible, .sl-staff-notification-popover li > button:focus-visible { outline: 2px solid #a51d2e; outline-offset: 3px; }
+@media (max-width: 760px) {
+  .sl-staff-account-menu { display: flex; align-items: center; gap: 6px; }
+  .sl-staff-notification-center { flex: none; }
+  .sl-staff-notification-trigger { min-height: 38px; width: auto; padding-inline: 9px; }
+  .sl-staff-notification-count { min-width: 19px; height: 19px; }
+  .sl-staff-notification-popover { left: auto; right: 0; bottom: auto; top: calc(100% + 8px); width: min(360px, calc(100vw - 32px)); max-height: min(440px, calc(100dvh - 90px)); }
+}

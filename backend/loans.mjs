@@ -3,6 +3,7 @@ import { validateLoan } from '../src/app/loan-validation.mjs';
 import { loanSchemaState } from './loan-schema.mjs';
 import { normalizeFormDetails } from '../src/app/loan-form-validation.mjs';
 import { loanFormState, readLoanForm, writeLoanForm } from './loan-form.mjs';
+import { notifyRole } from './notifications.mjs';
 
 export const loanError = (status,message,fields) => Object.assign(new Error(message),{status,fields});
 export class LoanService {
@@ -84,6 +85,10 @@ export class LoanService {
         .run(id,publicBorrower.type);
       extension?.write(id,key);
       const loan = this.detail(userId,id);
+      if (!demoRoom && canonical.items.length) {
+        const borrowerName = publicBorrower?.name ?? this.db.prepare('SELECT nama FROM pengguna WHERE id_pengguna=?').get(userId)?.nama ?? 'Peminjam';
+        notifyRole(this.db,'admin',id,`Pengajuan barang baru: ${loan.number} dari ${borrowerName} menunggu persetujuan Admin.`);
+      }
       this.db.exec('COMMIT');
       return {loan,replayed:false};
     } catch (error) { this.db.exec('ROLLBACK'); throw error; }
