@@ -7,7 +7,7 @@ export const warehouseActionLabels={ready:'Tandai Siap Diambil',pickup:'Catat Se
 export const remainingPickup=(loan:WarehouseItemLoan,item:WarehouseItem)=>(item.prepared??(loan.ready?item.quantity:0))-(item.handed??(loan.status==='dipinjam'||loan.status==='selesai'?item.quantity:0));
 export const outstanding=(loan:WarehouseItemLoan,item:WarehouseItem)=>(item.handed??(loan.status==='dipinjam'?item.quantity:0))-(item.good??0)-(item.damaged??0)-(item.missing??0);
 const descriptions={
-  ready:'Periksa kondisi fisik dan jumlah setiap barang.',
+  ready:'Persetujuan Admin berlaku untuk permohonan. Petugas Gudang tetap memeriksa jumlah dan kondisi fisik. Jika ada unit rusak atau jumlah kurang, jangan tandai siap; hubungi Admin untuk tindak lanjut.',
   pickup:'Isi jumlah yang benar-benar diserahkan dan konfirmasi identitas peminjam.',
   return:'Catat jumlah unit yang benar-benar kembali. Unit yang belum kembali tetap tercatat.',
   loss:'Isi jumlah dan keterangan kehilangan. Laporan ini tercatat sebagai insiden.',
@@ -99,7 +99,7 @@ export function WarehouseOperationDialog({loan,action,conditionTracking,onClose,
             {(action==='loss'||(action==='return'&&Number(row.damaged)>0))&&<label className="sl-logistics-note">Keterangan {action==='loss'?'kehilangan':'kerusakan'}{(action==='return'||Number(row.quantity)>0)?' *':''}
               <textarea required={action==='return'||Number(row.quantity)>0} maxLength={200} rows={2} value={row.note} onChange={event=>update(item.itemId,{note:event.target.value})}/>
             </label>}
-            {action==='ready'&&<label className="sl-logistics-check"><input type="checkbox" checked={row.checked} onChange={event=>update(item.itemId,{checked:event.target.checked})}/> Kondisi fisik layak digunakan</label>}
+            {action==='ready'&&<label className="sl-logistics-check"><input type="checkbox" checked={row.checked} onChange={event=>update(item.itemId,{checked:event.target.checked})}/> Saya sudah memeriksa semua unit dan memastikan kondisinya layak diserahkan</label>}
             {action==='return'&&<p className="sl-logistics-help">Sisa setelah dicatat {Math.max(0,max-Number(row.quantity)-Number(row.damaged))} {item.unit}</p>}
           </fieldset>;
         })}
