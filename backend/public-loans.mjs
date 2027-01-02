@@ -33,7 +33,7 @@ export function setupDemoIntake(db) {
     ) STRICT;
     CREATE TABLE target_pengajuan_ruang (
       id_peminjaman INTEGER PRIMARY KEY REFERENCES peminjaman(id_peminjaman),
-      venue_id TEXT NOT NULL CHECK (venue_id IN ('btp','sport','studentcenter','tennis')),
+      venue_id TEXT NOT NULL CHECK (venue_id IN ('gsg','btp','sport','studentcenter','tennis')),
       nama_fasilitas TEXT NOT NULL,
       jumlah_peserta INTEGER NOT NULL CHECK (jumlah_peserta > 0)
     ) STRICT;
@@ -126,6 +126,8 @@ export function submitDemoRoomRental(loans, ownerId, demoRooms, key, body, workf
   if (venue !== 'tult' && roomCode !== undefined && !requestedRoom) throw loanError(400,'Pilih ruang yang tersedia untuk jenis pengajuan ini di fasilitas tersebut.');
   const roomId = venue === 'tult'
     ? (tultRoom?.roomId ?? tultRequestRooms.find(room => room.code === 'TULT-AULA-16')?.roomId)
+    : venue === 'gsg' && requestMode === 'public'
+      ? demoRooms.get('gsg')
     : requestedRoom
       ? null
     : venue === 'gsg' && requestMode === 'student'

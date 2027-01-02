@@ -172,19 +172,17 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
           <dl className="sl-room-facts">
             <div><dt>{tr('Jenis fasilitas', 'Facility type')}</dt><dd>{selectedResult.venue.building}</dd></div>
             {mappedTerrasRooms.length > 0 && <div><dt>{tr('Ruang tercatat', 'Listed rooms')}</dt><dd>{mappedTerrasRooms.length} {tr('ruang', mappedTerrasRooms.length === 1 ? 'room' : 'rooms')}</dd></div>}
-            {mode === 'public' && selectedResult.publicTariff && <div><dt>{selectedResult.venue.id === 'btp' || selectedResult.venue.id === 'tult' ? tr('Tarif sewa umum', 'Public rental rate') : tr('Tarif sewa umum (estimasi)', 'Public rental rate (estimate)')}</dt><dd>
+            {mode === 'public' && selectedResult.publicTariff && <div><dt>{tr('Tarif sewa umum', 'Public rental rate')}</dt><dd>
               <>
                 {selectedResult.publicTariff.kind === 'from' && <>{tr('Mulai dari', 'From')} </>}
                 {formatRoomTariff(selectedResult.publicTariff.amount)} / {selectedResult.publicTariff.kind === 'per-room'
                   ? tr('lapangan / pengajuan', 'court / request')
                   : tr('pengajuan', 'request')}
                 <small>{selectedResult.publicTariff.kind === 'from'
-                  ? tr('Pilih jenis lapangan untuk melihat estimasi tarifnya. Tarif flat per pengajuan.', 'Choose a court type to see its estimate. Flat rate per request.')
+                  ? tr('Pilih jenis lapangan untuk melihat tarif katalog per pengajuan.', 'Choose a court type to see its catalog rate per request.')
                   : selectedResult.publicTariff.kind === 'per-room'
-                    ? tr('Tarif estimasi flat untuk satu lapangan per pengajuan.', 'Estimated flat rate for one court per request.')
-                  : selectedResult.venue.id === 'btp' || selectedResult.venue.id === 'tult'
-                      ? tr('Tarif tetap flat per pengajuan.', 'Fixed flat rate per request.')
-                      : tr('Estimasi flat per pengajuan; durasi tidak mengubah tarif.', 'Estimated flat rate per request; duration does not change the rate.')}</small>
+                    ? tr('Tarif katalog untuk satu lapangan per pengajuan.', 'Catalog rate for one court per request.')
+                    : tr('Tarif katalog flat per pengajuan; durasi tidak mengubah tarif.', 'Catalog flat rate per request; duration does not change the rate.')}</small>
               </>
             </dd></div>}
             {mode === 'student' && <div><dt>{tr('Pinjam mahasiswa', 'Student booking')}</dt><dd><span className="sl-room-student-note">{tr('Tanpa biaya. Jadwal dan ketersediaan diperiksa pengelola.', 'No charge. Staff review scheduling and availability.')}</span></dd></div>}
@@ -358,7 +356,7 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
                 <small>{result.venue.building}</small>
                 {result.roomOptionCount > 0 && <small className="sl-campus-venue-room-count">{result.roomOptionCount} {tr('pilihan ruang', 'room options')}</small>}
                 {mode === 'public' && result.publicTariff && <small className="sl-campus-venue-rate">
-                  <span>{result.venue.id === 'btp' || result.venue.id === 'tult' ? tr('Tarif sewa umum', 'Public rental rate') : tr('Tarif sewa umum (estimasi)', 'Public rental rate (estimate)')}</span>
+                  <span>{tr('Tarif sewa umum', 'Public rental rate')}</span>
                   <strong>{result.publicTariff.kind === 'from' && <>{tr('Mulai dari', 'From')} </>}{formatRoomTariff(result.publicTariff.amount)} / {result.publicTariff.kind === 'per-room'
                     ? tr('lapangan / pengajuan', 'court / request')
                     : tr('pengajuan', 'request')}</strong>

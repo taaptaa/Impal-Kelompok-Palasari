@@ -23,7 +23,7 @@ export function checkedAdminLoan(value) {
   if(value.admin!==null&&(!object(value.admin)||!positive(value.admin.id)||!string(value.admin.name)))return bad();
   if(value.room!==null) {
     const room=value.room;
-    const venueIds=['btp','sport','studentcenter','tennis'];
+    const venueIds=['gsg','btp','sport','studentcenter','tennis'];
     const roomIdValid=object(room)&&positive(room.roomId)&&room.venueId===undefined;
     const venueTargetValid=object(room)&&room.roomId===null&&venueIds.includes(room.venueId)&&room.code===room.venueId;
     if(!object(room)||(!roomIdValid&&!venueTargetValid)||!string(room.code)||!string(room.name)||!positive(room.participants))return bad();

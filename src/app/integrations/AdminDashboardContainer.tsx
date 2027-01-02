@@ -76,6 +76,7 @@ export function AdminDashboardContainer({screen}:{screen:AdminScreen}) {
       tariff:whatsappRoomTariff,paymentInstruction:roomDecision.paymentInstruction,
     } : undefined,
   });
+  const missingPublicTariff=!!loan?.room&&loan.status==='disetujui'&&roomWorkflow?.requestMode==='public'&&whatsappRoomTariff==null;
   const notification=canNotify&&(whatsappLink
     ? <div className="sl-admin-detail-notification">
       <a href={whatsappLink} target="_blank" rel="noopener noreferrer"
@@ -84,15 +85,15 @@ export function AdminDashboardContainer({screen}:{screen:AdminScreen}) {
       </a>
       <span>{loan.room&&loan.status==='disetujui'
         ? roomWorkflow?.requestMode==='public'
-          ? whatsappRoomTariff==null
-            ? 'Draf memuat jadwal, Google Maps, nomor OVO, dan rekening SeaBank. Peminjam diminta menunggu nominal tarif sebelum membayar.'
-            : 'Draf memuat jadwal, tarif per sekali pakai, nomor OVO, rekening SeaBank, dan Google Maps.'
+          ? 'Draf memuat tarif katalog, jadwal, nomor OVO, rekening SeaBank, dan Google Maps.'
           : 'Draf memuat jadwal dan lokasi Kantor Operasional di Google Maps. Tinjau, lalu kirim dari WhatsApp.'
         : 'Tinjau pesan, lalu tekan Kirim di WhatsApp.'}</span>
     </div>
-    : <p className="text-xs text-slate-600">{loan.details?.phone
-      ? 'Nomor telepon belum sesuai format WhatsApp. Gunakan nomor seluler Indonesia atau awali nomor internasional dengan +.'
-      : 'Nomor telepon peminjam belum tercatat untuk WhatsApp.'}</p>);
+    : <p className="text-xs text-slate-600">{missingPublicTariff
+      ? 'Tarif katalog belum ditemukan. Draf WhatsApp belum dibuat; periksa data tarif fasilitas ini.'
+      : loan.details?.phone
+        ? 'Nomor telepon belum sesuai format WhatsApp. Gunakan nomor seluler Indonesia atau awali nomor internasional dengan +.'
+        : 'Nomor telepon peminjam belum tercatat untuk WhatsApp.'}</p>);
   const refreshDecision=()=>{setDetailRetry(value=>value+1);setRetry(value=>value+1);};
   return <>
     <ReadOnlyAdminDashboard screen={screen} source={state.key===key?state.view:{state:'loading'}} filterStatus={status} onStatusChange={value=>{setStatus(value);setItemOffset(0);setRoomOffset(0);}} onPageChange={(kind,value)=>kind==='barang'?setItemOffset(value):setRoomOffset(value)} onPageSizeChange={value=>{setLimit(value);setItemOffset(0);setRoomOffset(0);}} onDetail={id=>{toast.dismiss();setSelected(id);}} onRetry={()=>setRetry(value=>value+1)} itemWorkflow={gates?.itemWorkflow||gates?.roomWorkflow} inventoryPanel={<StaffInventoryPanel/>} />

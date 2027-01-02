@@ -8,7 +8,7 @@ import { LoanPeriodPicker } from './loans/LoanPeriodPicker';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 import { useLanguage } from '../i18n/LanguageProvider';
 import { formatRoomTariff } from '../admin-whatsapp.mjs';
-import { estimatedRoomTariff } from '../room-rental-tariffs.mjs';
+import { officialRoomTariff } from '../room-rental-tariffs.mjs';
 import { InternationalPhoneInput } from './InternationalPhoneInput';
 
 interface RoomRequestOption {
@@ -44,13 +44,10 @@ export function RoomRentalDemo({ venue, label, venueName, mode, available, actio
   const pickerPhoto = venue === 'tult' && selectedRoom?.code.startsWith('TULT-07-') ? classroomPhoto ?? facilityPhoto : facilityPhoto;
   const facilityTarget = venueName ?? label;
   const roomTarget = selectedRoom?.name ?? facilityTarget;
-  const estimatedTariff = student ? null : estimatedRoomTariff({ venueId: venue, code: selectedRoom?.code, name: selectedRoom?.name });
-  const fixedRateVenue = venue === 'btp' || venue === 'tult';
-  const fixedTariff = fixedRateVenue && estimatedTariff !== null;
-  const tariffDescription = student || estimatedTariff === null ? '' : fixedTariff
-    ? tr('Tarif tetap per pengajuan', 'Fixed rate per request') + ': ' + formatRoomTariff(estimatedTariff)
-    : tr('Estimasi tarif flat per pengajuan', 'Estimated flat rate per request') + ': ' + formatRoomTariff(estimatedTariff);
-  const showTariff = !student && estimatedTariff !== null;
+  const catalogTariff = student ? null : officialRoomTariff({ venueId: venue, code: selectedRoom?.code, name: selectedRoom?.name });
+  const tariffDescription = student || catalogTariff === null ? ''
+    : tr('Tarif katalog per pengajuan', 'Catalog rate per request') + ': ' + formatRoomTariff(catalogTariff);
+  const showTariff = !student && catalogTariff !== null;
 
   useEffect(() => {
     if (open && chooseRoomFirst && roomPickerStep === 'form') formFirstFieldRef.current?.focus({ preventScroll: true });
@@ -154,9 +151,9 @@ export function RoomRentalDemo({ venue, label, venueName, mode, available, actio
         <fieldset className="sl-room-picker-options" aria-describedby="sl-room-picker-note">
           <legend className="sr-only">{tr('Pilih satu ruang untuk pengajuan', 'Choose one room for your request')}</legend>
           {roomOptions.map(room => {
-            const roomTariff = student ? null : estimatedRoomTariff({ venueId: venue, code: room.code, name: room.name });
+            const roomTariff = student ? null : officialRoomTariff({ venueId: venue, code: room.code, name: room.name });
             const rateLabel = roomTariff !== null
-              ? (fixedRateVenue ? tr('Tarif tetap per pengajuan', 'Fixed rate per request') : tr('Estimasi flat per pengajuan', 'Estimated flat rate per request')) + ': ' + formatRoomTariff(roomTariff)
+              ? tr('Tarif katalog per pengajuan', 'Catalog rate per request') + ': ' + formatRoomTariff(roomTariff)
               : '';
             return <label key={room.code} className="sl-room-picker-option" data-selected={selectedRoomCode === room.code}>
               <input type="radio" name="room-selection" value={room.code} checked={selectedRoomCode === room.code}
@@ -167,9 +164,7 @@ export function RoomRentalDemo({ venue, label, venueName, mode, available, actio
         </fieldset>
         <p id="sl-room-picker-note" className={`sl-room-picker-note${student ? ' is-student' : ''}`}>{student
           ? tr('Jadwal dan ketersediaan ruang akan dikonfirmasi pengelola.', 'The manager will confirm room availability and scheduling.')
-          : fixedRateVenue
-            ? tr('Tarif tetap untuk setiap pengajuan. Jadwal dan ketersediaan ruang tetap dikonfirmasi pengelola.', 'The rate is fixed per request. The manager confirms the schedule and room availability.')
-            : tr('Tarif yang tercantum merupakan estimasi flat per pengajuan; durasi tidak mengubah estimasi. Tarif final, jadwal, dan ketersediaan ruang dikonfirmasi pengelola.', 'Listed rates are flat estimates per request; duration does not change the estimate. The manager confirms the final rate, schedule, and room availability.')}</p>
+          : tr('Tarif mengikuti katalog per pengajuan. Jadwal dan ketersediaan ruang tetap dikonfirmasi pengelola.', 'The catalog rate applies per request. The manager confirms the schedule and room availability.')}</p>
         <div className="sl-room-picker-actions">
           <DialogClose asChild><button type="button" className="sl-room-picker-cancel">{tr('Batal', 'Cancel')}</button></DialogClose>
           <button type="button" className="sl-campus-demo-button" disabled={!selectedRoom}
@@ -188,9 +183,7 @@ export function RoomRentalDemo({ venue, label, venueName, mode, available, actio
         <p><strong>{receipt.number}</strong> · Menunggu Persetujuan</p>
         <p>{roomTarget} · {campusTime(receipt.startsAt)} → {campusTime(receipt.endsAt)}</p>
         <p>Simpan nomor pengajuan. Pengelola menggunakan nomor WhatsApp yang Anda isi untuk menyampaikan keputusan.</p>
-        {showTariff && <p>{fixedTariff
-          ? 'Tarif tetap per pengajuan: ' + formatRoomTariff(estimatedTariff!) + '.'
-          : 'Estimasi tarif flat per pengajuan: ' + formatRoomTariff(estimatedTariff!) + '. Tarif final dan keputusan disampaikan pengelola.'}</p>}
+        {showTariff && <p>Tarif katalog per pengajuan: {formatRoomTariff(catalogTariff!)}.</p>}
       </div> : <form className="sl-campus-demo-form" onSubmit={submit} onChange={() => setMessage('')}>
         <fieldset disabled={pending} className="sl-campus-demo-fields">
           <section className="sl-campus-room-summary" aria-label="Ringkasan ruang yang diajukan">
@@ -244,10 +237,8 @@ export function RoomRentalDemo({ venue, label, venueName, mode, available, actio
               <label>Tanggal dan waktu selesai (WIB)<input type="datetime-local" name="check-out" value={end} onChange={event => setEnd(event.target.value)} required /></label>
             </div>
           </section>
-          {showTariff && <p className="sl-room-rental-rate-note"><strong>{tr('Informasi tarif:', 'Rate information:')}</strong> {estimatedTariff !== null
-            ? fixedTariff
-              ? tr('Tarif tetap per pengajuan: ', 'Fixed rate per request: ') + formatRoomTariff(estimatedTariff) + tr('. Jadwal dan ketersediaan ruang dikonfirmasi pengelola.', '. The manager confirms schedule and room availability.')
-              : tr('Estimasi tarif flat per pengajuan: ', 'Estimated flat rate per request: ') + formatRoomTariff(estimatedTariff) + tr('. Durasi hanya untuk pemeriksaan jadwal dan tidak mengubah estimasi. Tarif final dikonfirmasi pengelola.', '. Duration is used for schedule review and does not change the estimate.')
+          {showTariff && <p className="sl-room-rental-rate-note"><strong>{tr('Informasi tarif:', 'Rate information:')}</strong> {catalogTariff !== null
+              ? tr('Tarif katalog per pengajuan: ', 'Catalog rate per request: ') + formatRoomTariff(catalogTariff) + tr('. Durasi dipakai untuk pemeriksaan jadwal dan tidak mengubah tarif.', '. Duration is used for schedule review and does not change the rate.')
             : null}</p>}
           <label className="sl-campus-demo-ack rounded-lg border border-rose-200 bg-rose-50 p-3">
             <input type="checkbox" name="acknowledgement" required />

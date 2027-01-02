@@ -1,4 +1,4 @@
-import { estimatedRoomTariff } from './room-rental-tariffs.mjs';
+import { officialRoomTariff } from './room-rental-tariffs.mjs';
 
 function internationalPhone(phone) {
   const raw = phone?.trim();
@@ -33,19 +33,15 @@ export function whatsappDecisionLink({ phone, number, status, rejectionReason, r
   const reason = approved ? '' : rejectionReason?.trim();
   const subject = room?.requestMode === 'public' ? 'sewa ruangan' : room ? 'peminjaman ruangan mahasiswa' : 'peminjaman barang';
   const tariff = room?.tariff ?? (room?.requestMode === 'public'
-    ? estimatedRoomTariff({venueId:room.venueId,code:room.code,name:room.name})
+    ? officialRoomTariff({venueId:room.venueId,code:room.code,name:room.name})
     : null);
-  const savedPaymentInstruction = typeof room?.paymentInstruction === 'string' ? room.paymentInstruction.trim() : '';
-  const hasOfficialAccounts = SMARTLEND_OFFICIAL_PAYMENT_METHODS.every(method => savedPaymentInstruction.includes(method.account));
-  const paymentInstruction = hasOfficialAccounts ? savedPaymentInstruction
-    : [savedPaymentInstruction, officialRoomPaymentInstruction()].filter(Boolean).join(' ');
+  if (approved && room?.requestMode === 'public' && tariff === null) return null;
+  const paymentInstruction = officialRoomPaymentInstruction();
   const followUp = room
     ? [
-        room.requestMode === 'public' && tariff != null ? `Tarif sewa untuk satu kali pemakaian: ${formatRoomTariff(tariff)}.` : '',
+        room.requestMode === 'public' ? `Tarif katalog sewa untuk satu kali pemakaian: ${formatRoomTariff(tariff)}.` : '',
         room.requestMode === 'public'
-          ? tariff == null
-            ? `Nominal tarif sewa belum dikonfirmasi. Mohon menunggu nominal tarif sebelum membayar. ${paymentInstruction}`
-            : paymentInstruction
+          ? paymentInstruction
           : 'Silakan datang ke Kantor Operasional SmartLend sesuai jadwal yang disetujui untuk konfirmasi akses ruangan.',
         `Lokasi Kantor Operasional SmartLend (Google Maps): ${SMARTLEND_OPERATIONAL_MAP_URL}`,
       ]

@@ -1,4 +1,4 @@
-/** Public room rates shown by SmartLend. Other than BTP MULMED and the TULT auditorium, rates are estimates. */
+/** Catalog rates used for public rental requests and Admin decisions. */
 const flatVenueTariffs = Object.freeze({
   tuch: 35_000_000,
   tult: 3_000_000,
@@ -18,7 +18,7 @@ const sportTariffs = Object.freeze({
 
 const btpMulmedTariff = 2_700_000;
 
-export function estimatedRoomTariff({ venueId, code, name } = {}) {
+export function officialRoomTariff({ venueId, code, name } = {}) {
   if (venueId === 'btp') {
     const roomIdentity = String(code ?? '') + ' ' + String(name ?? '');
     return /smart\s*meeting|mulmed/i.test(roomIdentity) ? btpMulmedTariff : null;
@@ -62,5 +62,5 @@ export function publicVenueTariffSummary(venueId) {
   return amount ? { kind: 'flat', amount } : null;
 }
 
-// Keep existing importers compatible while new UI uses the estimate-specific name.
-export const officialRoomTariff = estimatedRoomTariff;
+// Keep older importers compatible; public rental decisions use the catalog rate.
+export const estimatedRoomTariff = officialRoomTariff;

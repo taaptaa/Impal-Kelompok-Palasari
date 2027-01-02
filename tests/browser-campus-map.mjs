@@ -236,15 +236,22 @@ try {
   const publicGsg=created.find(request=>request.building==='GSG'&&!request.student);
   await openDetail(publicGsg);
   await click('Setujui');
-  const tariff=750000;
-  const instruction='Hubungi pengelola untuk memperoleh petunjuk resmi.';
-  await fill('#room-decision-tariff',String(tariff));
-  await fill('#room-payment-instruction',instruction);
+  assert.equal(await evaluate("!!document.querySelector('#room-decision-tariff')"),false,'tarif publik memakai katalog dan tidak dapat diubah saat persetujuan');
+  assert.ok((await evaluate("document.querySelector('[aria-label=\"Keputusan pengajuan ruangan\"]')?.innerText" )).includes('Rp18.000.000'));
+  const approvalWithoutClientTariff=await evaluate(`(async()=>{
+    const list=await fetch('/api/admin/loans?kind=ruangan&limit=100').then(response=>response.json());
+    const loan=list.loans.find(row=>row.number===${JSON.stringify(publicGsg.number)});
+    const session=await fetch('/api/me').then(response=>response.json());
+    const response=await fetch('/api/admin/loans/'+loan.id+'/approve',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrf},body:'{}'});
+    return {status:response.status,body:await response.json()};
+  })()`);
+  assert.equal(approvalWithoutClientTariff.status,200,'backend menyimpan tarif katalog saat klien tidak mengirim nominal');
   await click('Konfirmasi Persetujuan');
   const rentalMessage=await whatsappDraft();
   assert.ok(rentalMessage.includes('pengajuan sewa ruangan'));
-  assert.ok(rentalMessage.includes('Rp750.000'));
-  assert.ok(rentalMessage.includes(instruction));
+  assert.ok(rentalMessage.includes('Rp18.000.000'));
+  assert.ok(rentalMessage.includes('082110048363'));
+  assert.ok(rentalMessage.includes('901816141837'));
   statuses.set(publicGsg.number, 'Disetujui');
   await closeDetail();
 
@@ -282,8 +289,9 @@ try {
   await click('Setujui');
   await click('Konfirmasi Persetujuan');
   const pendingTariffMessage=await whatsappDraft();
-  assert.match(pendingTariffMessage,/menunggu konfirmasi tarif/);
-  assert.doesNotMatch(pendingTariffMessage,/Rp\d/);
+  assert.match(pendingTariffMessage,/Rp35\.000\.000/);
+  assert.ok(pendingTariffMessage.includes('082110048363'));
+  assert.ok(pendingTariffMessage.includes('901816141837'));
   statuses.set(publicTuch.number, 'Disetujui');
   await closeDetail();
 

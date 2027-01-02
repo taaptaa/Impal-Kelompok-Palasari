@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { loanError } from './loans.mjs';
 import { RoomRentalConfirmationWorkflow } from './room-rental-confirmation.mjs';
+import { officialRoomPaymentInstruction } from '../src/app/admin-whatsapp.mjs';
+import { officialRoomTariff } from '../src/app/room-rental-tariffs.mjs';
 
 const handoverConditions = new Set(['baik','perlu_diperiksa','belum_dapat_dipastikan']);
 const facilityConditions = new Set(['lengkap','perlu_diperiksa','belum_dapat_dipastikan']);
@@ -12,10 +14,14 @@ function cleanHandoverNote(value) {
   return note || null;
 }
 
-function decisionInput(action, requestMode, input) {
+function decisionInput(action, loan, input) {
   const reason = typeof input.reason === 'string' ? input.reason.trim() : '';
-  const tariff = input.tariff ?? null;
+  const requestMode = loan.requestMode;
+  const suppliedTariff = input.tariff ?? null;
   const paymentInstruction = typeof input.paymentInstruction === 'string' ? input.paymentInstruction.trim() : '';
+  const catalogTariff = requestMode === 'public'
+    ? officialRoomTariff({venueId:loan.venueId,code:loan.roomCode,name:loan.roomName ?? loan.venueName})
+    : null;
 
   if (action === 'reject' && (!reason || reason.length > 300 || /[\p{Cc}]/u.test(reason))) {
     throw loanError(400, 'Isi alasan penolakan dalam satu baris, maksimal 300 karakter.');
@@ -23,16 +29,29 @@ function decisionInput(action, requestMode, input) {
   if (input.paymentInstruction != null && typeof input.paymentInstruction !== 'string') {
     throw loanError(400, 'Petunjuk pembayaran harus berupa teks.');
   }
-  if (tariff !== null && (!Number.isSafeInteger(tariff) || tariff < 1)) {
+  if (suppliedTariff !== null && (!Number.isSafeInteger(suppliedTariff) || suppliedTariff < 1)) {
     throw loanError(400, 'Masukkan tarif dalam Rupiah bulat, lebih besar dari nol.');
   }
-  if ((tariff !== null || paymentInstruction) && (action !== 'approve' || requestMode !== 'public')) {
+  if ((suppliedTariff !== null || paymentInstruction) && (action !== 'approve' || requestMode !== 'public')) {
     throw loanError(400, 'Tarif dan petunjuk pembayaran hanya berlaku untuk persetujuan sewa umum.');
   }
-  if (paymentInstruction && (tariff === null || paymentInstruction.length > 300 || /[\p{Cc}]/u.test(paymentInstruction))) {
-    throw loanError(400, 'Isi tarif terlebih dahulu dan tulis petunjuk pembayaran dalam satu baris, maksimal 300 karakter.');
+  if (action === 'approve' && requestMode === 'public' && catalogTariff === null) {
+    throw loanError(409, 'Tarif katalog untuk fasilitas ini belum tersedia. Perbarui data tarif sebelum menyetujui.');
   }
-  return { reason: action === 'reject' ? reason : null, tariff, paymentInstruction: paymentInstruction || null };
+  if (suppliedTariff !== null && suppliedTariff !== catalogTariff) {
+    throw loanError(409, 'Tarif sewa harus mengikuti harga pada katalog.');
+  }
+  const officialPaymentInstruction = action === 'approve' && requestMode === 'public'
+    ? officialRoomPaymentInstruction()
+    : null;
+  if (paymentInstruction && (paymentInstruction.length > 300 || /[\p{Cc}]/u.test(paymentInstruction) || paymentInstruction !== officialPaymentInstruction)) {
+    throw loanError(400, 'Petunjuk pembayaran harus menggunakan kanal resmi SmartLend.');
+  }
+  return {
+    reason: action === 'reject' ? reason : null,
+    tariff: action === 'approve' && requestMode === 'public' ? catalogTariff : null,
+    paymentInstruction: officialPaymentInstruction,
+  };
 }
 
 export class RoomLoanWorkflow {
@@ -60,7 +79,8 @@ export class RoomLoanWorkflow {
   request(id) {
     const row = this.db.prepare(`
       SELECT p.status,p.waktu_mulai AS startsAt,p.waktu_selesai AS endsAt,k.jenis AS requestMode,
-        d.id_ruangan AS roomId,d.jumlah_peserta AS participants,r.kapasitas AS capacity,r.status_operasional AS roomStatus,
+        d.id_ruangan AS roomId,d.jumlah_peserta AS participants,r.kode_ruangan AS roomCode,r.nama_ruangan AS roomName,
+        r.kapasitas AS capacity,r.status_operasional AS roomStatus,
         t.venue_id AS venueId,t.nama_fasilitas AS venueName,t.jumlah_peserta AS venueParticipants
       FROM kategori_pengajuan_ruang k
       JOIN peminjaman p USING (id_peminjaman)
@@ -166,7 +186,7 @@ export class RoomLoanWorkflow {
       assertAuthorized();
       const loan = this.request(id);
       if (!loan) throw loanError(404, 'Pengajuan ruangan tidak ditemukan.');
-      const { reason, tariff, paymentInstruction } = decisionInput(action, loan.requestMode, input);
+      const { reason, tariff, paymentInstruction } = decisionInput(action, loan, input);
       const existing = this.decision(id);
       if (existing && existing.action === action && existing.reason === reason &&
           existing.tariff === tariff && existing.paymentInstruction === paymentInstruction) {
