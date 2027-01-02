@@ -130,7 +130,6 @@
 .sl-campus-process .sl-campus-demo-button:hover { background: #fff1f3; }
 .sl-campus-process .sl-campus-demo-button::after { content: '→'; margin-left: 8px; font-size: 20px; line-height: 1; }
 .sl-campus-select-hint { flex: 1 1 auto; padding-top: 14px; border-top: 1px solid var(--inventory-line); color: var(--inventory-muted); font-size: 15px; line-height: 1.5; }
-.sl-campus-official-map { flex: none; }
 .sl-room-detail { margin-top: 28px; padding: clamp(16px, 2.4vw, 30px); border: 1px solid var(--inventory-line); border-radius: 16px; background: #fff; animation: room-detail-in 180ms ease-out both; }
 .sl-room-detail-main { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(300px, .9fr); align-items: start; gap: clamp(20px, 2.5vw, 32px); }
 .sl-room-detail-photo { min-width: 0; margin: 0; }
@@ -192,7 +191,7 @@
 .sl-campus-facility-list li small strong { color: #252025; font-size: 15px; }
 .sl-campus-facilities > .sl-campus-facility-note { margin-top: 14px; padding: 11px 12px; border-left: 3px solid #b41b34; background: #faf6f6; color: #51464a; font-size: 14px; line-height: 1.5; }
 .sl-campus-venue-links { display: flex; flex-wrap: wrap; gap: 2px 12px; }
-.sl-campus-venue-links a, .sl-campus-official-map { display: inline-flex; align-items: center; gap: 5px; width: fit-content; color: var(--inventory-red); font-size: 14px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.sl-campus-venue-links a { display: inline-flex; align-items: center; gap: 5px; width: fit-content; color: var(--inventory-red); font-size: 14px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .sl-campus-room-list button { text-align: left; color: var(--inventory-red); font-size: 15px; }
 .sl-campus-room-detail { padding: 10px; border-radius: 8px; background: var(--inventory-bg); }
 .sl-campus-room-detail h4 { font-weight: 700; }

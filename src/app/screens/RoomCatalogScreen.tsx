@@ -1,7 +1,7 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, ArrowUpRight, Building2, ChevronLeft, ChevronRight, Info, LocateFixed, MapPin, Search, X } from 'lucide-react';
 import { getRoomRentalDemo, type CatalogRoom } from '../api';
-import { campusMap, campusVenues, tuch, type RoomRequestMode, type VenueId } from '../data/campus-venues';
+import { campusVenues, tuch, type RoomRequestMode, type VenueId } from '../data/campus-venues';
 import { tultRequestRooms } from '../data/tult-request-rooms.mjs';
 import { publicRoomRequestOptions, studentRoomRequestOptions } from '../data/public-room-request-options.mjs';
 import type { CampusCameraCommand, MapSelectionId } from '../components/CampusMap3D';
@@ -365,7 +365,6 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
             {visibleBuildings.length === 0 && <li><p role="status" className="sl-campus-empty">{tr('Tidak ada gedung atau ruangan yang cocok.', 'No matching buildings or rooms.')}</p></li>}
             </ul>
             {!selectedResult && <p className="sl-campus-select-hint">{tr('Pilih fasilitas dari daftar atau peta untuk melihat foto dan detailnya.', 'Choose a facility from the list or map to see its photo and details.')}</p>}
-            <a className="sl-campus-official-map" href={campusMap} target="_blank" rel="noreferrer">{tr('Denah resmi kampus', 'Official campus map')} <ArrowUpRight size={16} aria-hidden="true" /></a>
           </div>
         </aside>
       </section>

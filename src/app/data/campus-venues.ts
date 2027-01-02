@@ -116,8 +116,6 @@ const selaru: CampusVenue = {
 
 export const campusVenues = [tuch, btp, tult, damar, gsg, sport, studentcenter, tennis, kawalusu, selaru];
 
-export const campusMap = 'https://telkomuniversity.ac.id/wp-content/uploads/2024/08/Buku-Saku-Mahasiswa-Baru-2023_compressed.pdf#page=12';
-
 export const campusLandmarks = [
   { name: 'Gedung Bangkit', x: 161, y: 65, height: 9 },
 ];
