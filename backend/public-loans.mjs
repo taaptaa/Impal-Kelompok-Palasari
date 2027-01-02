@@ -50,7 +50,7 @@ function publicIdentity(borrower, fields = {}) {
   return { name, email };
 }
 
-export function submitDemoLoan(loans, ownerId, key, body, workflow) {
+export async function submitDemoLoan(loans, ownerId, key, body, workflow) {
   const { borrower, documents, ...input } = body;
   const fields = {};
   const borrowerType = borrower?.type;
@@ -79,7 +79,7 @@ export function submitDemoLoan(loans, ownerId, key, body, workflow) {
   if (!documents?.proposal) fields.proposal = 'Proposal kegiatan wajib diunggah dalam format PDF.';
   if (Object.keys(fields).length) throw loanError(400,'Periksa informasi dan dokumen peminjam.',fields);
   const extension = workflow?.documents(documents);
-  const result = loans.create(ownerId,key,input,()=>{},{...identity,type:borrowerType},undefined,extension);
+  const result = await loans.create(ownerId,key,input,()=>{},{...identity,type:borrowerType},undefined,extension);
   return { ...result, loan: {
     ...result.loan, borrower: { ...identity, type: borrowerType, role: 'public' },
     ...(workflow ? { trackingToken: workflow.token(result.loan.id,key) } : {}),
@@ -112,7 +112,7 @@ export function setupDemoRoomRentals(db) {
   ]);
 }
 
-export function submitDemoRoomRental(loans, ownerId, demoRooms, key, body, workflow) {
+export async function submitDemoRoomRental(loans, ownerId, demoRooms, key, body, workflow) {
   const { venue, roomCode, participants, borrower, startsAt, endsAt, reason, details, documents, mode } = body;
   const requestMode = venue === 'tuch' && mode === undefined ? 'public' : mode;
   if (!roomRequestModes[venue]?.includes(requestMode)) {
@@ -125,13 +125,13 @@ export function submitDemoRoomRental(loans, ownerId, demoRooms, key, body, workf
   if (venue === 'tult' && requestMode === 'public' && roomCode !== undefined && !tultRoom?.modes.includes('public')) throw loanError(400,'Sewa umum TULT hanya tersedia untuk auditorium.');
   if (venue !== 'tult' && roomCode !== undefined && !requestedRoom) throw loanError(400,'Pilih ruang yang tersedia untuk jenis pengajuan ini di fasilitas tersebut.');
   const roomId = venue === 'tult'
-    ? (tultRoom?.roomId ?? tultRequestRooms.find(room => room.code === 'TULT-AULA-16')?.roomId)
+    ? (demoRooms.get(tultRoom?.code) ?? tultRoom?.roomId ?? tultRequestRooms.find(room => room.code === 'TULT-AULA-16')?.roomId)
     : venue === 'gsg' && requestMode === 'public'
       ? demoRooms.get('gsg')
     : requestedRoom
       ? null
     : venue === 'gsg' && requestMode === 'student'
-      ? 9108
+      ? (demoRooms.get('gsg-student') ?? 9108)
       : demoRooms.get(venue);
   const venueTarget = demoVenueTargets.get(venue);
   if (!roomId && !venueTarget) throw loanError(400,'Pilih fasilitas yang menerima pengajuan melalui SmartLend.');
@@ -158,6 +158,6 @@ export function submitDemoRoomRental(loans, ownerId, demoRooms, key, body, workf
   const roomTarget = roomId
     ? {roomId,participants,mode:requestMode}
     : {roomId:null,venueId:venue,venueName:selectedRoom?.name ?? venueTarget.name,participants,mode:requestMode};
-  const result = loans.create(ownerId,key,input,()=>{},identity,roomTarget,extension);
+  const result = await loans.create(ownerId,key,input,()=>{},identity,roomTarget,extension);
   return { ...result, loan: { ...result.loan, borrower: { ...identity, role: 'public' } } };
 }

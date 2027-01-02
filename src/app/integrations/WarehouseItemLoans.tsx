@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Package, RefreshCw, Search } from 'lucide-react';
+import { AlertTriangle, Package, RefreshCw, Search } from 'lucide-react';
 import { getWarehouseItemLoans, type WarehouseItemAction, type WarehouseItemLoan, type WarehouseItemLoanList } from '../api';
 import { campusTime, loanStatusLabels } from '../components/LoanSummary';
 import type { RemoteView } from '../components/loans/view-contracts';
 import type { WarehouseItemStage } from '../navigation';
 import { outstanding, remainingPickup, warehouseActionLabels, WarehouseOperationDialog } from './WarehouseOperationDialog';
+import { WarehousePreparationIssueDialog } from './WarehousePreparationIssueDialog';
 import { displayInventoryName } from '../data/inventory-display';
 
 const stageTitles={dashboard:'Antrean yang perlu tindakan',prepare:'Barang perlu disiapkan',handoff:'Daftar serah terima',returns:'Pengembalian dan insiden'};
@@ -13,7 +14,7 @@ const rowLabels={ready:'Periksa dan Siapkan',pickup:'Catat Serah Terima',return:
 
 function matchesStage(loan:WarehouseItemLoan,stage:WarehouseItemStage) {
   if(stage==='prepare')return loan.status==='disetujui'&&!loan.ready;
-  if(stage==='handoff')return ['disetujui','dipinjam'].includes(loan.status)&&loan.ready&&loan.items.some(item=>remainingPickup(loan,item)>0);
+  if(stage==='handoff')return ['disetujui','dipinjam'].includes(loan.status)&&loan.ready&&!loan.hasOpenIssue&&loan.items.some(item=>remainingPickup(loan,item)>0);
   if(stage==='returns')return loan.status==='dipinjam'||loan.status==='selesai';
   return true;
 }
@@ -28,6 +29,7 @@ export function WarehouseItemLoans({stage='dashboard'}:{stage?:WarehouseItemStag
   const [now,setNow]=useState(()=>new Date().toISOString());
   const [message,setMessage]=useState('');
   const [target,setTarget]=useState<{loan:WarehouseItemLoan;action:WarehouseItemAction;conditionTracking:boolean}|null>(null);
+  const [issueTarget,setIssueTarget]=useState<WarehouseItemLoan|null>(null);
   const trigger=useRef<HTMLButtonElement|null>(null);
   const heading=useRef<HTMLHeadingElement>(null);
   const previousQuery=useRef('');
@@ -87,11 +89,11 @@ export function WarehouseItemLoans({stage='dashboard'}:{stage?:WarehouseItemStag
           const hasIncident=loan.items.some(item=>(item.damaged??0)+(item.missing??0)>0);
           const expired=now>=loan.endsAt;
           const actions:WarehouseItemAction[]=[];
-          if((stage==='dashboard'||stage==='prepare')&&loan.status==='disetujui'&&!loan.ready)actions.push('ready');
+          if((stage==='dashboard'||stage==='prepare')&&loan.status==='disetujui'&&!loan.ready&&!loan.hasOpenIssue)actions.push('ready');
           if((stage==='dashboard'||stage==='handoff')&&needsPickup)actions.push('pickup');
           if((stage==='dashboard'||stage==='returns')&&hasOutstanding)actions.push('return');
           if(actions.includes('return')&&conditionTracking)actions.push('loss');
-          const status=loan.status==='disetujui'?(loan.ready?'Siap Diambil':'Perlu Disiapkan'):loanStatusLabels[loan.status];
+          const status=loan.hasOpenIssue?'Tertahan · menunggu Admin':loan.status==='disetujui'?(loan.ready?'Siap Diambil':'Perlu Disiapkan'):loanStatusLabels[loan.status];
           return <li className="sl-warehouse-rental" data-warehouse-item-loan={loan.number} key={loan.id}>
             <div className="sl-warehouse-rental-heading">
               <span className="sl-warehouse-building"><Package size={20} aria-hidden="true"/></span>
@@ -112,6 +114,19 @@ export function WarehouseItemLoans({stage='dashboard'}:{stage?:WarehouseItemStag
               </li>)}
             </ul>
             {hasIncident&&<p className="sl-logistics-incident">Ada insiden yang masih perlu ditindaklanjuti.</p>}
+            {loan.issues?.length? <section className="sl-logistics-issue-history" aria-label="Riwayat kendala persiapan">
+              <h4>Kendala persiapan</h4>
+              {loan.issues.map(issue=><article key={issue.id}>
+                <p><strong>{issue.status==='menunggu_admin'?'Menunggu tindak lanjut Admin':`Ditindaklanjuti Admin · ${issue.outcome==='lanjut'?'dilanjutkan':'dibatalkan'}`}</strong></p>
+                <p className="sl-staff-muted">Dilaporkan {campusTime(issue.at)} oleh {issue.actor}</p>
+                <ul>{issue.items.map(item=><li key={item.itemId}>
+                  {displayInventoryName(item.name)}: {item.good} layak, {item.damaged} rusak, {item.shortfall} belum disiapkan.
+                  {item.note&&<span> Catatan: {item.note}</span>}
+                </li>)}</ul>
+                {issue.resolution&&<p>Catatan Admin: {issue.resolution}{issue.adminActor?` · ${issue.adminActor}`:''}</p>}
+              </article>)}
+            </section>:null}
+            {loan.hasOpenIssue&&<p className="sl-logistics-issue-notice" role="status"><AlertTriangle size={16} aria-hidden="true"/> Persiapan ditahan sampai Admin menindaklanjuti laporan.</p>}
             {conditionTracking&&loan.status==='dipinjam'&&needsPickup&&!hasOutstanding&&<p className="sl-staff-muted">Sebagian barang masih menunggu serah terima.</p>}
             {actions.length>0&&<div className="sl-logistics-row-actions">
               {actions.map(action=><button key={action} type="button" data-warehouse-action={action}
@@ -120,6 +135,12 @@ export function WarehouseItemLoans({stage='dashboard'}:{stage?:WarehouseItemStag
                 onClick={event=>{trigger.current=event.currentTarget;setMessage('');setTarget({loan,action,conditionTracking});}}>
                 {conditionTracking?rowLabels[action]:action==='return'?'Catat Pengembalian Lengkap':warehouseActionLabels[action]}
               </button>)}
+            </div>}
+            {conditionTracking&&(stage==='dashboard'||stage==='handoff'||(stage==='prepare'&&!loan.ready))&&loan.status==='disetujui'&&!loan.hasOpenIssue&&!loan.items.some(item=>item.handed>0)&&<div className="sl-logistics-row-actions">
+              <button type="button" className="sl-staff-action" data-warehouse-action="preparation-issue"
+                onClick={event=>{trigger.current=event.currentTarget;setMessage('');setIssueTarget(loan);}}>
+                <AlertTriangle size={16} aria-hidden="true"/> Laporkan kendala persiapan
+              </button>
             </div>}
             {(actions.includes('ready')||actions.includes('pickup'))&&expired&&<p className="sl-staff-muted">Jadwal pengambilan sudah berakhir.</p>}
             {actions.includes('pickup')&&!expired&&now<loan.startsAt&&<p className="sl-staff-muted">Serah terima tersedia saat jadwal dimulai.</p>}
@@ -146,5 +167,8 @@ export function WarehouseItemLoans({stage='dashboard'}:{stage?:WarehouseItemStag
       onClose={()=>setTarget(null)}
       onRestoreFocus={()=>{if(trigger.current?.isConnected&&!trigger.current.disabled)trigger.current.focus({preventScroll:true});else heading.current?.focus({preventScroll:true});}}
       onSaved={value=>{window.dispatchEvent(new Event('smartlend:inventory-changed'));setTarget(null);setMessage(value);setOffset(0);setRevision(revision=>revision+1);}} />}
+    {issueTarget&&<WarehousePreparationIssueDialog loan={issueTarget} onClose={()=>setIssueTarget(null)} onSaved={()=>{
+      window.dispatchEvent(new Event('smartlend:inventory-changed'));setIssueTarget(null);setMessage('Kendala persiapan dicatat. Notifikasi dikirim kepada Admin.');setOffset(0);setRevision(value=>value+1);
+    }} />}
   </section>;
 }

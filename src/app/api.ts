@@ -212,13 +212,15 @@ export interface DecisionReadiness { approval:DecisionGate; rejection:DecisionGa
 export interface ItemLoanAdminDetails {
   files:{kind:'identity'|'proposal';name:string}[];
   events:{action:'approve'|'reject'|'ready'|'pickup'|'return';at:string;reason:string|null}[];
+  inventory:(StaffInventoryItem&{requested:number;availableForPeriod:number})[];
+  issues:PreparationIssue[];
 }
 export interface RoomLoanAdminDetails {
   requestMode:'public'|'student';
   decision:{action:'approve'|'reject';at:string;reason:string|null;tariff:number|null;paymentInstruction:string|null}|null;
 }
 export type WarehouseItemLoan = Pick<SavedLoan,'id'|'number'|'status'|'startsAt'|'endsAt'> & {
-  borrowerName:string;ready:boolean;items:WarehouseItem[];version?:number;
+  borrowerName:string;ready:boolean;hasOpenIssue?:boolean;items:WarehouseItem[];version?:number;issues?:PreparationIssue[];
   history?:{id:number;action:WarehouseItemAction;at:string;actor:string;items:{name:string;quantity:number;damaged:number;note:string}[]}[];
 };
 export type WarehouseItem = Pick<SavedLoan['items'][number],'itemId'|'name'|'quantity'|'unit'> &
@@ -228,14 +230,25 @@ export interface WarehouseItemLoanList {loans:WarehouseItemLoan[];hasMore:boolea
 export interface StaffInventoryItem {
   itemId:number;code:string;name:string;unit:string;stockTotal:number;borrowed:number;
   damaged:number;missing:number;serviceable:number;available:number;
+  verification:'checked'|'ledger_only';
+  report:{id:string;at:string;staffId:number;staffName:string;good:number;damaged:number;missing:number;borrowed:number;note:string}|null;
 }
-export interface StaffInventorySnapshot {verification:'unverified';asOf:string;items:StaffInventoryItem[]}
+export interface StaffInventorySnapshot {verification:'warehouse_records';asOf:string;items:StaffInventoryItem[]}
 export type WarehouseItemAction='ready'|'pickup'|'return'|'loss';
 export interface WarehouseActionInput {
   requestKey:string;
   version:number;
   verified:boolean;
   items:{itemId:number;quantity:number;damaged:number;note:string}[];
+}
+export interface InventoryCheckInput {requestKey:string;good:number;damaged:number;note:string}
+export interface PreparationIssue {
+  id:string;at:string;status:'menunggu_admin'|'ditindaklanjuti';actor:string;outcome:'lanjut'|'dibatalkan'|null;
+  resolution:string|null;resolvedAt:string|null;adminActor:string|null;
+  items:{itemId:number;name:string;unit:string;requested:number;good:number;damaged:number;shortfall:number;note:string}[];
+}
+export interface PreparationIssueInput {
+  requestKey:string;items:{itemId:number;good:number;damaged:number;note:string}[];
 }
 export interface AdminLoan extends Omit<SavedLoan,'borrower'> {
   borrower:{id:number;name:string;email:string;role:UserRole|'public'};
@@ -354,22 +367,34 @@ async function updateItemLoan(path:string,role:'admin'|'warehouse',input:object)
   if(session.user.role!==role)throw new ApiError('Peran akun sudah berubah.',403);
   return jsonResponse(await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrf},body:JSON.stringify(input)}));
 }
-export const decideItemLoan=(id:number,action:'approve'|'reject',reason:string)=>
-  updateItemLoan(`/api/admin/loans/${id}/${action}`,'admin',{reason});
+export const decideItemLoan=(id:number,action:'approve'|'reject',reason:string,options:{reasonType?:'other'|'inventory';reportIds?:string[]}={})=>
+  updateItemLoan(`/api/admin/loans/${id}/${action}`,'admin',{reason,...options});
 export const decideRoomLoan=(id:number,action:'approve'|'reject',input:{reason?:string;tariff?:number;paymentInstruction?:string})=>
   updateItemLoan(`/api/admin/loans/${id}/${action}`,'admin',input);
 export const processItemLoan=(id:number,action:WarehouseItemAction,input?:WarehouseActionInput)=>
   updateItemLoan(`/api/warehouse/item-loans/${id}/${action}`,'warehouse',input??{});
+export const recordInventoryCheck=(itemId:number,input:InventoryCheckInput)=>(
+  updateItemLoan(`/api/warehouse/inventory/${itemId}/verify`,'warehouse',input)
+);
+export const reportPreparationIssue=(id:number,input:PreparationIssueInput)=>(
+  updateItemLoan(`/api/warehouse/item-loans/${id}/preparation-issue`,'warehouse',input)
+);
+export const resolvePreparationIssue=(id:number,issueId:string,input:{outcome:'lanjut'|'dibatalkan';note:string})=>(
+  updateItemLoan(`/api/admin/loans/${id}/preparation-issues/${encodeURIComponent(issueId)}/resolve`,'admin',input)
+);
 export async function getWarehouseItemLoans(offset:number,stage:WarehouseItemStage,signal:AbortSignal,search='',status='all'):Promise<WarehouseItemLoanList|null> {
   try { return await readJson('/api/warehouse/item-loans?'+query({offset,stage,q:search||undefined,status:status==='all'?undefined:status}),signal); }
   catch(error) { if(error instanceof ApiError&&error.status===404)return null; throw error; }
 }
 export async function getStaffInventorySnapshot(signal?:AbortSignal):Promise<StaffInventorySnapshot> {
   const data=await readJson('/api/staff/inventory',signal);
-  if(data?.verification!=='unverified'||typeof data.asOf!=='string'||!Number.isFinite(Date.parse(data.asOf))||!Array.isArray(data.items))throw new Error('Ringkasan stok dari server tidak valid.');
+  if(data?.verification!=='warehouse_records'||typeof data.asOf!=='string'||!Number.isFinite(Date.parse(data.asOf))||!Array.isArray(data.items))throw new Error('Ringkasan stok dari server tidak valid.');
   for(const item of data.items) {
     if(!item||![item.itemId,item.stockTotal,item.borrowed,item.damaged,item.missing,item.serviceable,item.available].every(value=>Number.isSafeInteger(value)&&value>=0)||
-      !['code','name','unit'].every(key=>typeof item[key]==='string')||item.serviceable>item.stockTotal||item.available>item.serviceable)throw new Error('Rincian stok dari server tidak valid.');
+      !['code','name','unit'].every(key=>typeof item[key]==='string')||item.serviceable>item.stockTotal||item.available>item.serviceable||
+      !['checked','ledger_only'].includes(item.verification)||
+      (item.report!==null&&(!item.report||typeof item.report.id!=='string'||typeof item.report.staffName!=='string'||!Number.isFinite(Date.parse(item.report.at))||
+        ![item.report.good,item.report.damaged,item.report.missing,item.report.borrowed].every(value=>Number.isSafeInteger(value)&&value>=0))))throw new Error('Rincian stok dari server tidak valid.');
   }
   return data as StaffInventorySnapshot;
 }

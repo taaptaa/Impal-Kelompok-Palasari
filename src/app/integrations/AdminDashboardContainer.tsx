@@ -61,7 +61,8 @@ export function AdminDashboardContainer({screen}:{screen:AdminScreen}) {
   const loan=detailView.state==='ready'?detailView.data.loan:null;
   const decided=loan?.status==='disetujui'||loan?.status==='ditolak';
   const roomDecision=roomWorkflow?.decision;
-  const canNotify=loan&&decided&&(!loan.room||!!roomDecision);
+  const hasPreparationIssue=(workflow?.issues.length??0)>0;
+  const canNotify=loan&&decided&&(!loan.room||!!roomDecision)&&!hasPreparationIssue;
   const whatsappRoomTariff=loan?.room&&roomWorkflow?.requestMode==='public'
     ? roomDecision?.tariff??officialRoomTariff(loan.room)
     : roomDecision?.tariff;
@@ -153,7 +154,7 @@ export function AdminDashboardContainer({screen}:{screen:AdminScreen}) {
         <LoanFormDetails details={loan.details} borrowerType={loan.borrower.type} room={!!loan.room && !loan.items.length} phoneAction={!loan.room&&notification} />
         {!loan.room&&!loan.details&&notification}
       </article>}
-      {workflow&&loan&&<ItemLoanDecision key={loan.id} loan={loan} workflow={workflow} onSaving={setSaving} onChanged={refreshDecision} />}
+      {workflow&&loan&&<ItemLoanDecision key={loan.id} loan={loan} workflow={workflow} phone={loan.details?.phone} onSaving={setSaving} onChanged={refreshDecision} />}
       {roomDocuments?.length && loan ? <section aria-label="Dokumen pengajuan ruangan" className="sl-admin-detail-card sl-admin-detail-documents">
         <h3>Dokumen pengajuan ruangan</h3>
         <ul>{roomDocuments.map(file=><li key={file.kind}>

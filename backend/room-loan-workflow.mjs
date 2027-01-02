@@ -3,6 +3,7 @@ import { loanError } from './loans.mjs';
 import { RoomRentalConfirmationWorkflow } from './room-rental-confirmation.mjs';
 import { officialRoomPaymentInstruction } from '../src/app/admin-whatsapp.mjs';
 import { officialRoomTariff } from '../src/app/room-rental-tariffs.mjs';
+import { getRow,getRows,inTransaction,isPostgres,runStatement } from './db.mjs';
 
 const handoverConditions = new Set(['baik','perlu_diperiksa','belum_dapat_dipastikan']);
 const facilityConditions = new Set(['lengkap','perlu_diperiksa','belum_dapat_dipastikan']);
@@ -55,11 +56,11 @@ function decisionInput(action, loan, input) {
 }
 
 export class RoomLoanWorkflow {
-  constructor(db, roomIds, venueTargets = new Map()) {
+  constructor(db, roomIds, venueTargets = new Map(), {secret} = {}) {
     this.db = db;
     this.roomIds = new Set(roomIds);
     this.venueTargets = venueTargets;
-    db.exec(`
+    if (!isPostgres(db)) db.exec(`
       CREATE TABLE IF NOT EXISTS keputusan_pengajuan_ruang (
         id_peminjaman INTEGER PRIMARY KEY REFERENCES kategori_pengajuan_ruang(id_peminjaman),
         aksi TEXT NOT NULL CHECK (aksi IN ('approve','reject')),
@@ -72,12 +73,12 @@ export class RoomLoanWorkflow {
         CHECK (petunjuk_pembayaran IS NULL OR tarif_rupiah IS NOT NULL)
       ) STRICT;
     `);
-    db.exec(readFileSync(new URL('../database/migrations/20261231_room_handover.sql', import.meta.url), 'utf8'));
-    this.confirmations = new RoomRentalConfirmationWorkflow(db, id => this.request(id));
+    if (!isPostgres(db)) db.exec(readFileSync(new URL('../database/migrations/20261231_room_handover.sql', import.meta.url), 'utf8'));
+    this.confirmations = new RoomRentalConfirmationWorkflow(db, id => this.request(id), {secret});
   }
 
-  request(id) {
-    const row = this.db.prepare(`
+  async request(id) {
+    const row = await getRow(this.db,`
       SELECT p.status,p.waktu_mulai AS startsAt,p.waktu_selesai AS endsAt,k.jenis AS requestMode,
         d.id_ruangan AS roomId,d.jumlah_peserta AS participants,r.kode_ruangan AS roomCode,r.nama_ruangan AS roomName,
         r.kapasitas AS capacity,r.status_operasional AS roomStatus,
@@ -88,7 +89,7 @@ export class RoomLoanWorkflow {
       LEFT JOIN ruangan r USING (id_ruangan)
       LEFT JOIN target_pengajuan_ruang t USING (id_peminjaman)
       WHERE p.id_peminjaman=? AND NOT EXISTS (SELECT 1 FROM detail_barang b WHERE b.id_peminjaman=p.id_peminjaman)
-    `).get(id);
+    `,id);
     if (!row) return null;
     if (row.roomId && this.roomIds.has(row.roomId)) return row;
     if (row.venueId && this.venueTargets.has(row.venueId)) {
@@ -98,26 +99,28 @@ export class RoomLoanWorkflow {
   }
 
   decision(id) {
-    return this.db.prepare(`
+    return getRow(this.db,`
       SELECT aksi AS action,waktu AS at,alasan AS reason,tarif_rupiah AS tariff,petunjuk_pembayaran AS paymentInstruction
       FROM keputusan_pengajuan_ruang WHERE id_peminjaman=?
-    `).get(id) ?? null;
+    `,id);
   }
 
-  adminDetails(id) {
-    const loan = this.request(id);
-    return loan ? { requestMode: loan.requestMode, decision: this.decision(id), confirmation: this.confirmations.adminDetails(id) } : null;
+  async adminDetails(id) {
+    const loan=await this.request(id);
+    if (!loan) return null;
+    const [decision,confirmation]=await Promise.all([this.decision(id),this.confirmations.adminDetails(id)]);
+    return {requestMode:loan.requestMode,decision,confirmation};
   }
 
-  roomHandoverDetails(id) {
-    const rows = this.db.prepare(`SELECT h.tahap AS stage,h.waktu AS at,h.kondisi_ruang AS condition,
+  async roomHandoverDetails(id) {
+    const rows = await getRows(this.db,`SELECT h.tahap AS stage,h.waktu AS at,h.kondisi_ruang AS condition,
       h.fasilitas AS facilities,h.catatan AS notes,u.nama AS staffName
       FROM serah_terima_ruang h JOIN pengguna u ON u.id_pengguna=h.id_petugas
-      WHERE h.id_peminjaman=? ORDER BY h.waktu`).all(id);
+      WHERE h.id_peminjaman=? ORDER BY h.waktu`,id);
     return { handover: rows.find(row => row.stage === 'serah') ?? null, returned: rows.find(row => row.stage === 'kembali') ?? null };
   }
 
-  recordHandover(id, action, actor, input, assertAuthorized) {
+  async recordHandover(id, action, actor, input, assertAuthorized) {
     if (!['handover','return'].includes(action)) throw loanError(400, 'Tahap serah terima ruangan tidak valid.');
     if (input.verified !== true) throw loanError(400, 'Konfirmasikan pemeriksaan bersama peminjam.');
     if (!handoverConditions.has(input.condition)) throw loanError(400, 'Pilih kondisi ruangan.');
@@ -126,17 +129,16 @@ export class RoomLoanWorkflow {
     if ((input.condition === 'perlu_diperiksa' || input.facilities === 'perlu_diperiksa') && !notes) {
       throw loanError(400, 'Tambahkan catatan jika ruangan atau fasilitas perlu diperiksa.');
     }
-    this.db.exec('BEGIN IMMEDIATE');
-    try {
-      assertAuthorized();
-      const loan = this.request(id);
+    return inTransaction(this.db,async()=>{
+      await assertAuthorized();
+      if (isPostgres(this.db)) await getRow(this.db,'SELECT id_peminjaman FROM peminjaman WHERE id_peminjaman=? FOR UPDATE',id);
+      const loan = await this.request(id);
       if (!loan) throw loanError(404, 'Pengajuan ruangan tidak ditemukan.');
       const stage = action === 'handover' ? 'serah' : 'kembali';
-      const recorded = this.db.prepare(`SELECT id_petugas AS staffId,waktu AS at,kondisi_ruang AS condition,
-        fasilitas AS facilities,catatan AS notes FROM serah_terima_ruang WHERE id_peminjaman=? AND tahap=?`).get(id, stage);
+      const recorded = await getRow(this.db,`SELECT id_petugas AS staffId,waktu AS at,kondisi_ruang AS condition,
+        fasilitas AS facilities,catatan AS notes FROM serah_terima_ruang WHERE id_peminjaman=? AND tahap=?`,id,stage);
       if (recorded) {
         if (recorded.staffId === actor && recorded.condition === input.condition && recorded.facilities === input.facilities && recorded.notes === notes) {
-          this.db.exec('COMMIT');
           return { status: loan.status, action, at: recorded.at, replayed: true };
         }
         throw loanError(409, 'Tahap serah terima ini sudah tercatat. Muat ulang untuk melihat riwayatnya.');
@@ -148,67 +150,58 @@ export class RoomLoanWorkflow {
           : 'Pengembalian hanya tersedia setelah ruangan diserahkan kepada peminjam.');
       }
       const now = new Date().toISOString();
-      this.db.prepare(`INSERT INTO serah_terima_ruang
-        (id_peminjaman,tahap,id_petugas,waktu,kondisi_ruang,fasilitas,catatan) VALUES(?,?,?,?,?,?,?)`)
-        .run(id, stage, actor, now, input.condition, input.facilities, notes);
+      await runStatement(this.db,`INSERT INTO serah_terima_ruang
+        (id_peminjaman,tahap,id_petugas,waktu,kondisi_ruang,fasilitas,catatan) VALUES(?,?,?,?,?,?,?)`,id,stage,actor,now,input.condition,input.facilities,notes);
       const status = action === 'handover' ? 'dipinjam' : 'selesai';
-      const update = this.db.prepare('UPDATE peminjaman SET status=? WHERE id_peminjaman=? AND status=?')
-        .run(status, id, expectedStatus);
+      const update = await runStatement(this.db,'UPDATE peminjaman SET status=? WHERE id_peminjaman=? AND status=?',status,id,expectedStatus);
       if (Number(update.changes) !== 1) throw loanError(409, 'Status pengajuan berubah. Muat ulang daftar ruangan.');
-      this.db.exec('COMMIT');
       return { status, action, at: now };
-    } catch (error) {
-      this.db.exec('ROLLBACK');
-      throw error;
-    }
+    });
   }
 
-  assertRoomAvailable(id, loan, now) {
+  async assertRoomAvailable(id, loan, now) {
     if (now >= loan.endsAt) throw loanError(409, 'Periode pengajuan ruangan sudah berakhir.');
     if (loan.venueId) return;
     if (loan.roomStatus !== 'aktif' || loan.participants > loan.capacity) {
       throw loanError(409, 'Status operasional atau kapasitas ruangan tidak memenuhi pengajuan ini.');
     }
-    const conflict = this.db.prepare(`
+    if (isPostgres(this.db)) await getRow(this.db,'SELECT id_ruangan FROM ruangan WHERE id_ruangan=? FOR UPDATE',loan.roomId);
+    const overlap=isPostgres(this.db)
+      ? 'p.waktu_mulai<? AND p.waktu_selesai>?'
+      : '(julianday(p.waktu_mulai) IS NULL OR julianday(p.waktu_selesai) IS NULL OR julianday(p.waktu_selesai)<=julianday(p.waktu_mulai) OR (julianday(p.waktu_mulai)<julianday(?) AND julianday(p.waktu_selesai)>julianday(?)))';
+    const conflict = await getRow(this.db,`
       SELECT 1 FROM detail_ruangan d JOIN peminjaman p USING (id_peminjaman)
       WHERE d.id_ruangan=? AND p.id_peminjaman<>? AND p.status IN ('disetujui','dipinjam')
-        AND (julianday(p.waktu_mulai) IS NULL OR julianday(p.waktu_selesai) IS NULL
-          OR julianday(p.waktu_selesai)<=julianday(p.waktu_mulai)
-          OR (julianday(p.waktu_mulai)<julianday(?) AND julianday(p.waktu_selesai)>julianday(?)))
+        AND ${overlap}
       LIMIT 1
-    `).get(loan.roomId, id, loan.endsAt, loan.startsAt);
+    `,loan.roomId,id,loan.endsAt,loan.startsAt);
     if (conflict) throw loanError(409, 'Ruangan sudah dialokasikan pada periode yang bertumpang tindih. Periksa jadwal sebelum menyetujui.');
   }
 
-  change(id, action, actor, input, assertAuthorized) {
-    this.db.exec('BEGIN IMMEDIATE');
-    try {
-      assertAuthorized();
-      const loan = this.request(id);
+  async change(id, action, actor, input, assertAuthorized) {
+    return inTransaction(this.db,async()=>{
+      await assertAuthorized();
+      if (isPostgres(this.db)) await getRow(this.db,'SELECT id_peminjaman FROM peminjaman WHERE id_peminjaman=? FOR UPDATE',id);
+      const loan = await this.request(id);
       if (!loan) throw loanError(404, 'Pengajuan ruangan tidak ditemukan.');
       const { reason, tariff, paymentInstruction } = decisionInput(action, loan, input);
-      const existing = this.decision(id);
+      const existing = await this.decision(id);
       if (existing && existing.action === action && existing.reason === reason &&
           existing.tariff === tariff && existing.paymentInstruction === paymentInstruction) {
-        this.db.exec('COMMIT');
         return { status: loan.status };
       }
       if (existing || loan.status !== 'menunggu') throw loanError(409, 'Keputusan pengajuan ruangan sudah tercatat. Muat ulang pengajuan.');
       const now = new Date().toISOString();
       const approved = action === 'approve';
-      if (approved) this.assertRoomAvailable(id, loan, now);
+      if (approved) await this.assertRoomAvailable(id, loan, now);
       const status = approved ? 'disetujui' : 'ditolak';
-      this.db.prepare(`
+      await runStatement(this.db,`
         INSERT INTO keputusan_pengajuan_ruang(id_peminjaman,aksi,id_admin,waktu,alasan,tarif_rupiah,petunjuk_pembayaran)
         VALUES (?,?,?,?,?,?,?)
-      `).run(id, action, actor, now, reason, tariff, paymentInstruction);
-      this.db.prepare('UPDATE peminjaman SET status=?,id_admin=? WHERE id_peminjaman=?').run(status, actor, id);
-      const confirmation = approved ? this.confirmations.issueAfterApproval(id, actor) : null;
-      this.db.exec('COMMIT');
+      `,id,action,actor,now,reason,tariff,paymentInstruction);
+      await runStatement(this.db,'UPDATE peminjaman SET status=?,id_admin=? WHERE id_peminjaman=?',status,actor,id);
+      const confirmation = approved ? await this.confirmations.issueAfterApproval(id, actor) : null;
       return { status, ...(confirmation ? { confirmationCode: confirmation.confirmationCode, confirmationExpiresAt: confirmation.expiresAt } : {}) };
-    } catch (error) {
-      this.db.exec('ROLLBACK');
-      throw error;
-    }
+    });
   }
 }

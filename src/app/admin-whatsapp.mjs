@@ -60,3 +60,21 @@ export function whatsappDecisionLink({ phone, number, status, rejectionReason, r
   ].filter(Boolean).join('\n\n');
   return `https://wa.me/${recipient}?text=${encodeURIComponent(message)}`;
 }
+
+export function whatsappPreparationIssueLink({phone,number,outcome,note,items}) {
+  const recipient=internationalPhone(phone);
+  if(!recipient||!['lanjut','dibatalkan'].includes(outcome)||!note?.trim()||!Array.isArray(items)||!items.length)return null;
+  const followUp=outcome==='lanjut'
+    ? 'Pengajuan tetap disetujui. Petugas Gudang akan mengabari setelah barang siap; mohon tunggu konfirmasi sebelum mengambil barang.'
+    : 'Pengajuan ini dibatalkan karena kendala persiapan. Jika masih memerlukan barang, silakan ajukan kembali setelah kebutuhan dan jadwal diperiksa.';
+  const message=[
+    'Yth. Peminjam SmartLend,',
+    `Kami menindaklanjuti kendala persiapan pada pengajuan barang ${number}.`,
+    ...items.map(item=>`${item.name}: ${item.good} layak disiapkan, ${item.damaged} rusak, ${item.shortfall} belum dapat disiapkan.${item.note?` Catatan Gudang: ${item.note}`:''}`),
+    `Tindak lanjut Admin: ${note.trim()}`,
+    followUp,
+    `Untuk pertanyaan, balas pesan ini dengan nomor pengajuan ${number}.`,
+    'Terima kasih.\n\nTim SmartLend Telkom University',
+  ].join('\n\n');
+  return `https://wa.me/${recipient}?text=${encodeURIComponent(message)}`;
+}

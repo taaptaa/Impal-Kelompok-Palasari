@@ -41,7 +41,7 @@ export function ReadOnlyWarehouseDashboard({stage='dashboard',onNavigate}:{stage
       <WarehouseItemLoans key={stage} stage="dashboard" />
       <StaffInventoryPanel mode="summary" onNavigate={()=>onNavigate('warehouse-inventory')} />
     </>}
-    {stage==='inventory'&&<StaffInventoryPanel mode="inventory" />}
+    {stage==='inventory'&&<StaffInventoryPanel mode="inventory" allowVerification />}
     {stage==='prepare'&&<WarehouseItemLoans key={stage} stage="prepare" />}
     {stage==='handoff'&&<WarehouseItemLoans key={stage} stage="handoff" />}
     {stage==='returns'&&<WarehouseItemLoans key={stage} stage="returns" />}
