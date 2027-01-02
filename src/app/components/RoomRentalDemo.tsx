@@ -196,34 +196,43 @@ export function RoomRentalDemo({ venue, label, venueName, mode, available, actio
           <section className="sl-campus-demo-section" aria-labelledby="room-borrower">
             <h3 id="room-borrower" className="font-bold">Informasi peminjam</h3>
             <div className="sl-campus-demo-grid">
-              <label>Nama penanggung jawab<input ref={formFirstFieldRef} name="name" maxLength={100} autoComplete="name" required /></label>
-              <label>Email<input type="email" name="email" maxLength={100} autoComplete="email" required /></label>
+              <label>Nama penanggung jawab *<input ref={formFirstFieldRef} name="name" maxLength={100} autoComplete="name" required /></label>
+              <label>Email *<input type="email" name="email" maxLength={100} autoComplete="email" required /></label>
               <div className="sl-phone-field">
-                <label htmlFor="room-phone">Nomor telepon / WhatsApp</label>
+                <label htmlFor="room-phone">Nomor telepon / WhatsApp *</label>
                 <InternationalPhoneInput id="room-phone" name="phone" required placeholder="89515996210" />
                 <small>Pilih negara lalu masukkan nomor tanpa kode negara. Untuk Indonesia, angka 0 di awal dihapus otomatis.</small>
               </div>
-              {student && <label>NIM mahasiswa<input name="borrowerIdentifier" maxLength={FORM_LIMITS.borrowerIdentifier} required /></label>}
-              <label>Program studi / unit (opsional)<input name="unit" maxLength={FORM_LIMITS.unit} /></label>
+              {student && <label>NIM mahasiswa *<input name="borrowerIdentifier" maxLength={FORM_LIMITS.borrowerIdentifier} required /></label>}
+              <label>{student ? 'Program studi / unit (opsional)' : 'Asal instansi / unit *'}<input name="unit" maxLength={FORM_LIMITS.unit} required={!student} /></label>
             </div>
           </section>
           <section className="sl-campus-demo-section border-t pt-3" aria-labelledby="room-documents">
             <h3 id="room-documents" className="font-bold">Upload Dokumen</h3>
-            <div className="sl-campus-demo-grid">
-              <label>Proposal kegiatan *<input type="file" name="proposal" accept=".pdf,application/pdf" required /><small>Wajib PDF, maksimal 10 MB.</small></label>
-              <label>{student ? 'Foto KTM *' : 'Identitas penanggung jawab *'}<input type="file" name="identity" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" required />
-                {!student && <small>WNI: unggah KTP atau SIM. WNA: unggah halaman biodata paspor.</small>}
-                <small>Wajib JPG, PNG, atau WEBP, maksimal 10 MB.</small></label>
+            <div className="sl-campus-demo-grid sl-campus-demo-documents">
+              <label className="sl-campus-demo-document">
+                <span className="sl-campus-demo-document-title">Proposal kegiatan *</span>
+                <input className="sl-campus-demo-document-input" type="file" name="proposal" accept=".pdf,application/pdf" required />
+                <span className="sl-campus-demo-document-help">Wajib PDF, maksimal 10 MB.</span>
+              </label>
+              <label className="sl-campus-demo-document">
+                <span className="sl-campus-demo-document-title">{student ? 'Foto KTM *' : 'Identitas penanggung jawab *'}</span>
+                <input className="sl-campus-demo-document-input" type="file" name="identity" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" required />
+                <span className="sl-campus-demo-document-help">
+                  {!student && <span>WNI: unggah KTP atau SIM. WNA: unggah halaman biodata paspor.</span>}
+                  <span>Wajib JPG, PNG, atau WEBP, maksimal 10 MB.</span>
+                </span>
+              </label>
             </div>
           </section>
           <section className="sl-campus-demo-section border-t pt-3" aria-labelledby="room-activity">
             <h3 id="room-activity" className="font-bold">Informasi kegiatan</h3>
             <div className="sl-campus-demo-grid">
-              <label>Nama kegiatan<input name="activityName" maxLength={FORM_LIMITS.activityName} required /></label>
-              <label>Jumlah peserta<input type="number" name="participants" min="1" required /></label>
+              <label>Nama kegiatan *<input name="activityName" maxLength={FORM_LIMITS.activityName} required /></label>
+              <label>Jumlah peserta *<input type="number" name="participants" min="1" required /></label>
             </div>
-            <label>Deskripsi kegiatan<textarea name="activityDescription" maxLength={FORM_LIMITS.activityDescription} rows={3} required /></label>
-            <label>Keperluan<textarea name="reason" maxLength={REASON_MAX} rows={2} required /></label>
+            <label>Deskripsi kegiatan *<textarea name="activityDescription" maxLength={FORM_LIMITS.activityDescription} rows={3} required /></label>
+            <label>Keperluan *<textarea name="reason" maxLength={REASON_MAX} rows={2} required /></label>
           </section>
           <section className="sl-campus-demo-section border-t pt-3" aria-labelledby="room-period">
             <h3 id="room-period" className="font-bold">Jadwal penggunaan ruangan</h3>
@@ -233,8 +242,8 @@ export function RoomRentalDemo({ venue, label, venueName, mode, available, actio
                 onChange={(nextStart, nextEnd) => { setStart(nextStart); setEnd(nextEnd); setMessage(''); }} />
             </details>
             <div className="sl-campus-demo-grid">
-              <label>Tanggal dan waktu mulai (WIB)<input type="datetime-local" name="check-in" value={start} onChange={event => setStart(event.target.value)} required /></label>
-              <label>Tanggal dan waktu selesai (WIB)<input type="datetime-local" name="check-out" value={end} onChange={event => setEnd(event.target.value)} required /></label>
+              <label>Tanggal dan waktu mulai (WIB) *<input type="datetime-local" name="check-in" value={start} onChange={event => setStart(event.target.value)} required /></label>
+              <label>Tanggal dan waktu selesai (WIB) *<input type="datetime-local" name="check-out" value={end} onChange={event => setEnd(event.target.value)} required /></label>
             </div>
           </section>
           {showTariff && <p className="sl-room-rental-rate-note"><strong>{tr('Informasi tarif:', 'Rate information:')}</strong> {catalogTariff !== null
@@ -242,7 +251,7 @@ export function RoomRentalDemo({ venue, label, venueName, mode, available, actio
             : null}</p>}
           <label className="sl-campus-demo-ack rounded-lg border border-rose-200 bg-rose-50 p-3">
             <input type="checkbox" name="acknowledgement" required />
-            {ROOM_ACKNOWLEDGEMENT_TEXT}
+            <span>{ROOM_ACKNOWLEDGEMENT_TEXT} <span aria-hidden="true">*</span></span>
           </label>
           {available !== true && <p role="status">{available === null
             ? 'Memeriksa layanan pengajuan ruangan…'
