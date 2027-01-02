@@ -78,9 +78,9 @@
 .sl-wizard-panel [hidden] { display: none !important; }
 .sl-wizard-review { display: grid; gap: 16px; }
 .sl-wizard-review dl { border: 1px solid #e8dfe3; border-radius: 12px; overflow: hidden; }
-.sl-wizard-review dl > div { display: grid; grid-template-columns: minmax(80px, .8fr) minmax(0, 2fr) auto; align-items: center; gap: 10px; padding: 12px 14px; font-size: 14px; }
+.sl-wizard-review dl > div { display: grid; grid-template-columns: minmax(110px, 24%) minmax(0, 1fr) auto; align-items: start; gap: 10px; padding: 12px 14px; font-size: 14px; }
 .sl-wizard-review dl > div + div { border-top: 1px solid #e8dfe3; }
-.sl-wizard-review dt { color: #645c61; }
+.sl-wizard-review dt { color: #645c61; overflow-wrap: anywhere; }
 .sl-wizard-review dd { overflow-wrap: anywhere; font-weight: 650; }
 .sl-wizard-review button { min-height: 40px; color: #9b1b2e; font-weight: 750; text-decoration: underline; text-underline-offset: 3px; }
 .sl-wizard-review > p { color: #655d61; font-size: 13px; }
