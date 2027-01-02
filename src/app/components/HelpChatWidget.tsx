@@ -103,7 +103,7 @@ export function HelpChatWidget() {
     {open && <section id="sl-chat-panel" className="sl-chat-panel" aria-label={english ? 'SmartLend help chat' : 'Chat bantuan SmartLend'}>
       <header className="sl-chat-header">
         <span className="sl-chat-bot"><Bot size={20} aria-hidden="true" /></span>
-        <div className="sl-chat-heading"><strong>{english ? 'SmartLend assistant' : 'Asisten SmartLend'}</strong><span><i />{english ? 'Draft guide' : 'Panduan draft'}</span></div>
+        <div className="sl-chat-heading"><strong>{english ? 'SmartLend assistant' : 'Asisten SmartLend'}</strong><span><i />{english ? 'Loan support' : 'Layanan peminjaman'}</span></div>
         <button type="button" className="sl-chat-close" aria-label={english ? 'Close chat' : 'Tutup chat'} onClick={closeChat}><X size={19} /></button>
       </header>
       <div className="sl-chat-draft-note"><Sparkles size={14} aria-hidden="true" />{english ? 'Early draft · answers are not AI-generated' : 'Draft awal · jawaban belum dibuat oleh AI'}</div>
