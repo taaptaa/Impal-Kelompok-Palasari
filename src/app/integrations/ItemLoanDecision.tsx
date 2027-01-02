@@ -24,27 +24,27 @@ export function ItemLoanDecision({loan,workflow,onSaving,onChanged}:{
       setMessage(error instanceof Error?error.message:'Keputusan gagal disimpan.');
     } finally {busy.current=false;setSaving(false);onSaving(false);}
   }
-  return <section className="rounded-xl border border-slate-200 p-4 space-y-3 text-sm" aria-label="Dokumen dan keputusan peminjaman barang">
-    <h3 className="font-semibold">Dokumen Pengajuan</h3>
-    <ul>{workflow.files.map(file=><li key={file.kind}><a className="inline-flex min-h-11 items-center text-red-800 underline" href={`/api/admin/loans/${loan.id}/documents/${file.kind}`} download>{file.kind==='identity'?(loan.borrower.type==='staff'?'Unduh Kartu Pegawai':'Unduh KTM'):'Unduh proposal'} · {file.name}</a></li>)}</ul>
-    {workflow.events.length>0&&<div><h3 className="font-semibold">Riwayat Pengajuan</h3><ul className="space-y-2 mt-2">{workflow.events.map(event=><li key={event.action}>
+  return <section className="sl-admin-detail-card sl-admin-detail-decision" aria-label="Dokumen dan keputusan peminjaman barang">
+    <header className="sl-admin-detail-card-heading"><h3>Dokumen dan keputusan</h3></header>
+    <ul className="sl-admin-detail-file-list">{workflow.files.map(file=><li key={file.kind}><a href={`/api/admin/loans/${loan.id}/documents/${file.kind}`} download>{file.kind==='identity'?(loan.borrower.type==='staff'?'Unduh kartu pegawai':'Unduh KTM'):'Unduh proposal'}<span>{file.name}</span></a></li>)}</ul>
+    {workflow.events.length>0&&<div className="sl-admin-detail-history"><h4>Riwayat pengajuan</h4><ul>{workflow.events.map(event=><li key={event.action}>
       <p>{eventLabels[event.action]} · {campusTime(event.at)}</p>
       {event.reason&&<p>Alasan: {event.reason}</p>}
     </li>)}</ul></div>}
-    {loan.status==='menunggu'&&<div className="border-t border-slate-200 pt-3 space-y-3">
-      {message&&<p role="alert" className="text-red-800">{message} <button type="button" className="underline" onClick={onChanged}>Muat ulang detail</button></p>}
+    {loan.status==='menunggu'&&<div className="sl-admin-detail-actions">
+      {message&&<p role="alert" className="sl-admin-detail-error-text">{message} <button type="button" onClick={onChanged}>Muat ulang detail</button></p>}
       {rejecting?<div className="space-y-3">
         <label className="block font-semibold" htmlFor="admin-rejection-reason">Alasan penolakan untuk peminjam</label>
         <input id="admin-rejection-reason" type="text" value={reason} onChange={event=>setReason(event.target.value)} maxLength={300} className="w-full rounded-lg border border-slate-300 p-3" />
         <div className="flex flex-wrap gap-2">
           <button type="button" className="sl-staff-action" onClick={()=>setRejecting(false)} disabled={saving}>Batal</button>
-          <button type="button" className="min-h-11 rounded-lg bg-red-800 px-4 font-semibold text-white disabled:opacity-50" onClick={()=>void decide('reject')} disabled={saving||!reason.trim()}>Konfirmasi Penolakan</button>
+          <button type="button" className="sl-admin-detail-approve" onClick={()=>void decide('reject')} disabled={saving||!reason.trim()}>Konfirmasi penolakan</button>
         </div>
       </div>:<>
-        <p>Stok pada periode pengajuan diperiksa saat Anda menyetujui.</p>
+        <p className="sl-admin-detail-action-note">Stok untuk periode pengajuan diperiksa saat disetujui.</p>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="min-h-11 rounded-lg bg-emerald-800 px-4 font-semibold text-white disabled:opacity-50" onClick={()=>void decide('approve')} disabled={saving}>Setujui</button>
-          <button type="button" className="sl-staff-action" onClick={()=>{setMessage('');setRejecting(true);}} disabled={saving}>Tolak</button>
+          <button type="button" className="sl-admin-detail-approve" onClick={()=>void decide('approve')} disabled={saving}>Setujui pengajuan</button>
+          <button type="button" className="sl-admin-detail-reject" onClick={()=>{setMessage('');setRejecting(true);}} disabled={saving}>Tolak</button>
         </div>
       </>}
     </div>}

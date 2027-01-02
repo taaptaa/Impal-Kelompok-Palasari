@@ -77,12 +77,12 @@ export function AdminDashboardContainer({screen}:{screen:AdminScreen}) {
     } : undefined,
   });
   const notification=canNotify&&(whatsappLink
-    ? <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+    ? <div className="sl-admin-detail-notification">
       <a href={whatsappLink} target="_blank" rel="noopener noreferrer"
-        className="inline-flex min-h-11 items-center rounded-lg border border-emerald-800 px-3 font-semibold text-emerald-900 hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2">
+        className="sl-admin-detail-whatsapp">
         Siapkan Pesan WhatsApp
       </a>
-      <span className="text-xs text-slate-600">{loan.room&&loan.status==='disetujui'
+      <span>{loan.room&&loan.status==='disetujui'
         ? roomWorkflow?.requestMode==='public'
           ? whatsappRoomTariff==null
             ? 'Draf memuat jadwal, Google Maps, nomor OVO, dan rekening SeaBank. Peminjam diminta menunggu nominal tarif sebelum membayar.'
@@ -102,41 +102,72 @@ export function AdminDashboardContainer({screen}:{screen:AdminScreen}) {
         {gates && <ul>{[...new Set([...gates.approval.blockers,...gates.rejection.blockers])].map(code=><li key={code}>{blockers[code]??code}</li>)}</ul>}
       </details>
     </section>}
-    <Dialog open={selected!==null} onOpenChange={open=>{if(!open&&!saving)setSelected(null);}}><DialogContent className="bg-white rounded-2xl p-5 overflow-y-auto" style={{width:'min(760px, calc(100vw - 32px))',maxWidth:'none',maxHeight:'calc(100dvh - 32px)',overflowWrap:'anywhere'}} onOpenAutoFocus={event=>{event.preventDefault();document.querySelector<HTMLElement>('[data-admin-detail-title]')?.focus({preventScroll:true});}}>
-      <DialogHeader><DialogTitle tabIndex={-1} data-admin-detail-title>Detail Pengajuan Admin</DialogTitle><DialogDescription>Tinjau data peminjam, jadwal, dan rincian pengajuan.</DialogDescription></DialogHeader>
+    <Dialog open={selected!==null} onOpenChange={open=>{if(!open&&!saving)setSelected(null);}}><DialogContent className="sl-admin-detail-dialog" style={{width:'min(820px, calc(100vw - 32px))',maxWidth:'none',maxHeight:'calc(100dvh - 32px)',overflowWrap:'anywhere'}} onOpenAutoFocus={event=>{event.preventDefault();document.querySelector<HTMLElement>('[data-admin-detail-title]')?.focus({preventScroll:true});}}>
+      <DialogHeader className="sl-admin-detail-dialog-header">
+        <span>Ruang kerja admin</span>
+        <DialogTitle tabIndex={-1} data-admin-detail-title>Detail pengajuan</DialogTitle>
+        <DialogDescription>Periksa data peminjam, jadwal, dan rincian pengajuan.</DialogDescription>
+      </DialogHeader>
       {detailView.state==='loading'&&<p role="status">Memuat detail...</p>}
-      {detailView.state==='error'&&<div role="alert"><p>{detailView.message}</p><button type="button" onClick={()=>setDetailRetry(value=>value+1)} className="underline min-h-11">Coba Muat Detail Lagi</button></div>}
-      {loan&&<article data-admin-receipt={loan.id} className="space-y-4 text-sm">
-        <h3 className="font-bold text-lg">{loan.number}</h3><p>{loanStatusLabels[loan.status]}</p>
-        <p>{loan.borrower.name} · {loan.borrower.email}</p><p>Diajukan: {campusTime(loan.createdAt)}</p>
-        <p>{campusTime(loan.startsAt)} → {campusTime(loan.endsAt)}</p><p className="whitespace-pre-wrap">Keperluan: {loan.reason}</p>
-        {loan.items.length > 0 && <>
-          <ul className="divide-y">{loan.items.map(item=><li key={item.itemId} className="py-3">{displayInventoryCode(item.code)} — {displayInventoryName(item.name)}: {item.quantity} {item.unit}</li>)}</ul>
-          <p>{loan.totalTypes} jenis barang · {loan.totalUnits} unit barang</p>
-        </>}
-        {loan.room&&<p><strong>Ruangan</strong> {loan.room.name} · {loan.room.participants} peserta
-          {loan.room.requestMode && (loan.room.requestMode === 'student' ? ' · Pinjam Mahasiswa' : ' · Sewa Umum')}</p>}
-        <p>Admin tercatat: {loan.admin?.name??'Belum tercatat'}.</p>
-        {loan.borrower.type&&<p>Jenis peminjam: <strong>{loan.borrower.type==='student'?'Mahasiswa Tel-U':'Dosen/Pegawai Tel-U'}</strong></p>}
+      {detailView.state==='error'&&<div className="sl-admin-detail-error" role="alert"><p>{detailView.message}</p><button type="button" onClick={()=>setDetailRetry(value=>value+1)}>Muat ulang detail</button></div>}
+      {loan&&<article data-admin-receipt={loan.id} className="sl-admin-detail-body">
+        <section className="sl-admin-detail-overview" aria-label="Ringkasan pengajuan">
+          <div className="sl-admin-detail-overview-top">
+            <div><span className="sl-admin-detail-label">Nomor pengajuan</span><h3>{loan.number}</h3></div>
+            <span className={`sl-admin-detail-status sl-admin-detail-status--${loan.status}`}>{loanStatusLabels[loan.status]}</span>
+          </div>
+          <div className="sl-admin-detail-borrower">
+            <span className="sl-admin-detail-label">Peminjam</span>
+            <strong>{loan.borrower.name}</strong>
+            <span>{loan.borrower.email}</span>
+          </div>
+          <dl className="sl-admin-detail-facts">
+            <div><dt>Diajukan</dt><dd>{campusTime(loan.createdAt)}</dd></div>
+            <div><dt>Jadwal penggunaan</dt><dd>{campusTime(loan.startsAt)}<span>sampai {campusTime(loan.endsAt)}</span></dd></div>
+          </dl>
+          <div className="sl-admin-detail-reason"><span>Keperluan</span><p>{loan.reason}</p></div>
+        </section>
+        {loan.items.length > 0 && <section className="sl-admin-detail-card" aria-label="Barang yang diajukan">
+          <header className="sl-admin-detail-card-heading">
+            <h3>Barang yang diajukan</h3>
+            <span>{loan.totalTypes} jenis · {loan.totalUnits} unit</span>
+          </header>
+          <ul className="sl-admin-detail-items">{loan.items.map(item=><li key={item.itemId}>
+            <span className="sl-admin-detail-item-code">{displayInventoryCode(item.code)}</span>
+            <strong>{displayInventoryName(item.name)}</strong>
+            <span className="sl-admin-detail-item-quantity">{item.quantity} {item.unit}</span>
+          </li>)}</ul>
+        </section>}
+        {loan.room&&<section className="sl-admin-detail-card sl-admin-detail-room" aria-label="Ruangan yang diajukan">
+          <div><span className="sl-admin-detail-label">Ruangan</span><h3>{loan.room.name}</h3></div>
+          <div className="sl-admin-detail-room-facts">
+            <span>{loan.room.participants} peserta</span>
+            {loan.room.requestMode && <span>{loan.room.requestMode === 'student' ? 'Pinjam Mahasiswa' : 'Sewa Umum'}</span>}
+          </div>
+        </section>}
+        <dl className="sl-admin-detail-meta">
+          <div><dt>Admin tercatat</dt><dd>{loan.admin?.name??'Belum tercatat'}</dd></div>
+          {loan.borrower.type&&<div><dt>Jenis peminjam</dt><dd>{loan.borrower.type==='student'?'Mahasiswa Tel-U':'Dosen/Pegawai Tel-U'}</dd></div>}
+        </dl>
         <LoanFormDetails details={loan.details} borrowerType={loan.borrower.type} room={!!loan.room && !loan.items.length} phoneAction={!loan.room&&notification} />
         {!loan.room&&!loan.details&&notification}
       </article>}
       {workflow&&loan&&<ItemLoanDecision key={loan.id} loan={loan} workflow={workflow} onSaving={setSaving} onChanged={refreshDecision} />}
-      {roomDocuments?.length && loan ? <section aria-label="Dokumen pengajuan ruangan" className="rounded-xl border border-slate-200 p-4 text-sm">
-        <h3 className="font-semibold">Dokumen Peminjaman Ruangan</h3>
+      {roomDocuments?.length && loan ? <section aria-label="Dokumen pengajuan ruangan" className="sl-admin-detail-card sl-admin-detail-documents">
+        <h3>Dokumen pengajuan ruangan</h3>
         <ul>{roomDocuments.map(file=><li key={file.kind}>
-          <a className="inline-flex min-h-11 items-center text-red-800 underline" download href={`/api/admin/loans/${loan.id}/documents/${file.kind}`}>
+          <a download href={`/api/admin/loans/${loan.id}/documents/${file.kind}`}>
             {file.kind==='identity'?'Unduh KTM':'Unduh proposal'} · {file.name}
           </a>
         </li>)}</ul>
       </section> : null}
       {roomWorkflow&&loan&&<RoomLoanDecision key={loan.id} loan={loan} workflow={roomWorkflow} notification={notification} onSaving={setSaving} onChanged={refreshDecision} />}
-      {!workflow&&!roomWorkflow&&loan&&<div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm space-y-3">
+      {!workflow&&!roomWorkflow&&loan&&<div className="sl-admin-detail-blocked">
         <p>Ketersediaan: <strong>Belum Diverifikasi</strong>.</p>
         <p id="admin-detail-decisions-blocked">Approval dan rejection: <strong>BLOCKED</strong>. Baseline kapasitas dan audit keputusan belum siap. Tidak ada perubahan status atau stok.</p>
-        <div className="flex flex-wrap gap-3"><button type="button" disabled aria-describedby="admin-detail-decisions-blocked" className="min-h-11 px-4 rounded-xl border border-slate-300 text-slate-600 cursor-not-allowed">Setujui</button><button type="button" disabled aria-describedby="admin-detail-decisions-blocked" className="min-h-11 px-4 rounded-xl border border-slate-300 text-slate-600 cursor-not-allowed">Tolak</button></div>
+        <div><button type="button" disabled aria-describedby="admin-detail-decisions-blocked">Setujui</button><button type="button" disabled aria-describedby="admin-detail-decisions-blocked">Tolak</button></div>
       </div>}
-      <button type="button" disabled={saving} onClick={()=>setSelected(null)} className="border border-slate-300 rounded-xl px-4 min-h-11 font-semibold">Tutup Detail Admin</button>
+      <div className="sl-admin-detail-footer"><button type="button" disabled={saving} onClick={()=>setSelected(null)}>Tutup detail</button></div>
     </DialogContent></Dialog>
   </>;
 }

@@ -54,8 +54,8 @@ export function RoomLoanDecision({ loan, workflow, notification, onSaving, onCha
     }
   }
 
-  return <section aria-label="Keputusan pengajuan ruangan" className="rounded-xl border border-slate-200 p-4 space-y-3 text-sm">
-    <h3 className="font-semibold">Keputusan Pengajuan Ruangan</h3>
+  return <section aria-label="Keputusan pengajuan ruangan" className="sl-admin-detail-card sl-admin-detail-decision">
+    <header className="sl-admin-detail-card-heading"><h3>Keputusan pengajuan ruangan</h3></header>
     {!decision&&loan.status==='menunggu'&&<p className="text-slate-600">Setelah Admin menyetujui, draf WhatsApp berisi jadwal, lokasi Google Maps, dan kanal pembayaran resmi akan muncul di sini. Jika tarif belum ditetapkan, pesan meminta peminjam menunggu nominal sebelum membayar.</p>}
     {decision ? <>
       <p>{decision.action === 'approve' ? 'Disetujui' : 'Ditolak'} · {campusTime(decision.at)}</p>
@@ -83,12 +83,12 @@ export function RoomLoanDecision({ loan, workflow, notification, onSaving, onCha
                 value={tariff} onChange={event => setTariff(event.target.value)} readOnly={officialTariff!==null}
                 placeholder="Isi tarif setelah dikonfirmasi"
                 aria-describedby="room-decision-tariff-note"
-                className="w-full rounded-lg border border-slate-300 p-3 read-only:bg-slate-50 disabled:bg-slate-50" />
+                className="sl-admin-detail-input read-only:bg-slate-50 disabled:bg-slate-50" />
               <p id="room-decision-tariff-note" className="mt-1 text-xs text-slate-600">{officialTariff!==null
                 ? 'Nominal tetap untuk satu kali pemakaian, bukan per jam. Tarif ini akan dicantumkan pada draf WhatsApp.'
                 : 'Isi nominal total untuk satu kali pemakaian, bukan per jam. Jika kosong, draf WhatsApp tetap mencantumkan kanal resmi dan meminta peminjam menunggu tarif.'}</p>
             </div>
-            <section aria-label="Rekening pembayaran resmi SmartLend" className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+            <section aria-label="Rekening pembayaran resmi SmartLend" className="sl-admin-payment-instructions">
               <h4 className="font-semibold">Petunjuk pembayaran resmi</h4>
               <p className="mt-1 text-xs text-slate-600">Saat persetujuan disimpan, nomor ini otomatis dicantumkan pada draf WhatsApp peminjam. Jika tarif belum ditetapkan, draf meminta peminjam menunggu nominal sebelum membayar.</p>
               <dl className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -101,16 +101,16 @@ export function RoomLoanDecision({ loan, workflow, notification, onSaving, onCha
           </>}
         </>}
         {error && <p role="alert" className="text-red-800">{error}</p>}
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className="sl-staff-action" onClick={() => choose(null)}>Batal</button>
-          <button type="submit" className={`min-h-11 rounded-lg px-4 font-semibold text-white ${action === 'approve' ? 'bg-emerald-800' : 'bg-red-800'}`}>
+        <div className="sl-admin-detail-actions-row">
+          <button type="button" className="sl-admin-detail-reject" onClick={() => choose(null)}>Batal</button>
+          <button type="submit" className="sl-admin-detail-approve">
             {saving ? 'Menyimpan…' : action === 'approve' ? 'Konfirmasi Persetujuan' : 'Konfirmasi Penolakan'}
           </button>
         </div>
       </fieldset>
-    </form> : <div className="flex flex-wrap gap-2">
-      <button type="button" className="min-h-11 rounded-lg bg-emerald-800 px-4 font-semibold text-white" onClick={() => choose('approve')}>Setujui</button>
-      <button type="button" className="sl-staff-action" onClick={() => choose('reject')}>Tolak</button>
+    </form> : <div className="sl-admin-detail-actions-row">
+      <button type="button" className="sl-admin-detail-approve" onClick={() => choose('approve')}>Setujui pengajuan</button>
+      <button type="button" className="sl-admin-detail-reject" onClick={() => choose('reject')}>Tolak</button>
     </div> : <p>Keputusan sebelumnya dapat diperiksa melalui catatan pengelola.</p>}
   </section>;
 }
