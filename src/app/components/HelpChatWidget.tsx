@@ -64,13 +64,19 @@ export function HelpChatWidget() {
     ? 'Hi! I can guide you around SmartLend. What would you like to know?'
     : 'Halo! Saya bisa membantu menjelaskan alur di SmartLend. Mau tanya apa?' }]);
   const nextId = useRef(2);
+  const launcherRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
+
+  function closeChat() {
+    setOpen(false);
+    window.requestAnimationFrame(() => launcherRef.current?.focus());
+  }
 
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [messages, typing, open]);
   useEffect(() => {
     if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false); };
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') closeChat(); };
     window.addEventListener('keydown', onKeyDown);
     inputRef.current?.focus();
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -95,7 +101,7 @@ export function HelpChatWidget() {
       <header className="sl-chat-header">
         <span className="sl-chat-bot"><Bot size={20} aria-hidden="true" /></span>
         <div className="sl-chat-heading"><strong>{english ? 'SmartLend assistant' : 'Asisten SmartLend'}</strong><span><i />{english ? 'Draft guide' : 'Panduan draft'}</span></div>
-        <button type="button" className="sl-chat-close" aria-label={english ? 'Close chat' : 'Tutup chat'} onClick={() => setOpen(false)}><X size={19} /></button>
+        <button type="button" className="sl-chat-close" aria-label={english ? 'Close chat' : 'Tutup chat'} onClick={closeChat}><X size={19} /></button>
       </header>
       <div className="sl-chat-draft-note"><Sparkles size={14} aria-hidden="true" />{english ? 'Early draft · answers are not AI-generated' : 'Draft awal · jawaban belum dibuat oleh AI'}</div>
       <div className="sl-chat-messages" role="log" aria-live="polite" aria-relevant="additions text">
@@ -118,7 +124,7 @@ export function HelpChatWidget() {
         <button type="submit" disabled={!draft.trim() || typing} aria-label={english ? 'Send message' : 'Kirim pesan'}><Send size={17} aria-hidden="true" /></button>
       </form>
     </section>}
-    <button type="button" className={`sl-chat-launcher ${open ? 'is-open' : ''}`} aria-expanded={open} aria-controls="sl-chat-panel" onClick={() => setOpen(value => !value)}>
+    <button ref={launcherRef} type="button" className={`sl-chat-launcher ${open ? 'is-open' : ''}`} aria-label={english ? (open ? 'Close SmartLend chat' : 'Ask SmartLend') : (open ? 'Tutup chat SmartLend' : 'Tanya SmartLend')} aria-expanded={open} aria-controls="sl-chat-panel" onClick={() => open ? closeChat() : setOpen(true)}>
       {open ? <X size={21} aria-hidden="true" /> : <MessageCircle size={21} aria-hidden="true" />}
       <span>{open ? (english ? 'Close' : 'Tutup') : (english ? 'Ask SmartLend' : 'Tanya SmartLend')}</span>
     </button>
