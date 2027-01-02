@@ -48,9 +48,8 @@ export function Navbar({ user, onLogout, onLogin, currentScreen = 'home', onNavi
               {onNavigate && links.map(link => <button key={link.id} type="button" data-nav={link.id} onClick={() => navigate(link.id)} aria-current={currentScreen === link.id ? 'page' : undefined}
                 className="sl-site-link">{link.id === 'plan' && <ShoppingCart size={16} aria-hidden="true" />}{link.label}</button>)}
             </div>
+            {onNavigate && <HelpChatWidget />}
           </div>
-
-          {onNavigate && <HelpChatWidget />}
 
           {/* Right Section */}
           <div className="flex items-center gap-3">
