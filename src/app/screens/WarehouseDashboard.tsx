@@ -20,16 +20,17 @@ interface WarehouseDashboardProps {
 type ProcessMode = 'pickup' | 'return';
 type ReturnCondition = 'good' | 'damaged' | 'lost';
 
-const warehouseTitles={dashboard:'Dashboard Barang',prepare:'Daftar Pengambilan',handoff:'Serah Terima',returns:'Pengembalian',inventory:'Inventaris','room-dashboard':'Dashboard Ruangan','room-requests':'Pengajuan Ruangan','room-schedule':'Jadwal Ruangan'};
+const warehouseTitles={dashboard:'Dashboard Barang',prepare:'Daftar Pengambilan',handoff:'Serah Terima Barang',returns:'Pengembalian Barang',inventory:'Inventaris','room-dashboard':'Dashboard Ruangan','room-requests':'Pengajuan Ruangan','room-schedule':'Jadwal Ruangan','room-handover':'Serah Terima Ruangan'};
 const warehouseDescriptions={
   dashboard:'Pantau pekerjaan gudang, status pengambilan, dan catatan stok inventaris.',
   prepare:'Periksa jumlah dan kondisi barang sebelum menandainya siap.',
   handoff:'Verifikasi peminjam dan catat jumlah yang benar-benar diserahkan.',
   returns:'Catat kondisi setiap unit yang kembali dan tindak lanjuti laporan barang hilang.',
   inventory:'Periksa stok tercatat, jumlah yang sedang dipinjam, dan catatan kondisi barang.',
-  'room-dashboard':'Ringkasan pengajuan dan jadwal ruang yang tercatat untuk ditindaklanjuti bersama Admin.',
+  'room-dashboard':'Pantau pengajuan dan jadwal ruangan. Pengelola mencatat penyerahan serta pengembalian ruang.',
   'room-requests':'Tinjau informasi jadwal dan kebutuhan fasilitas. Keputusan persetujuan tetap ditangani Admin.',
   'room-schedule':'Jadwal yang tercatat membantu pengecekan. Ketersediaan tetap perlu dikonfirmasi Admin.',
+  'room-handover':'Catat kondisi dan fasilitas saat ruangan diserahkan kepada peminjam atau dikembalikan.',
 };
 export function ReadOnlyWarehouseDashboard({stage='dashboard',onNavigate}:{stage?:WarehouseStage;onNavigate:(screen:MainScreen)=>void}={stage:'dashboard',onNavigate:()=>{}}) {
   return <div className="sl-admin-shell sl-admin-dashboard">
@@ -44,7 +45,7 @@ export function ReadOnlyWarehouseDashboard({stage='dashboard',onNavigate}:{stage
     {stage==='prepare'&&<WarehouseItemLoans key={stage} stage="prepare" />}
     {stage==='handoff'&&<WarehouseItemLoans key={stage} stage="handoff" />}
     {stage==='returns'&&<WarehouseItemLoans key={stage} stage="returns" />}
-    {(stage==='room-dashboard'||stage==='room-requests'||stage==='room-schedule')&&<WarehouseRoomWorkspace stage={stage} onNavigate={onNavigate} />}
+    {(stage==='room-dashboard'||stage==='room-requests'||stage==='room-schedule'||stage==='room-handover')&&<WarehouseRoomWorkspace stage={stage} onNavigate={onNavigate} />}
   </div>;
 }
 

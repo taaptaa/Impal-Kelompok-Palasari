@@ -72,6 +72,7 @@ export function makeServer(db,origin='http://127.0.0.1:3000',{demoIntakeOwner,de
      const roomConfirmationPublic=path==='/api/public/room-rental-confirmations/verify'||path==='/api/public/room-rental-confirmations/submit';
      const adminDocument=path.match(/^\/api\/admin\/loans\/([1-9]\d*)\/documents\/(identity|proposal)$/);
      const warehouseAction=path.match(/^\/api\/warehouse\/item-loans\/([1-9]\d*)\/(ready|pickup|return|loss)$/);
+     const roomHandoverAction=path.match(/^\/api\/warehouse\/room-rentals\/([1-9]\d*)\/(handover|return)$/);
       const warehouseQueue=path==='/api/warehouse/item-loans';
      const adminReadiness=()=>({...decisionReadiness(),...(itemWorkflow?{itemWorkflow:true}:{}),...(roomWorkflow?{roomWorkflow:true}:{})});
      const assertStaff=(role,mutation=false)=>{
@@ -128,7 +129,13 @@ export function makeServer(db,origin='http://127.0.0.1:3000',{demoIntakeOwner,de
        if (session.user.role!=='warehouse') return send(403,{error:'Akses ditolak.'});
        if (req.method!=='GET') return send(405,{error:'Metode tidak diizinkan.'});
        if (!roomRentalEnabled) return send(404,{error:'Simulasi sewa ruangan belum aktif.'});
-       return send(200,reads.demoRoomRentals(requestUrl.searchParams,[...demoRooms.values()],[...demoVenueTargets.keys()]));
+       const result=reads.demoRoomRentals(requestUrl.searchParams,[...demoRooms.values()],[...demoVenueTargets.keys()]);
+       return send(200,{...result,loans:result.loans.map(loan=>({...loan,roomHandover:roomWorkflow.roomHandoverDetails(loan.id)}))});
+     }
+     if(roomHandoverAction) {
+       assertStaff('warehouse',req.method==='POST');
+       if(!roomWorkflow)return send(404,{error:'Serah terima ruangan belum tersedia.'});
+       if(req.method!=='POST')return send(405,{error:'Metode tidak diizinkan.'});
      }
      const publicIntake=path==='/api/public-loans';
      if (path==='/api/public-loans/status'&&req.method==='GET'&&itemWorkflow) {
@@ -152,7 +159,7 @@ export function makeServer(db,origin='http://127.0.0.1:3000',{demoIntakeOwner,de
     if(req.method!=='POST') return send(404,{error:'Endpoint tidak ditemukan.'});
     if(req.headers.origin!==origin || !(req.headers['content-type']||'').startsWith('application/json')) return send(403,{error:'Origin atau format permintaan tidak diizinkan.'});
      const uploading=!!((publicIntake||publicRoomRental)&&itemWorkflow);
-     const bodyLimit=uploading?maxItemLoanBody:warehouseAction?131072:loanPath||publicIntake||publicRoomRental?16384:4096;
+     const bodyLimit=uploading?maxItemLoanBody:warehouseAction?131072:loanPath||publicIntake||publicRoomRental?16384:roomHandoverAction?8192:4096;
      if (Number(req.headers['content-length'])>bodyLimit) return send(413,{error:'Permintaan terlalu besar.'});
      if (uploading&&incomingUploads>=3) return send(429,{error:'Unggahan sedang penuh. Coba lagi sebentar.'});
      let input;
@@ -170,6 +177,10 @@ export function makeServer(db,origin='http://127.0.0.1:3000',{demoIntakeOwner,de
      if (publicIntake) {
       const result=submitDemoLoan(loans,demoIntakeOwner,req.headers['idempotency-key'],input,itemWorkflow);
       return send(result.replayed?200:201,result);
+     }
+     if(roomHandoverAction) {
+      const actor=assertStaff('warehouse',true);
+      return send(200,roomWorkflow.recordHandover(Number(roomHandoverAction[1]),roomHandoverAction[2],actor,input,()=>assertStaff('warehouse',true)));
      }
      if (warehouseAction) {
       const actor=assertStaff('warehouse',true);

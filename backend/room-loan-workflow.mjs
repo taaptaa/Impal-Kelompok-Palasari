@@ -1,5 +1,16 @@
+import { readFileSync } from 'node:fs';
 import { loanError } from './loans.mjs';
 import { RoomRentalConfirmationWorkflow } from './room-rental-confirmation.mjs';
+
+const handoverConditions = new Set(['baik','perlu_diperiksa','belum_dapat_dipastikan']);
+const facilityConditions = new Set(['lengkap','perlu_diperiksa','belum_dapat_dipastikan']);
+function cleanHandoverNote(value) {
+  if (value == null) return null;
+  if (typeof value !== 'string') throw loanError(400, 'Catatan harus berupa teks.');
+  const note = value.replace(/[\p{Cc}\p{Cf}]/gu, '').trim();
+  if (note.length > 500) throw loanError(400, 'Catatan maksimal 500 karakter.');
+  return note || null;
+}
 
 function decisionInput(action, requestMode, input) {
   const reason = typeof input.reason === 'string' ? input.reason.trim() : '';
@@ -42,6 +53,7 @@ export class RoomLoanWorkflow {
         CHECK (petunjuk_pembayaran IS NULL OR tarif_rupiah IS NOT NULL)
       ) STRICT;
     `);
+    db.exec(readFileSync(new URL('../database/migrations/20261231_room_handover.sql', import.meta.url), 'utf8'));
     this.confirmations = new RoomRentalConfirmationWorkflow(db, id => this.request(id));
   }
 
@@ -75,6 +87,60 @@ export class RoomLoanWorkflow {
   adminDetails(id) {
     const loan = this.request(id);
     return loan ? { requestMode: loan.requestMode, decision: this.decision(id), confirmation: this.confirmations.adminDetails(id) } : null;
+  }
+
+  roomHandoverDetails(id) {
+    const rows = this.db.prepare(`SELECT h.tahap AS stage,h.waktu AS at,h.kondisi_ruang AS condition,
+      h.fasilitas AS facilities,h.catatan AS notes,u.nama AS staffName
+      FROM serah_terima_ruang h JOIN pengguna u ON u.id_pengguna=h.id_petugas
+      WHERE h.id_peminjaman=? ORDER BY h.waktu`).all(id);
+    return { handover: rows.find(row => row.stage === 'serah') ?? null, returned: rows.find(row => row.stage === 'kembali') ?? null };
+  }
+
+  recordHandover(id, action, actor, input, assertAuthorized) {
+    if (!['handover','return'].includes(action)) throw loanError(400, 'Tahap serah terima ruangan tidak valid.');
+    if (input.verified !== true) throw loanError(400, 'Konfirmasikan pemeriksaan bersama peminjam.');
+    if (!handoverConditions.has(input.condition)) throw loanError(400, 'Pilih kondisi ruangan.');
+    if (!facilityConditions.has(input.facilities)) throw loanError(400, 'Pilih kondisi fasilitas ruangan.');
+    const notes = cleanHandoverNote(input.notes);
+    if ((input.condition === 'perlu_diperiksa' || input.facilities === 'perlu_diperiksa') && !notes) {
+      throw loanError(400, 'Tambahkan catatan jika ruangan atau fasilitas perlu diperiksa.');
+    }
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      assertAuthorized();
+      const loan = this.request(id);
+      if (!loan) throw loanError(404, 'Pengajuan ruangan tidak ditemukan.');
+      const stage = action === 'handover' ? 'serah' : 'kembali';
+      const recorded = this.db.prepare(`SELECT id_petugas AS staffId,waktu AS at,kondisi_ruang AS condition,
+        fasilitas AS facilities,catatan AS notes FROM serah_terima_ruang WHERE id_peminjaman=? AND tahap=?`).get(id, stage);
+      if (recorded) {
+        if (recorded.staffId === actor && recorded.condition === input.condition && recorded.facilities === input.facilities && recorded.notes === notes) {
+          this.db.exec('COMMIT');
+          return { status: loan.status, action, at: recorded.at, replayed: true };
+        }
+        throw loanError(409, 'Tahap serah terima ini sudah tercatat. Muat ulang untuk melihat riwayatnya.');
+      }
+      const expectedStatus = action === 'handover' ? 'disetujui' : 'dipinjam';
+      if (loan.status !== expectedStatus) {
+        throw loanError(409, action === 'handover'
+          ? 'Serah terima hanya tersedia untuk pengajuan yang sudah disetujui dan belum diserahkan.'
+          : 'Pengembalian hanya tersedia setelah ruangan diserahkan kepada peminjam.');
+      }
+      const now = new Date().toISOString();
+      this.db.prepare(`INSERT INTO serah_terima_ruang
+        (id_peminjaman,tahap,id_petugas,waktu,kondisi_ruang,fasilitas,catatan) VALUES(?,?,?,?,?,?,?)`)
+        .run(id, stage, actor, now, input.condition, input.facilities, notes);
+      const status = action === 'handover' ? 'dipinjam' : 'selesai';
+      const update = this.db.prepare('UPDATE peminjaman SET status=? WHERE id_peminjaman=? AND status=?')
+        .run(status, id, expectedStatus);
+      if (Number(update.changes) !== 1) throw loanError(409, 'Status pengajuan berubah. Muat ulang daftar ruangan.');
+      this.db.exec('COMMIT');
+      return { status, action, at: now };
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
   }
 
   assertRoomAvailable(id, loan, now) {

@@ -250,6 +250,23 @@ export interface WarehouseRoomRental extends Pick<SavedLoan, 'id' | 'number' | '
   borrowerName: string;
   borrowerPhone?: string | null;
   room: NonNullable<AdminLoan['room']>;
+  roomHandover?: RoomHandoverDetails;
+}
+export interface RoomHandoverRecord {
+  stage:'serah'|'kembali';
+  at:string;
+  condition:'baik'|'perlu_diperiksa'|'belum_dapat_dipastikan';
+  facilities:'lengkap'|'perlu_diperiksa'|'belum_dapat_dipastikan';
+  notes:string|null;
+  staffName:string;
+}
+export interface RoomHandoverDetails {handover:RoomHandoverRecord|null;returned:RoomHandoverRecord|null}
+export type RoomHandoverAction='handover'|'return';
+export interface RoomHandoverInput {
+  verified:boolean;
+  condition:RoomHandoverRecord['condition'];
+  facilities:RoomHandoverRecord['facilities'];
+  notes:string;
 }
 export interface WarehouseRoomRentalList { loans: WarehouseRoomRental[]; pagination: AdminPagination; asOf?:string }
 export interface AdminLoanList { loans:AdminLoan[]; pagination:AdminPagination; asOf:string }
@@ -296,6 +313,8 @@ export async function getWarehouseRoomRentals(offset: number, signal: AbortSigna
     throw error;
   }
 }
+export const processRoomHandover=(id:number,action:RoomHandoverAction,input:RoomHandoverInput)=>
+  updateItemLoan(`/api/warehouse/room-rentals/${id}/${action}`,'warehouse',input);
 export async function getAdminLoans(filter:AdminReadFilter,limit=10,offset=0,signal?:AbortSignal):Promise<AdminLoanList> {
   return checkedAdminList(await readJson('/api/admin/loans?'+query({...filter,limit,offset}),signal));
 }

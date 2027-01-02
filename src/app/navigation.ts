@@ -6,11 +6,12 @@ export const warehouseStages = {
   'warehouse-room-dashboard': 'room-dashboard',
   'warehouse-room-requests': 'room-requests',
   'warehouse-room-schedule': 'room-schedule',
+  'warehouse-room-handover': 'room-handover',
 } as const;
 export type WarehouseScreen = keyof typeof warehouseStages;
 export type AdminScreen = 'admin-item-requests' | 'admin-room-requests' | 'admin-inventory';
 export type WarehouseItemStage = 'dashboard' | 'prepare' | 'handoff' | 'returns';
-export type WarehouseStage = WarehouseItemStage | 'inventory' | 'room-dashboard' | 'room-requests' | 'room-schedule';
+export type WarehouseStage = WarehouseItemStage | 'inventory' | 'room-dashboard' | 'room-requests' | 'room-schedule' | 'room-handover';
 export type MainScreen = 'home' | 'catalog' | 'rooms' | 'plan' | 'profile' | 'dashboard' | 'loan-form' | 'loans' | 'schedule' | 'credits' | AdminScreen | WarehouseScreen;
 
 export function isAdminScreen(screen:MainScreen):screen is AdminScreen {

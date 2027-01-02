@@ -25,7 +25,7 @@ export function StaffWorkspace({ user, screen, onNavigate, onLogout, children }:
     {label:'Barang',links:[
       {screen:'dashboard',label:'Dashboard Barang',icon:Boxes},
       {screen:'warehouse-prepare',label:'Daftar Pengambilan',icon:ClipboardCheck},
-      {screen:'warehouse-handoff',label:'Serah Terima',icon:Handshake},
+      {screen:'warehouse-handoff',label:'Serah Terima Barang',icon:Handshake},
       {screen:'warehouse-returns',label:'Pengembalian',icon:RotateCcw},
       {screen:'warehouse-inventory',label:'Inventaris',icon:PackageSearch},
     ]},
@@ -33,6 +33,7 @@ export function StaffWorkspace({ user, screen, onNavigate, onLogout, children }:
       {screen:'warehouse-room-dashboard',label:'Dashboard Ruangan',icon:Building2},
       {screen:'warehouse-room-requests',label:'Pengajuan Ruangan',icon:ClipboardList},
       {screen:'warehouse-room-schedule',label:'Jadwal Ruangan',icon:CalendarDays},
+      {screen:'warehouse-room-handover',label:'Serah Terima Ruangan',icon:Handshake},
     ]},
     {label:'Akun',links:[{screen:'profile',label:'Akun',icon:UserRound}]},
   ] as const;

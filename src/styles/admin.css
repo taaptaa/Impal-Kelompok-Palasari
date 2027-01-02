@@ -162,6 +162,14 @@
 .sl-room-conflict, .sl-room-warning { border-radius: 8px; padding: 9px 11px; font-size: 13px; }
 .sl-room-conflict { border: 1px solid #e7c7a1; background: #fff5e8; color: #684317; }
 .sl-room-warning { border: 1px solid #e8d3a8; background: #fff9ea; color: #664a16; }
+.sl-room-handover-details { display: grid; justify-items: start; gap: 10px; border-top: 1px solid var(--staff-line); padding-top: 12px; }
+.sl-room-handover-history { display: grid; gap: 7px; width: 100%; }
+.sl-room-handover-history-item { display: grid; gap: 3px; border-left: 2px solid #8cae9f; padding: 3px 0 3px 10px; font-size: 13px; }
+.sl-room-handover-history-item > span, .sl-room-handover-history-item > p { color: var(--staff-muted); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.sl-room-handover-complete { color: #27634d; font-size: 13px; font-weight: 700; }
+.sl-room-handover-form :is(select,textarea) { width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; border: 1px solid #b8cdc1; border-radius: 7px; background: #fff; color: #18332b; font-size: 16px; font-weight: 400; }
+.sl-room-handover-form textarea { resize: vertical; }
+.sl-room-handover-form :is(select,textarea):focus-visible { outline: 2px solid #225d4d; outline-offset: 1px; }
 .sl-room-state { color: var(--staff-muted); font-size: 14px; }
 .sl-staff-inventory-metrics { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin-top: 12px; }
 .sl-staff-inventory-metrics > div { min-width: 0; border-radius: 7px; background: #f7f7f6; padding: 8px; }
