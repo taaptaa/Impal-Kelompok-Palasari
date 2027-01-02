@@ -20,6 +20,7 @@ import { ImageCreditsScreen } from './ImageCreditsScreen';
 import { PublicLoanTracking } from '../components/PublicLoanTracking';
 import { ItemBorrowerTypeDialog, type ItemBorrowerType } from '../components/ItemBorrowerTypeDialog';
 import { emptyFormDetails } from '../loan-form-validation.mjs';
+import { HelpChatWidget } from '../components/HelpChatWidget';
 
 interface MainAppProps {
   user: User | null;
@@ -200,5 +201,6 @@ export function MainApp({ user, onLogout, catalog, rooms, initialView, onLogin, 
     />
     <SiteFooter onNavigate={navigate} showLoans={user?.role === 'student'} />
     <BottomNav currentScreen={screen} onNavigate={navigate} publicOnly={!user} showLoans={user?.role==='student'} planCount={planCount} />
+    <HelpChatWidget />
   </div>;
 }
