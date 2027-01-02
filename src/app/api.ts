@@ -337,9 +337,19 @@ export async function getAdminLoanStats(filter:AdminReadFilter,signal?:AbortSign
 export async function getAdminReadiness(signal?:AbortSignal):Promise<DecisionReadiness> {
   return checkedDecisions((await readJson('/api/admin/loans/readiness',signal)).decisions);
 }
+function checkedItemLoanDetails(value:unknown):ItemLoanAdminDetails|null|undefined {
+  if(value===undefined||value===null)return value;
+  if(typeof value!=='object'||Array.isArray(value))throw new Error('Rincian pengajuan barang dari server tidak valid. Muat ulang detail.');
+  const data=value as Partial<ItemLoanAdminDetails>;
+  if(!Array.isArray(data.files)||!Array.isArray(data.events)||!Array.isArray(data.inventory)||
+    (data.issues!==undefined&&!Array.isArray(data.issues))) {
+    throw new Error('Rincian pengajuan barang belum lengkap. Muat ulang detail.');
+  }
+  return {...data,issues:data.issues??[]} as ItemLoanAdminDetails;
+}
 export async function getAdminLoan(id:number,signal?:AbortSignal):Promise<{loan:AdminLoan;decisions:DecisionReadiness;asOf:string;itemWorkflow?:ItemLoanAdminDetails|null;roomWorkflow?:RoomLoanAdminDetails|null;roomDocuments?:ItemLoanAdminDetails['files']}> {
   const data=await readJson(`/api/admin/loans/${id}`,signal);
-  return {loan:checkedAdminLoan(data.loan),decisions:checkedDecisions(data.decisions),asOf:data.asOf,itemWorkflow:data.itemWorkflow,roomWorkflow:data.roomWorkflow,roomDocuments:data.roomDocuments};
+  return {loan:checkedAdminLoan(data.loan),decisions:checkedDecisions(data.decisions),asOf:data.asOf,itemWorkflow:checkedItemLoanDetails(data.itemWorkflow),roomWorkflow:data.roomWorkflow,roomDocuments:data.roomDocuments};
 }
 export async function getStaffNotifications(signal?:AbortSignal):Promise<StaffNotification[]> {
   const data=await readJson('/api/staff/notifications',signal);

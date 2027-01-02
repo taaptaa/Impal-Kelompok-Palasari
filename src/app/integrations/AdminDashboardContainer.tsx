@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 import { getAdminLoans, getAdminLoanStats, getAdminLoan, getAdminReadiness, type DecisionReadiness, type SavedLoan } from '../api';
 import { ItemLoanDecision } from './ItemLoanDecision';
 import { RoomLoanDecision } from './RoomLoanDecision';
@@ -15,6 +15,22 @@ import { displayInventoryCode, displayInventoryName } from '../data/inventory-di
 import type { AdminScreen } from '../navigation';
 
 const blockers:Record<string,string>={capacity_baseline_unverified:'Baseline stok layak pinjam belum diverifikasi.',facility_allocation_policy_unresolved:'Kebijakan alokasi fasilitas ruangan belum disepakati.',return_reconciliation_unverified:'Kondisi dan pengembalian belum direkonsiliasi.',allocation_completeness_unverified:'Kelengkapan alokasi belum terbukti.',legacy_time_zone_unverified:'Zona waktu transaksi legacy belum diverifikasi.',atomic_allocation_contract_missing:'Kontrak alokasi atomik belum diterapkan.',decision_audit_contract_missing:'Kontrak audit keputusan belum diterapkan.'};
+
+class AdminDetailErrorBoundary extends Component<{children:ReactNode;onRetry:()=>void;onClose:()=>void},{hasError:boolean}> {
+  state={hasError:false};
+  static getDerivedStateFromError() { return {hasError:true}; }
+  render() {
+    if(!this.state.hasError)return this.props.children;
+    return <section className="sl-admin-detail-error" role="alert">
+      <div><h3>Detail pengajuan belum dapat ditampilkan</h3><p>Terjadi masalah saat menampilkan data. Muat ulang detail atau tutup panel ini.</p></div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="sl-staff-action" onClick={this.props.onRetry}>Muat ulang detail</button>
+        <button type="button" className="sl-staff-action" onClick={this.props.onClose}>Tutup detail</button>
+      </div>
+    </section>;
+  }
+}
+
 export function AdminDashboardContainer({screen}:{screen:AdminScreen}) {
   const [status,setStatus]=useState('all'),[itemOffset,setItemOffset]=useState(0),[roomOffset,setRoomOffset]=useState(0),[limit,setLimit]=useState(10),[retry,setRetry]=useState(0);
   const key=`${status}:${itemOffset}:${roomOffset}:${limit}`;
@@ -61,7 +77,7 @@ export function AdminDashboardContainer({screen}:{screen:AdminScreen}) {
   const loan=detailView.state==='ready'?detailView.data.loan:null;
   const decided=loan?.status==='disetujui'||loan?.status==='ditolak';
   const roomDecision=roomWorkflow?.decision;
-  const hasPreparationIssue=(workflow?.issues.length??0)>0;
+  const hasPreparationIssue=(workflow?.issues?.length??0)>0;
   const canNotify=loan&&decided&&(!loan.room||!!roomDecision)&&!hasPreparationIssue;
   const whatsappRoomTariff=loan?.room&&roomWorkflow?.requestMode==='public'
     ? roomDecision?.tariff??officialRoomTariff(loan.room)
@@ -105,6 +121,8 @@ export function AdminDashboardContainer({screen}:{screen:AdminScreen}) {
       </details>
     </section>}
     <Dialog open={selected!==null} onOpenChange={open=>{if(!open&&!saving)setSelected(null);}}><DialogContent className="sl-admin-detail-dialog" style={{width:'min(820px, calc(100vw - 32px))',maxWidth:'none',maxHeight:'calc(100dvh - 32px)',overflowWrap:'anywhere'}} onOpenAutoFocus={event=>{event.preventDefault();document.querySelector<HTMLElement>('[data-admin-detail-title]')?.focus({preventScroll:true});}}>
+      <AdminDetailErrorBoundary key={`${selected}:${detailRetry}`} onRetry={()=>setDetailRetry(value=>value+1)} onClose={()=>setSelected(null)}>
+      <>
       <DialogHeader className="sl-admin-detail-dialog-header">
         <span>Ruang kerja admin</span>
         <DialogTitle tabIndex={-1} data-admin-detail-title>Detail pengajuan</DialogTitle>
@@ -170,6 +188,8 @@ export function AdminDashboardContainer({screen}:{screen:AdminScreen}) {
         <div><button type="button" disabled aria-describedby="admin-detail-decisions-blocked">Setujui</button><button type="button" disabled aria-describedby="admin-detail-decisions-blocked">Tolak</button></div>
       </div>}
       <div className="sl-admin-detail-footer"><button type="button" disabled={saving} onClick={()=>setSelected(null)}>Tutup detail</button></div>
+      </>
+      </AdminDetailErrorBoundary>
     </DialogContent></Dialog>
   </>;
 }
