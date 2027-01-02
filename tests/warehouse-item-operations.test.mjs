@@ -23,7 +23,7 @@ function fixture(t, quantity=3) {
   db.exec(`INSERT INTO pengajuan_publik VALUES (1,'Peminjam Uji','peminjam@example.test');
     INSERT INTO alur_peminjaman_barang VALUES (1,'synthetic-hash');`);
   const operation=(action,items,overrides={})=>workflow.operations.record(1,action,5,{
-    requestKey:randomUUID(),version:workflow.queue(0,10,'dashboard').loans[0].version,verified:true,items,...overrides,
+    requestKey:randomUUID(),version:db.prepare('SELECT COALESCE(MAX(id_operasi),0) AS version FROM operasi_barang WHERE id_peminjaman=?').get(1).version,verified:true,items,...overrides,
   },()=>{});
   return {db,workflow,operation,starts,ends};
 }
