@@ -4,7 +4,6 @@ import { User as UserType } from '../types';
 import type { MainScreen } from '../navigation';
 import telkomLogo from '../../assets/623803f2801f48df421c6a73b102830c97d7f2c1.png';
 import { useLanguage } from '../i18n/LanguageProvider';
-import { HelpChatWidget } from './HelpChatWidget';
 
 interface NavbarProps {
   user: UserType | null;
@@ -48,7 +47,6 @@ export function Navbar({ user, onLogout, onLogin, currentScreen = 'home', onNavi
               {onNavigate && links.map(link => <button key={link.id} type="button" data-nav={link.id} onClick={() => navigate(link.id)} aria-current={currentScreen === link.id ? 'page' : undefined}
                 className="sl-site-link">{link.id === 'plan' && <ShoppingCart size={16} aria-hidden="true" />}{link.label}</button>)}
             </div>
-            {onNavigate && <HelpChatWidget />}
           </div>
 
           {/* Right Section */}
