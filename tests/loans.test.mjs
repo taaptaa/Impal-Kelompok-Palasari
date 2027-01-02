@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
 import { spawn } from 'node:child_process';
 import { openDb } from '../backend/db.mjs';
@@ -126,11 +127,11 @@ test('AC-13: request paralel/retry berkunci sama satu transaksi; key sama data b
   const second=await post(input,{key,session:sessions.second});assert.equal(second.status,201);
   assert.notEqual((await second.json()).loan.id,data[0].loan.id);
 });
-test('retry tetap mengembalikan commit lama meskipun waktu mulai kemudian terlewati',()=>{
+test('retry tetap mengembalikan commit lama meskipun waktu mulai kemudian terlewati',async()=>{
   const service=new LoanService(db),key=randomUUID(),input=valid();
-  const first=service.create(1,key,input);
+  const first=await service.create(1,key,input);
   const realNow=Date.now;
-  try {Date.now=()=>Date.parse(input.endsAt)+86400000;assert.equal(service.create(1,key,input).loan.id,first.loan.id);assert.throws(()=>service.create(1,randomUUID(),input),/Periksa data/);}
+  try {Date.now=()=>Date.parse(input.endsAt)+86400000;assert.equal((await service.create(1,key,input)).loan.id,first.loan.id);await assert.rejects(()=>service.create(1,randomUUID(),input),/Periksa data/);}
   finally {Date.now=realNow;}
 });
 test('AC-09/14: kegagalan detail kedua rollback header, detail pertama dan key; retry aman',async()=>{
@@ -143,8 +144,8 @@ test('AC-09/14: kegagalan detail kedua rollback header, detail pertama dan key; 
   }finally{db.exec('DROP TRIGGER test_loan_failure');}
   assert.equal((await post(input,{key})).status,201);
 });
-test('constraint PK detail, FK, status, jumlah positif dan unique request database tetap aktif',()=>{
-  const loan=new LoanService(db).create(1,randomUUID(),valid()).loan;
+test('constraint PK detail, FK, status, jumlah positif dan unique request database tetap aktif',async()=>{
+  const loan=(await new LoanService(db).create(1,randomUUID(),valid())).loan;
   assert.throws(()=>db.prepare('INSERT INTO detail_barang VALUES(?,?,?)').run(loan.id,91,1));
   assert.throws(()=>db.prepare('INSERT INTO detail_barang VALUES(?,?,?)').run(999999,91,1));
   assert.throws(()=>db.prepare('UPDATE detail_barang SET jumlah=0 WHERE id_peminjaman=?').run(loan.id));
@@ -164,8 +165,8 @@ test('WIB eksplisit, tanggal invalid, tanpa kebijakan maksimum durasi dan clear 
   const input=valid();assert.deepEqual(validateLoan({...input,endsAt:'2099-01-01T00:00:00.000Z'}),{});
   assert.deepEqual(removeSubmittedPlan({91:3,92:1,93:2},[{itemId:91,quantity:2},{itemId:92,quantity:1}]),{91:3,93:2});
 });
-test('AC-15/21: file SQLite terpisah tetap menyimpan pengajuan setelah close/reopen; migrasi aditif/rollback',()=>{
-  const folder=mkdtempSync(join(process.env.LOCALAPPDATA,'Temp','opencode','smartlend-loans-db-')),file=join(folder,'loans.disposable.sqlite');
+test('AC-15/21: file SQLite terpisah tetap menyimpan pengajuan setelah close/reopen; migrasi aditif/rollback',async()=>{
+  const folder=mkdtempSync(join(tmpdir(),'smartlend-loans-db-')),file=join(folder,'loans.disposable.sqlite');
   let local=openDb(file);
   try {
     local.prepare('INSERT INTO pengguna VALUES(?,?,?,?,?,?)').run(1,'Peminjam Sintetis','sintetis@smartlend.test','hash-fixture-tidak-untuk-login','mahasiswa',1);
@@ -177,10 +178,10 @@ test('AC-15/21: file SQLite terpisah tetap menyimpan pengajuan setelah close/reo
     const migrated=local.prepare('SELECT * FROM peminjaman WHERE id_peminjaman=40').get();
     for(const [key,value] of Object.entries(old))assert.equal(migrated[key],value);
     assert.equal(migrated.dibuat_pada,null);
-    const result=new LoanService(local).create(1,randomUUID(),{...valid(),items:[{itemId:91,quantity:1}]});
+    const result=await new LoanService(local).create(1,randomUUID(),{...valid(),items:[{itemId:91,quantity:1}]});
     assert.equal(result.loan.id,41);
     local.close();local=new DatabaseSync(file,{readOnly:true});
-    assert.deepEqual(new LoanService(local).detail(1,41),result.loan);
+    assert.deepEqual(await new LoanService(local).detail(1,41),result.loan);
     console.log(`Contoh sintetis: ${result.loan.number}, ${result.loan.borrower.name}, TEST-91 x1, ${result.loan.startsAt} – ${result.loan.endsAt}, ${result.loan.status}; baca ulang identik.`);
   }finally{local.close();}
 });
@@ -207,14 +208,14 @@ test('migrasi eksplisit memverifikasi identitas, backup WAL, tidak mengubah data
   }finally{fixture.close();}
 });
 test('koneksi SQLite lintas proses: key sama satu commit, nomor request berbeda tetap unik',async()=>{
-  const folder=mkdtempSync(join(process.env.LOCALAPPDATA,'Temp','opencode','smartlend-loan-concurrency-')),file=join(folder,'concurrent.disposable.sqlite');
+  const folder=mkdtempSync(join(tmpdir(),'smartlend-loan-concurrency-')),file=join(folder,'concurrent.disposable.sqlite');
   const fixture=openDb(file);
   try {
     fixture.prepare('INSERT INTO pengguna VALUES(?,?,?,?,?,?)').run(1,'Sintetis Paralel','paralel@smartlend.test','fixture-tidak-untuk-login','mahasiswa',1);
     for(const id of [91,92])fixture.prepare('INSERT INTO barang VALUES(?,?,?,?,?,?)').run(id,`C-${id}`,'Barang Sintetis','portabel','unit',10);
     fixture.exec('BEGIN');migrateLoanSchema(fixture);fixture.exec('COMMIT');
     const payload=JSON.stringify(valid());
-    const code="import {DatabaseSync} from 'node:sqlite';import {LoanService} from './backend/loans.mjs';const db=new DatabaseSync(process.argv[1]);db.exec('PRAGMA foreign_keys=ON;PRAGMA busy_timeout=5000');try{const r=new LoanService(db).create(1,process.argv[2],JSON.parse(process.argv[3]));console.log(JSON.stringify({id:r.loan.id,replayed:r.replayed}));}finally{db.close();}";
+    const code="import {DatabaseSync} from 'node:sqlite';import {LoanService} from './backend/loans.mjs';const db=new DatabaseSync(process.argv[1]);db.exec('PRAGMA foreign_keys=ON;PRAGMA busy_timeout=5000');try{const r=await new LoanService(db).create(1,process.argv[2],JSON.parse(process.argv[3]));console.log(JSON.stringify({id:r.loan.id,replayed:r.replayed}));}finally{db.close();}";
     const run=key=>new Promise((resolve,reject)=>{
       const child=spawn(process.execPath,['--input-type=module','-e',code,file,key,payload],{stdio:['ignore','pipe','pipe']});let output='',error='';
       child.stdout.on('data',chunk=>{output+=chunk;});child.stderr.on('data',chunk=>{error+=chunk;});child.on('error',reject);child.on('exit',status=>{if(status)reject(Error(error));else{try{resolve(JSON.parse(output));}catch(failure){reject(failure);}}});
@@ -228,11 +229,11 @@ test('koneksi SQLite lintas proses: key sama satu commit, nomor request berbeda 
     assert.equal(fixture.prepare('PRAGMA foreign_key_check').all().length,0);
   }finally{fixture.close();}
 });
-test('schema lama tidak dimigrasi otomatis oleh service; fitur memberi 503 sampai migrasi eksplisit',()=>{
+test('schema lama tidak dimigrasi otomatis oleh service; fitur memberi 503 sampai migrasi eksplisit',async()=>{
   const fixture=openDb(':memory:');
   try {
     const before=fingerprint(fixture);
-    assert.throws(()=>new LoanService(fixture).mine(1),error=>error.status===503);
+    await assert.rejects(()=>new LoanService(fixture).mine(1),error=>error.status===503);
     assert.deepEqual(fingerprint(fixture),before);
   }finally{fixture.close();}
 });

@@ -118,7 +118,7 @@ try {
     await until("document.body.innerText.includes('Pengajuan Berhasil Dikirim')",'konfirmasi setelah commit');
     await until("!!document.querySelector('[data-loan-receipt]')",'receipt');
     const receiptId=await evaluate("Number(document.querySelector('[data-loan-receipt]').dataset.loanReceipt)");
-    const saved=new LoanService(db).detail(1,receiptId);
+    const saved=await new LoanService(db).detail(1,receiptId);
     assert.equal(saved.startsAt,jakartaToUtc(start));assert.equal(saved.endsAt,jakartaToUtc(end));assert.equal(saved.reason,reason);assert.equal(saved.status,'menunggu');assert.deepEqual(saved.items.map(item=>[item.itemId,item.quantity]),chosen);
     assert.equal(loanCount(),before+1,'Retry setelah kegagalan/commit tidak menduplikasi');
     await until("!document.querySelector('[data-sonner-toast]')",'notifikasi selesai');await noOverflow();await screenshot(`confirmation-${size.width}.png`);
@@ -135,7 +135,7 @@ try {
   }
   getMode='fail';await navigate('loans');await until("document.querySelector('[role=alert]')?.textContent.includes('Riwayat sintetis gagal')",'riwayat error');getMode='normal';await click('Coba Muat Lagi');await until("document.querySelectorAll('[data-my-loan]').length===3",'riwayat retry');
   db.prepare('INSERT INTO pengguna SELECT 4,?,?,password_hash,?,1 FROM pengguna WHERE id_pengguna=1').run('Pemilik Lain Sintetis','lain@smartlend.test','mahasiswa');
-  const other=new LoanService(db).create(4,randomUUID(),{items:[{itemId:9002,quantity:1}],startsAt:new Date(Date.now()+86400000).toISOString(),endsAt:new Date(Date.now()+172800000).toISOString(),reason:'UJI privat pengguna lain'}).loan;
+  const other=(await new LoanService(db).create(4,randomUUID(),{items:[{itemId:9002,quantity:1}],startsAt:new Date(Date.now()+86400000).toISOString(),endsAt:new Date(Date.now()+172800000).toISOString(),reason:'UJI privat pengguna lain'})).loan;
   await send('Page.navigate',{url:base+`/#loans/${other.id}`});await until("document.querySelector('[role=alert]')?.textContent.includes('Pengajuan tidak ditemukan')",'IDOR ditolak tanpa bocor');
   assert.equal(await evaluate("!!document.querySelector('[data-loan-receipt]')"),false);
   assert.equal(await evaluate("document.body.innerText.includes('UJI privat pengguna lain')"),false);

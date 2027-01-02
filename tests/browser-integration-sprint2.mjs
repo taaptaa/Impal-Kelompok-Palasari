@@ -18,7 +18,7 @@ appendInventory(db);db.exec('BEGIN');migrateLoanSchema(db);db.exec('COMMIT');
 db.prepare('INSERT INTO ruangan VALUES(?,?,?,?,?,?)').run(1,'UJI-RNG-01','Ruang Rapat (Uji)',12,'Lokasi Uji','aktif');
 const service=new LoanService(db),start='2030-12-31T16:00:00.000Z',end='2031-01-01T02:00:00.000Z';
 for(let i=0;i<15;i++){
-  const loan=service.create(1,randomUUID(),{items:i===0?[{itemId:9001,quantity:1},{itemId:9004,quantity:2}]:[{itemId:i===1?9001:9002,quantity:i===1?2:1}],startsAt:start,endsAt:end,reason:`PRIVATE-SYNTHETIC-REASON-${i}`}).loan;
+  const loan=(await service.create(1,randomUUID(),{items:i===0?[{itemId:9001,quantity:1},{itemId:9004,quantity:2}]:[{itemId:i===1?9001:9002,quantity:i===1?2:1}],startsAt:start,endsAt:end,reason:`PRIVATE-SYNTHETIC-REASON-${i}`})).loan;
   if(i<2)db.prepare('UPDATE peminjaman SET status=?,id_admin=2 WHERE id_peminjaman=?').run(i===0?'disetujui':'dipinjam',loan.id);
   if(i===0)db.prepare('INSERT INTO detail_ruangan VALUES(?,?,?)').run(loan.id,1,4);
 }

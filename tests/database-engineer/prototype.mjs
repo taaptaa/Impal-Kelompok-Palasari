@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, writeFileSync, mkdtempSync, existsSync, realpathSync, statSync } from 'node:fs';
 import { join, resolve, dirname, basename, relative, isAbsolute } from 'node:path';
+import { tmpdir } from 'node:os';
 import { randomUUID, createHash } from 'node:crypto';
 import { quote } from '../../tools/database-engineer/audit-readonly.mjs';
 
@@ -13,7 +14,7 @@ export const digest = value => createHash('sha256').update(JSON.stringify(value)
 export const fingerprint = db => Object.fromEntries(db.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(({ name }) => [name, db.prepare(`SELECT * FROM ${quote(name)} ORDER BY rowid`).all()]));
 
 export function disposableFile() {
-  const parent = join(process.env.LOCALAPPDATA, 'Temp', 'opencode');
+  const parent = tmpdir();
   assert.ok(existsSync(parent));
   const folder = mkdtempSync(join(parent, 'smartlend-db-engineer-'));
   const file = join(folder, 'availability.disposable.sqlite');
@@ -24,7 +25,7 @@ export function disposableFile() {
 // Reconstruct a consistent SELECT snapshot, including WAL-visible records.
 // The source is opened READ ONLY. All CREATE/INSERT statements run on the new file.
 export function copyReadOnly(source, destination) {
-  const parent = realpathSync(join(process.env.LOCALAPPDATA, 'Temp', 'opencode'));
+  const parent = realpathSync(tmpdir());
   const target = resolve(destination);
   const rel = relative(parent, target);
   assert.ok(!isAbsolute(rel) && !rel.startsWith('..') && /^smartlend-db-engineer-/.test(basename(dirname(target))), 'destination must be isolated test folder');

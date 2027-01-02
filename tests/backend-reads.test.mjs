@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { request } from 'node:http';
 import { mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
 import { Worker } from 'node:worker_threads';
 import { randomUUID } from 'node:crypto';
@@ -218,7 +219,7 @@ test('Peminjaman Saya membaca ulang seluruh status dari DB tanpa bocor antar pem
   assert.deepEqual(contents(db),before);
 });
 test('Read API berjalan pada schema baseline tanpa migrasi dan koneksi file readOnly',async()=>{
-  const folder=mkdtempSync(join(process.env.LOCALAPPDATA,'Temp','opencode','smartlend-readonly-'));
+  const folder=mkdtempSync(join(tmpdir(),'smartlend-readonly-'));
   const file=join(folder,'reads.disposable.sqlite');
   let local=openDb(file);const localSessions=fixture(local,false);const before=contents(local);local.close();
   local=new DatabaseSync(file,{readOnly:true});const running=await start(local);
@@ -229,14 +230,14 @@ test('Read API berjalan pada schema baseline tanpa migrasi dan koneksi file read
     assert.deepEqual(contents(local),before);
   } finally {await stop(running.server);local.close();}
 });
-test('Jadwal gagal tertutup pada alokasi rusak dan tidak mengirim hasil parsial melebihi batas',()=>{
+test('Jadwal gagal tertutup pada alokasi rusak dan tidak mengirim hasil parsial melebihi batas',async()=>{
   const local=openDb(':memory:');fixture(local,false);const service=new LoanReadService(local);
   try {
     local.prepare('UPDATE detail_barang SET jumlah=1.5 WHERE id_peminjaman=11 AND id_barang=91').run();
-    assert.throws(()=>service.schedule(new URLSearchParams({startsAt:t(0),endsAt:t(12),itemId:91})),error=>error.status===503);
+    await assert.rejects(()=>service.schedule(new URLSearchParams({startsAt:t(0),endsAt:t(12),itemId:91})),error=>error.status===503);
     local.prepare('UPDATE detail_barang SET jumlah=2 WHERE id_peminjaman=11 AND id_barang=91').run();
     local.prepare('UPDATE peminjaman SET waktu_mulai=?,waktu_selesai=? WHERE id_peminjaman=11').run('bad-a','bad-z');
-    assert.throws(()=>service.schedule(new URLSearchParams({startsAt:t(0),endsAt:t(12),itemId:91})),error=>error.status===503);
+    await assert.rejects(()=>service.schedule(new URLSearchParams({startsAt:t(0),endsAt:t(12),itemId:91})),error=>error.status===503);
     local.prepare('UPDATE peminjaman SET waktu_mulai=?,waktu_selesai=? WHERE id_peminjaman=11').run(t(2),t(4));
     local.exec('BEGIN');
     for(let id=100;id<5101;id++) {
@@ -244,15 +245,15 @@ test('Jadwal gagal tertutup pada alokasi rusak dan tidak mengirim hasil parsial 
       local.prepare('INSERT INTO detail_barang VALUES(?,93,1)').run(id);
     }
     local.exec('COMMIT');
-    assert.throws(()=>service.schedule(new URLSearchParams({startsAt:t(0),endsAt:t(12),itemId:93})),error=>error.status===503);
+    await assert.rejects(()=>service.schedule(new URLSearchParams({startsAt:t(0),endsAt:t(12),itemId:93})),error=>error.status===503);
   } finally {local.close();}
 });
-test('Schema di luar profil existing ditolak 503, tidak dimigrasi atau diperbaiki diam-diam',()=>{
+test('Schema di luar profil existing ditolak 503, tidak dimigrasi atau diperbaiki diam-diam',async()=>{
   const local=openDb(':memory:');fixture(local,false);
   try {
     local.exec('ALTER TABLE peminjaman ADD COLUMN synthetic_unagreed TEXT');
     const before=contents(local);
-    assert.throws(()=>new LoanReadService(local).stats(new URLSearchParams()),error=>error.status===503);
+    await assert.rejects(()=>new LoanReadService(local).stats(new URLSearchParams()),error=>error.status===503);
     assert.deepEqual(contents(local),before);
   } finally {local.close();}
 });
@@ -285,7 +286,7 @@ for (const [label,role,mutate,status] of [
 });
 
 test('Snapshot read konsisten ketika writer koneksi terpisah commit di antara COUNT dan SELECT',async()=>{
-  const folder=mkdtempSync(join(process.env.LOCALAPPDATA,'Temp','opencode','smartlend-read-race-'));
+  const folder=mkdtempSync(join(tmpdir(),'smartlend-read-race-'));
   const file=join(folder,'race.disposable.sqlite'),local=openDb(file);fixture(local,false);
   const shared=new SharedArrayBuffer(8),flags=new Int32Array(shared);
   const worker=new Worker(`
@@ -321,12 +322,12 @@ test('Snapshot read konsisten ketika writer koneksi terpisah commit di antara CO
         return count;
       }};
     }};
-    const data=new LoanReadService(wrapped).list(new URLSearchParams());
+    const data=await new LoanReadService(wrapped).list(new URLSearchParams());
     assert.equal(data.pagination.total,11);assert.equal(data.loans.length,11);
     assert.equal(data.loans.find(loan=>loan.id===11).status,'disetujui');
     assert.equal(data.loans.find(loan=>loan.id===11).items.find(item=>item.itemId===91).quantity,2);
     await finished;
-    const fresh=new LoanReadService(local).list(new URLSearchParams());
+    const fresh=await new LoanReadService(local).list(new URLSearchParams());
     assert.equal(fresh.pagination.total,12);assert.equal(fresh.loans.find(loan=>loan.id===11).status,'ditolak');
     assert.equal(local.prepare('PRAGMA foreign_key_check').all().length,0);
   } finally {await worker.terminate();local.close();}

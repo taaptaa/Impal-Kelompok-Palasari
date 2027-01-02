@@ -84,7 +84,7 @@ function vacuumCopy(source,destination) {
   source.prepare('VACUUM main INTO ?').run(destination);
   const fd=openSync(destination,'r+');try{fsyncSync(fd);}finally{closeSync(fd);}
 }
-export function prepare(database,directory) {
+export async function prepare(database,directory) {
   const target=actual(database),dir=realpathSync(resolve(directory));
   const root=resolve(fileURLToPath(new URL('../',import.meta.url)));
   assert.ok(!dir.toLowerCase().startsWith(root.toLowerCase()+sep),'Backup wajib di luar workspace/web root');
@@ -103,26 +103,26 @@ export function prepare(database,directory) {
   try {
     integrity(copy);assert.deepEqual(snapshot(copy),before,'Restore tidak identik');
     const oldLoans=copy.prepare('SELECT id_peminjaman,id_peminjam FROM peminjaman ORDER BY id_peminjaman').all();
-    const service=new LoanService(copy),oldReceipts=oldLoans.map(row=>service.detail(row.id_peminjam,row.id_peminjaman));
+    const service=new LoanService(copy),oldReceipts=await Promise.all(oldLoans.map(row=>service.detail(row.id_peminjam,row.id_peminjaman)));
     const migration=applyToConnection(copy,before,'isolated-restore-rehearsal');
     assert.equal(applyToConnection(copy,before,'isolated-repeat').changed,false);
-    assert.deepEqual(oldLoans.map(row=>service.detail(row.id_peminjam,row.id_peminjaman)),oldReceipts);
+    assert.deepEqual(await Promise.all(oldLoans.map(row=>service.detail(row.id_peminjam,row.id_peminjaman))),oldReceipts);
     const user=copy.prepare("SELECT id_pengguna FROM pengguna WHERE peran='mahasiswa' AND aktif=1 ORDER BY id_pengguna LIMIT 1").get();
     const item=copy.prepare('SELECT id_barang FROM barang WHERE stok_total>=1 ORDER BY id_barang LIMIT 1').get();
     assert.ok(user&&item,'Salinan perlu akun mahasiswa/item existing untuk rehearsal');
     const key=randomUUID(),input={items:[{itemId:item.id_barang,quantity:1}],startsAt:new Date(Date.now()+86400000).toISOString(),endsAt:new Date(Date.now()+172800000).toISOString(),reason:'UJI SALINAN RESTORE 003 — bukan transaksi sumber',details:{phone:'081234567890',borrowerIdentifier:'TEST-COPY',unit:'Unit sintetis',activityName:'Rehearsal migrasi',activityLocation:'Salinan terisolasi',activityDescription:'Hanya database restore terpisah',acknowledgement:{version:'submission-info-v1',accepted:true}}};
-    const saved=service.create(user.id_pengguna,key,input).loan;
-    assert.deepEqual(service.create(user.id_pengguna,key,input),{replayed:true,loan:saved});
-    assert.deepEqual(new LoanReadService(copy).detail(saved.id).loan.details,saved.details);
-    const {details,...base}=input;service.create(user.id_pengguna,randomUUID(),base);
+    const saved=(await service.create(user.id_pengguna,key,input)).loan;
+    assert.deepEqual(await service.create(user.id_pengguna,key,input),{replayed:true,loan:saved});
+    assert.deepEqual((await new LoanReadService(copy).detail(saved.id)).loan.details,saved.details);
+    const {details,...base}=input;await service.create(user.id_pengguna,randomUUID(),base);
     assert.deepEqual(snapshot(copy).tables.barang,before.tables.barang);assert.deepEqual(snapshot(copy).tables.pengguna,before.tables.pengguna);
-    assert.deepEqual(oldLoans.map(row=>service.detail(row.id_peminjam,row.id_peminjaman)),oldReceipts);integrity(copy);
+    assert.deepEqual(await Promise.all(oldLoans.map(row=>service.detail(row.id_peminjam,row.id_peminjaman))),oldReceipts);integrity(copy);
     tests={restoreIdentical:true,oldReceiptsUnchanged:true,migrationRepeatNoop:true,extendedReplayAndAdminRead:true,legacySubmit:true,stockAndAccountsUnchanged:true,receiptId:saved.id,ownerId:user.id_pengguna};
     // Reopen durability below; metadata saved in rehearsal only.
     tests.expectedDetailsHash=digest(saved.details);
     assert.equal(migration.changed,true);
   }finally{copy.close();}
-  const reopened=new DatabaseSync(restored,{readOnly:true});try{assert.equal(digest(new LoanService(reopened).detail(tests.ownerId,tests.receiptId).details),tests.expectedDetailsHash);integrity(reopened);}finally{reopened.close();}
+  const reopened=new DatabaseSync(restored,{readOnly:true});try{assert.equal(digest((await new LoanService(reopened).detail(tests.ownerId,tests.receiptId)).details),tests.expectedDetailsHash);integrity(reopened);}finally{reopened.close();}
   const proof={version:1,target,checksum:CHECKSUM,createdAt:new Date().toISOString(),backup,restored,before,tests,disk};
   durableJson(manifest,proof);
   return {target,backup,restored,manifest,checksum:CHECKSUM,tests,disk};
@@ -143,7 +143,7 @@ export function applyPrepared(database,manifestPath,confirmation,operator) {
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href) {
   const [mode,database,arg,confirmation,operator]=process.argv.slice(2);
-  if(mode==='prepare')console.log(JSON.stringify(prepare(database,arg),null,2));
+  if(mode==='prepare')console.log(JSON.stringify(await prepare(database,arg),null,2));
   else if(mode==='apply')console.log(JSON.stringify(applyPrepared(database,arg,confirmation,operator),null,2));
   else throw Error('Gunakan prepare <existing-db> <private-external-dir> atau apply <existing-db> <manifest> <exact-confirmation> <operator>.');
 }

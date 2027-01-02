@@ -2,11 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDb } from '../backend/db.mjs';
 import { migrateLoanSchema } from '../backend/loan-schema.mjs';
 import { applyToConnection, snapshot, prepare, applyPrepared, FORM_SQL, LEDGER_SQL, CHECKSUM, state } from '../tools/loan-form-migration.mjs';
-const directory=()=>mkdtempSync(join(process.env.LOCALAPPDATA,'Temp','opencode','smartlend-migration003-test-'));
+const directory=()=>mkdtempSync(join(tmpdir(),'smartlend-migration003-test-'));
 function fixture(path=':memory:') {
   const db=openDb(path);migrateLoanSchema(db);
   db.exec("INSERT INTO pengguna VALUES(1,'Synthetic','test@example.test','not-a-real-hash','mahasiswa',1); INSERT INTO barang VALUES(1,'TEST-1','Synthetic','portabel','unit',3)");
@@ -40,11 +41,11 @@ test('003 ledger insert failure rolls back table DDL as well',()=>{
     assert.throws(()=>applyToConnection(proxy,before,'test'),/synthetic ledger/);assert.deepEqual(snapshot(db),before);
   }finally{db.close();}
 });
-test('003 WAL snapshot backup/restore, source preserved, exact confirmation required, backup reusable',()=>{
+test('003 WAL snapshot backup/restore, source preserved, exact confirmation required, backup reusable',async()=>{
   const dir=directory(),file=join(dir,'source.sqlite'),db=fixture(file);
   try{
     db.exec('PRAGMA wal_autocheckpoint=0');db.exec("UPDATE barang SET nama_barang='WAL committed' WHERE id_barang=1");
-    const before=snapshot(db),proof=prepare(file,dir);assert.deepEqual(snapshot(db),before);
+    const before=snapshot(db),proof=await prepare(file,dir);assert.deepEqual(snapshot(db),before);
     const backup=new DatabaseSync(proof.backup,{readOnly:true});try{assert.deepEqual(snapshot(backup),before);}finally{backup.close();}
     assert.throws(()=>applyPrepared(file,proof.manifest,'WRONG','test'),/Konfirmasi/);assert.deepEqual(snapshot(db),before);
     const result=applyPrepared(file,proof.manifest,`APPLY 003 ${file}`,'synthetic tester');assert.equal(result.changed,true);

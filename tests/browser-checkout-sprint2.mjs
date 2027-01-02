@@ -130,7 +130,7 @@ try {
   postMode='normal';for(const [req,res] of held.splice(0))void backend(req,res);
   await until("!!document.querySelector('[data-loan-receipt]')",'committed receipt');
   const id=await evaluate("Number(document.querySelector('[data-loan-receipt]').dataset.loanReceipt)");
-  const saved=new LoanService(db).detail(1,id);assert.equal(saved.details.activityName,'Kegiatan Checkout Sintetis');assert.equal(saved.reason,'Keperluan terpisah, tidak berisi metadata tersembunyi');assert.equal(saved.startsAt,'2030-12-31T02:30:00.000Z');assert.equal(saved.status,'menunggu');assert.equal(saved.totalTypes,3);assert.equal(saved.totalUnits,4);
+  const saved=await new LoanService(db).detail(1,id);assert.equal(saved.details.activityName,'Kegiatan Checkout Sintetis');assert.equal(saved.reason,'Keperluan terpisah, tidak berisi metadata tersembunyi');assert.equal(saved.startsAt,'2030-12-31T02:30:00.000Z');assert.equal(saved.status,'menunggu');assert.equal(saved.totalTypes,3);assert.equal(saved.totalUnits,4);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM peminjaman').get().n,1);
   await send('Page.reload');await until("document.querySelector('[aria-label="+'"Informasi tambahan tersimpan"'+"]')?.innerText.includes('Kegiatan Checkout Sintetis')",'GET persists after refresh');
   await navigate('plan');assert.equal(await evaluate("document.querySelectorAll('[data-plan-summary]').length"),0,'Memory cart reset on refresh, saved loan retained');

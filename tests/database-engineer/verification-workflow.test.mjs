@@ -26,9 +26,9 @@ test('Unknown buckets, missing legacy allocation and damaged capacity deficits r
     request(db,2,[[92,1]]);db.exec("UPDATE peminjaman SET status='dipinjam' WHERE id_peminjaman=2");assert.equal(verifyCapacity(db,3,randomUUID(),counts(92),NOW).status,'perlu_rekonsiliasi');
   }finally{db.close();}
 });
-test('Decision actor/reason/CAS/replay, owner reads official status, declined loan cannot approve',()=>{
+test('Decision actor/reason/CAS/replay, owner reads official status, declined loan cannot approve',async()=>{
   const db=fixture();try{request(db,1);const key=randomUUID();assert.throws(()=>decide(db,3,key,decision(1,'reject'),NOW),e=>e.status===403);assert.throws(()=>decide(db,2,key,{...decision(1,'reject'),reason:''},NOW),e=>e.status===400);
-    const saved=decide(db,2,key,decision(1,'reject'),NOW);assert.equal(new LoanService(db).detail(1,1).status,'ditolak');assert.equal(saved.version,1);
+    const saved=decide(db,2,key,decision(1,'reject'),NOW);assert.equal((await new LoanService(db).detail(1,1)).status,'ditolak');assert.equal(saved.version,1);
     assert.deepEqual(decide(db,2,key,decision(1,'reject'),NOW+1),{...saved,replayed:true});assert.throws(()=>decide(db,2,randomUUID(),decision(1),NOW),e=>e.status===409);assert.equal(db.prepare('SELECT COUNT(*) n FROM alokasi_barang').get().n,0);
   }finally{db.close();}
 });

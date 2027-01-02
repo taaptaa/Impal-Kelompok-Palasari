@@ -19,7 +19,7 @@ function pickup(db, id) {
   db.exec('COMMIT');
 }
 
-test('DDL additive: rollback, profile 001, legacy rows and new empty baseline preserved on SELECT copy', { skip: !process.env.SMARTLEND_DATABASE_AUDIT_SOURCE }, () => {
+test('DDL additive: rollback, profile 001, legacy rows and new empty baseline preserved on SELECT copy', { skip: !process.env.SMARTLEND_DATABASE_AUDIT_SOURCE }, async () => {
   const source = process.env.SMARTLEND_DATABASE_AUDIT_SOURCE;
   const before = inspectDatabase(source);
   const copy = disposableFile(); copyReadOnly(source, copy);
@@ -42,7 +42,7 @@ test('DDL additive: rollback, profile 001, legacy rows and new empty baseline pr
     // Compatibility with real submission service: ONLY a new synthetic item in copy.
     db.prepare('INSERT INTO barang VALUES(?,?,?,?,?,?)').run(99001, 'SYN-ONLY-COPY', 'SINTETIS COPY ONLY', 'portabel', 'unit', 2);
     const student = db.prepare("SELECT id_pengguna FROM pengguna WHERE peran='mahasiswa'").get().id_pengguna;
-    const result = new LoanService(db).create(student, randomUUID(), { items: [{ itemId: 99001, quantity: 1 }], startsAt: new Date(START).toISOString(), endsAt: new Date(END).toISOString(), reason: 'SINTETIS — separate copy only' });
+    const result = await new LoanService(db).create(student, randomUUID(), { items: [{ itemId: 99001, quantity: 1 }], startsAt: new Date(START).toISOString(), endsAt: new Date(END).toISOString(), reason: 'SINTETIS — separate copy only' });
     assert.equal(result.loan.status, 'menunggu');
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM alokasi_barang').get().n, 0);
     assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);

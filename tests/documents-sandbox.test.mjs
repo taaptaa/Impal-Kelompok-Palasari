@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync,readFileSync,readdirSync,writeFileSync,utimesSync} from 'node:fs';
 import {join} from 'node:path';
+import {tmpdir} from 'node:os';
 import {createHash,randomUUID} from 'node:crypto';
 import {openDb} from '../backend/db.mjs';
 import {SessionRepository} from '../backend/auth.mjs';
@@ -11,7 +12,7 @@ const digest=b=>createHash('sha256').update(b).digest('hex');
 // Parser/scanner doubles are deliberately labelled: no real security engine installed.
 const pdf=Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n');
 async function fixture(adapters=true,scanHook=()=>{}){
-  const directory=mkdtempSync(join(process.env.LOCALAPPDATA,'Temp','opencode','smartlend-documents-test-'));
+  const directory=mkdtempSync(join(tmpdir(),'smartlend-documents-test-'));
   const db=openDb(':memory:');db.exec(readFileSync(new URL('../experiments/documents/schema.DRAFT.sql',import.meta.url),'utf8'));
   for(const [id,role] of [[1,'mahasiswa'],[2,'admin'],[3,'petugas'],[4,'mahasiswa']])db.prepare('INSERT INTO pengguna VALUES(?,?,?,?,?,1)').run(id,'SYNTHETIC',id+'@example.test','not-a-hash',role);
   db.exec("INSERT INTO peminjaman VALUES(1,'TEST-1',1,NULL,'2030-01-01','2030-01-02','SYNTHETIC','menunggu')");
