@@ -137,7 +137,8 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
   const mappedTerrasRooms = terrasRooms.filter(room => selected?.id !== 'tult' && room.building === mappedTerrasBuilding &&
     (selected?.id !== 'sport' || ['Lapangan Futsal','Lapangan Basket','Lapangan Voli'].includes(room.name)) &&
     (selected?.id !== 'gsg' || (mode === 'public' ? room.name === 'Aula Besar Lt 1' : ['Aula Besar Lt 1', 'Lapangan Upacara'].includes(room.name))) &&
-    (mode !== 'public' || selected?.id !== 'tult' || room.name === 'Aula TULT Lt 16'));
+    (mode !== 'public' || selected?.id !== 'tult' || room.name === 'Aula TULT Lt 16')).filter((room, index, list) =>
+      list.findIndex(candidate => candidate.name.trim().toLowerCase() === room.name.trim().toLowerCase() && candidate.capacity === room.capacity) === index);
   const actionVenueLabel = selected?.id === 'gsg' && mode === 'public' ? tr('Auditorium GSG', 'GSG Auditorium')
     : selected?.id === 'tult' && mode === 'public' ? tr('Auditorium TULT', 'TULT Auditorium') : selected?.abbreviation ?? '';
   const actionLabel = mode === 'student'
@@ -199,7 +200,6 @@ export function RoomCatalogScreen({ rooms, loading, error }: Props) {
         {mappedTerrasRooms.length > 0 && <section className="sl-room-detail-facilities" aria-label={`${tr('Fasilitas di', 'Facilities at')} ${selectedResult.venue.abbreviation}`}>
           <div className="sl-room-detail-section-heading"><div><span>{tr('Daftar ruang', 'Room list')}</span><h3>{tr('Ruang dan kapasitas', 'Rooms and capacity')}</h3></div><strong>{mappedTerrasRooms.length} {tr('ruang', mappedTerrasRooms.length === 1 ? 'room' : 'rooms')}</strong></div>
           <ul className="sl-campus-facility-list">{mappedTerrasRooms.map(room => <li key={room.id}><span>{room.name}</span><small><strong>{room.capacity.toLocaleString('id-ID')}</strong> {tr('orang', 'people')}</small></li>)}</ul>
-          <p className="sl-campus-facility-note">{tr('Izin penggunaan dan jadwal perlu dikonfirmasi kepada pengelola.', 'Permission and schedules must be confirmed with staff.')}</p>
         </section>}
         {!mappedTerrasRooms.length && selectedResult.venue.id !== 'tult' && <p className="sl-room-detail-empty">{tr('Rincian ruang belum dicantumkan. Pengelola akan mengonfirmasi ruang yang digunakan setelah pengajuan.', 'Room details are not listed. Staff will confirm the space after you submit a request.')}</p>}
         {selectedResult.venue.id === 'tult' && <section className="sl-room-detail-facilities" aria-label={tr('Ruangan yang dapat diajukan di TULT', 'TULT rooms available to request')}>

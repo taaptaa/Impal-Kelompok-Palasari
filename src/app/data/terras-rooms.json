@@ -28,8 +28,6 @@
   {"id":27,"name":"Ruang Rapat 1601","building":"TULT","capacity":20},
   {"id":28,"name":"Area Makan TULT Lt.16","building":"TULT","capacity":50},
   {"id":29,"name":"Ruang kecil 1605","building":"TULT","capacity":4},
-  {"id":42,"name":"Aula FKS Lantai 5","building":"KAWALUSU","capacity":400},
-  {"id":43,"name":"Aula FIT Lantai 4","building":"SELARU","capacity":800},
   {"id":30,"name":"Lapangan Panahan","building":"SPORT CENTER","capacity":20},
   {"id":31,"name":"Lapangan Basket 3X3 selatan","building":"SPORT CENTER","capacity":6},
   {"id":32,"name":"sayap kiri lantai 3","building":"GSG","capacity":100},
