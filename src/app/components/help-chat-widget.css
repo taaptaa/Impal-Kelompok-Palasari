@@ -12,7 +12,8 @@
 .sl-chat-close { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border: 0; border-radius: .6rem; color: #fff; background: transparent; cursor: pointer; }
 .sl-chat-close:hover { background: rgb(255 255 255 / .14); }
 .sl-chat-draft-note { display: flex; align-items: center; gap: .45rem; padding: .58rem 1rem; color: #674c00; background: #fff8df; font-size: .72rem; font-weight: 600; }
-.sl-chat-messages { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; gap: .9rem; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 1rem; background: #fafafa; }
+.sl-chat-messages { display: flex; flex: 1 1 auto; flex-direction: column; justify-content: flex-start; gap: .9rem; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-color: #c77a83 #f3eeee; padding: 1rem; background: #fafafa; }
+.sl-chat-messages > * { flex: 0 0 auto; }
 .sl-chat-row { display: flex; align-items: flex-end; gap: .45rem; max-width: 94%; }
 .sl-chat-row.is-user { align-self: flex-end; }
 .sl-chat-avatar { width: 1.7rem; height: 1.7rem; color: #a91c2a; background: #f9e8ea; }

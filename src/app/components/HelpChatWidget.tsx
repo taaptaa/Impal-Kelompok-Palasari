@@ -66,19 +66,22 @@ export function HelpChatWidget() {
   const nextId = useRef(2);
   const launcherRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const endRef = useRef<HTMLDivElement>(null);
+  const messagesRef = useRef<HTMLDivElement>(null);
 
   function closeChat() {
     setOpen(false);
     window.requestAnimationFrame(() => launcherRef.current?.focus());
   }
 
-  useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [messages, typing, open]);
+  useEffect(() => {
+    const messagesElement = messagesRef.current;
+    if (messagesElement) messagesElement.scrollTop = messagesElement.scrollHeight;
+  }, [messages, typing, open]);
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') closeChat(); };
     window.addEventListener('keydown', onKeyDown);
-    inputRef.current?.focus();
+    inputRef.current?.focus({ preventScroll: true });
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open]);
 
@@ -104,7 +107,7 @@ export function HelpChatWidget() {
         <button type="button" className="sl-chat-close" aria-label={english ? 'Close chat' : 'Tutup chat'} onClick={closeChat}><X size={19} /></button>
       </header>
       <div className="sl-chat-draft-note"><Sparkles size={14} aria-hidden="true" />{english ? 'Early draft · answers are not AI-generated' : 'Draft awal · jawaban belum dibuat oleh AI'}</div>
-      <div className="sl-chat-messages" role="log" aria-live="polite" aria-relevant="additions text">
+      <div ref={messagesRef} className="sl-chat-messages" role="log" aria-live="polite" aria-relevant="additions text" tabIndex={0} aria-label={english ? 'Conversation messages' : 'Pesan percakapan'}>
         {messages.map(message => <div key={message.id} className={`sl-chat-row ${message.from === 'user' ? 'is-user' : ''}`}>
           {message.from === 'assistant' && <span className="sl-chat-avatar"><Bot size={15} aria-hidden="true" /></span>}
           <p className="sl-chat-bubble">{message.text}</p>
@@ -116,7 +119,6 @@ export function HelpChatWidget() {
           {(english ? ['How do I request a room?', 'What if an item is late or damaged?'] : ['Bagaimana cara mengajukan ruangan?', 'Apa konsekuensi jika barang terlambat atau rusak?']).map(prompt => <button key={prompt} type="button" onClick={() => send(prompt)}>{prompt}</button>)}
         </div>}
         {typing && <div className="sl-chat-row"><span className="sl-chat-avatar"><Bot size={15} aria-hidden="true" /></span><div className="sl-chat-typing" role="status" aria-label={english ? 'Preparing a draft reply' : 'Menyiapkan jawaban draft'}><i /><i /><i /></div></div>}
-        <div ref={endRef} />
       </div>
       <form className="sl-chat-composer" onSubmit={onSubmit}>
         <label className="sr-only" htmlFor="sl-chat-input">{english ? 'Ask SmartLend' : 'Tanya SmartLend'}</label>
