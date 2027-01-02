@@ -311,7 +311,7 @@ export function CatalogScreen({ onBack, items, loading, error, plan, onPlanChang
             <DialogDescription className="sl-item-detail-name">{currentSelectedItem ? itemName(currentSelectedItem.kode_barang, currentSelectedItem.nama_barang) : ''}</DialogDescription>
           </DialogHeader>
           {currentSelectedItem && <>
-            <InventoryVisual name={itemName(currentSelectedItem.kode_barang,currentSelectedItem.nama_barang)} code={currentSelectedItem.kode_barang} className="sl-item-detail-visual" credits />
+            <InventoryVisual name={itemName(currentSelectedItem.kode_barang,currentSelectedItem.nama_barang)} code={currentSelectedItem.kode_barang} className="sl-item-detail-visual" />
             <dl className="sl-item-detail-meta min-w-0">
               <div><dt>{tr('Kode barang', 'Item code')}</dt><dd>{itemCode(currentSelectedItem.kode_barang)}</dd></div>
               <div><dt>{tr('Jenis', 'Type')}</dt><dd className="capitalize">{currentSelectedItem.jenis}</dd></div>
